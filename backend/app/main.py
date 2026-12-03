@@ -1,6 +1,26 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.app.api import health
+from backend.app.core.config import settings
+from backend.app.core.errors import register_error_handlers
 
 app = FastAPI(title="AI-Diary API")
+
+# 프론트엔드(Vite) 주소에서 오는 요청 허용 — 주소는 .env의 CORS_ORIGINS로 관리
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 에러 응답 형식 통일: {"error": {"code": "...", "message": "..."}}
+register_error_handlers(app)
+
+# 모든 API는 /api/v1 아래에 둔다
+app.include_router(health.router, prefix="/api/v1")
 
 
 @app.get("/")
