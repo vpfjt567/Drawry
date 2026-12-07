@@ -1,11 +1,12 @@
 from fastapi import FastAPI
+from backend.app.api.diary import router as diary_router
 from fastapi.middleware.cors import CORSMiddleware
-
-from backend.app.api import auth_naver, health, users
+from backend.app.api import health, users, auth_naver
 from backend.app.core.config import settings
 from backend.app.core.errors import register_error_handlers
 
 app = FastAPI(title="AI-Diary API")
+app.include_router(diary_router)
 
 # 프론트엔드(Vite) 주소에서 오는 요청 허용 — 주소는 .env의 CORS_ORIGINS로 관리
 app.add_middleware(
