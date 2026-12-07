@@ -1,1 +1,40 @@
 @import "tailwindcss";
+
+/* Drewary 디자인 토큰 — Tailwind 클래스로 사용: text-ink, bg-card, font-serif 등 */
+@theme {
+  --color-ink: #3b2a20; /* 제목·본문 진한 갈색 */
+  --color-ink-soft: #6b584b; /* 보조 문구 */
+  --color-paper: #f4eee4; /* 한지 배경 기본색 */
+  --color-paper-strong: #faf8f4; /* 푸터 등 밝은 면 */
+  --color-card: #fffdf9; /* 카드 배경 */
+  --color-line: #ebe3d6; /* 테두리 */
+  --color-accent: #b4553a; /* 안내·오류 문구 */
+
+  /* 기본 폰트: 본문·안내 문구·버튼 등 (body 기본값) */
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo",
+    "Malgun Gothic", sans-serif;
+  /* 제목·워드마크 */
+  --font-serif: "Gowun Batang", Georgia, serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* 한지 텍스처 배경 (1024px 타일 반복) */
+.hanji-bg {
+  background-color: var(--color-paper);
+  background-image: url("/img/hanji-texture.png");
+  background-repeat: repeat;
+  background-size: 1024px 1024px;
+}
