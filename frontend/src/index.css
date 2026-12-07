@@ -4,11 +4,17 @@
 @theme {
   --color-ink: #3b2a20; /* 제목·본문 진한 갈색 */
   --color-ink-soft: #6b584b; /* 보조 문구 */
+  --color-dark: #333333; /* 기본 검은색 글씨 (오늘의 코멘트 본문, 친구의 일기 제목) */
   --color-paper: #f4eee4; /* 한지 배경 기본색 */
   --color-paper-strong: #faf8f4; /* 푸터 등 밝은 면 */
   --color-card: #fffdf9; /* 카드 배경 */
   --color-line: #ebe3d6; /* 테두리 */
   --color-accent: #b4553a; /* 안내·오류 문구 */
+  --color-brown: #5b3e2e; /* 주요 버튼(일기 쓰기·챗봇), 오늘 날짜 표시 */
+  --color-brown-hover: #4a3225;
+  --color-slide: #efe5da; /* 슬라이드·달력 썸네일 배경 */
+  --color-dash: #e3d6c4; /* 달력 빈 칸 점선 */
+  --color-side: #fdfbf7; /* 오른쪽 메뉴 영역 */
 
   /* 기본 폰트: 본문·안내 문구·버튼 등 (body 기본값) */
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo",
@@ -29,6 +35,24 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+}
+
+/* 얇은 스크롤바 (오늘의 코멘트, 친구의 일기 목록 등) */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #d6c7b3 transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background: #d6c7b3;
+  border-radius: 999px;
+}
+
+/* 알림창(<dialog>) 뒤 배경 */
+dialog.app-dialog::backdrop {
+  background: rgb(59 42 32 / 0.35);
 }
 
 /* 한지 텍스처 배경 (1024px 타일 반복) */

@@ -1,0 +1,99 @@
+<!-- 정사각형(900×900). 그림 내용은 y 60~960 구간에 들어 있다. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 60 900 900" role="img" aria-labelledby="t">
+  <title id="t">예시 그림일기: 노을 지는 언덕길을 강아지와 산책하는 모습</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F7D9B8"/>
+      <stop offset="0.55" stop-color="#FBE9D6"/>
+      <stop offset="1" stop-color="#FCF3E8"/>
+    </linearGradient>
+    <linearGradient id="hillBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C9D6AE"/>
+      <stop offset="1" stop-color="#B5C89A"/>
+    </linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9FBF88"/>
+      <stop offset="1" stop-color="#86AA74"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 하늘 -->
+  <rect width="900" height="1000" fill="url(#sky)"/>
+  <circle cx="640" cy="300" r="120" fill="#F6C27A" opacity="0.35"/>
+  <circle cx="640" cy="300" r="78" fill="#F3B062"/>
+
+  <!-- 구름 -->
+  <g fill="#FFFDF9" opacity="0.9">
+    <ellipse cx="200" cy="200" rx="90" ry="30"/>
+    <ellipse cx="250" cy="180" rx="60" ry="34"/>
+    <ellipse cx="700" cy="140" rx="70" ry="22"/>
+    <ellipse cx="740" cy="126" rx="44" ry="24"/>
+  </g>
+
+  <!-- 새 -->
+  <g fill="none" stroke="#6B584B" stroke-width="5" stroke-linecap="round">
+    <path d="M380 250 q14 -14 28 0 q14 -14 28 0"/>
+    <path d="M450 300 q10 -10 20 0 q10 -10 20 0"/>
+  </g>
+
+  <!-- 언덕 -->
+  <path d="M0 560 C150 480 300 470 450 520 C600 570 760 500 900 470 L900 1000 L0 1000 Z" fill="url(#hillBack)"/>
+  <path d="M0 680 C180 600 360 620 520 660 C680 700 800 640 900 620 L900 1000 L0 1000 Z" fill="url(#hillFront)"/>
+
+  <!-- 집 -->
+  <g transform="translate(130 470)">
+    <rect x="0" y="60" width="150" height="110" rx="6" fill="#F1DCC2"/>
+    <path d="M-16 70 L75 0 L166 70 Z" fill="#C8644A"/>
+    <rect x="58" y="105" width="36" height="65" rx="4" fill="#8A5A3C"/>
+    <rect x="18" y="92" width="28" height="28" rx="3" fill="#F6C27A"/>
+    <rect x="106" y="92" width="28" height="28" rx="3" fill="#F6C27A"/>
+  </g>
+
+  <!-- 나무 -->
+  <g transform="translate(720 520)">
+    <rect x="-10" y="40" width="20" height="90" rx="6" fill="#8A5A3C"/>
+    <circle cx="0" cy="20" r="60" fill="#6E9B6B"/>
+    <circle cx="-34" cy="44" r="40" fill="#7DAA78"/>
+    <circle cx="34" cy="48" r="38" fill="#649264"/>
+  </g>
+
+  <!-- 길 -->
+  <path d="M520 1000 C500 900 420 840 430 760 C440 700 520 680 560 660" fill="none" stroke="#EAD7BC" stroke-width="70" stroke-linecap="round"/>
+
+  <!-- 사람 -->
+  <g transform="translate(400 735)">
+    <ellipse cx="0" cy="150" rx="46" ry="10" fill="#5B3E2E" opacity="0.15"/>
+    <rect x="-16" y="96" width="12" height="54" rx="6" fill="#5B3E2E"/>
+    <rect x="4" y="96" width="12" height="54" rx="6" fill="#5B3E2E"/>
+    <path d="M-34 104 Q-30 30 0 30 Q30 30 34 104 Z" fill="#E07A5F"/>
+    <circle cx="0" cy="0" r="30" fill="#F6D7BC"/>
+    <path d="M-30 -4 Q-28 -36 0 -36 Q28 -36 30 -4 Q14 -18 -30 -4 Z" fill="#5B3E2E"/>
+    <circle cx="-10" cy="2" r="3.5" fill="#3B2A20"/>
+    <circle cx="10" cy="2" r="3.5" fill="#3B2A20"/>
+    <path d="M-8 14 Q0 20 8 14" fill="none" stroke="#3B2A20" stroke-width="3" stroke-linecap="round"/>
+    <!-- 목줄 -->
+    <path d="M30 80 Q70 110 104 118" fill="none" stroke="#5B3E2E" stroke-width="3"/>
+  </g>
+
+  <!-- 강아지 -->
+  <g transform="translate(520 840)">
+    <ellipse cx="0" cy="56" rx="46" ry="8" fill="#5B3E2E" opacity="0.15"/>
+    <ellipse cx="0" cy="20" rx="40" ry="26" fill="#F1DCC2"/>
+    <rect x="-30" y="30" width="10" height="26" rx="5" fill="#E9C9A8"/>
+    <rect x="18" y="30" width="10" height="26" rx="5" fill="#E9C9A8"/>
+    <circle cx="-38" cy="-4" r="22" fill="#F1DCC2"/>
+    <ellipse cx="-52" cy="-10" rx="9" ry="16" fill="#C9A27E"/>
+    <circle cx="-44" cy="-8" r="3" fill="#3B2A20"/>
+    <circle cx="-58" cy="2" r="4" fill="#3B2A20"/>
+    <path d="M38 6 Q60 -10 54 -24" fill="none" stroke="#F1DCC2" stroke-width="9" stroke-linecap="round"/>
+  </g>
+
+  <!-- 꽃 -->
+  <g>
+    <circle cx="140" cy="860" r="10" fill="#F3B062"/>
+    <circle cx="190" cy="900" r="9" fill="#E07A5F"/>
+    <circle cx="760" cy="880" r="10" fill="#F3B062"/>
+    <circle cx="810" cy="840" r="8" fill="#E07A5F"/>
+    <circle cx="700" cy="930" r="9" fill="#FFFDF9"/>
+  </g>
+</svg>

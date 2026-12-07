@@ -1,0 +1,63 @@
+import { useDispatch, useSelector } from 'react-redux';
+import { selectDiary } from '../../store/diarySlice.js';
+import { formatMonthDayWeekday, formatShortDate } from '../../utils/date.js';
+import { PencilIcon } from '../icons.jsx';
+import Slider from './Slider.jsx';
+
+/**
+ * 나의 일기 슬라이드. 달력과 같은 "선택된 일기(selectedDiaryId)"를 본다.
+ * - 슬라이드를 넘기면 → 달력의 선택 날짜도 그 일기의 날짜로 이동
+ * - 달력에서 날짜를 고르면 → 그 날짜의 첫 일기로 슬라이드 이동
+ * - 선택한 날짜에 일기가 없으면 빈 화면을 보여 주고, 좌우 버튼은 앞뒤로 가장 가까운 일기로 이동
+ */
+export default function DiarySlider({ onWrite, className = '' }) {
+  const dispatch = useDispatch();
+  const { diaries, selectedDiaryId, selectedDate } = useSelector((state) => state.diary);
+
+  const index = diaries.findIndex((diary) => diary.id === selectedDiaryId);
+  const prevDiary = index >= 0 ? diaries[index - 1] : diaries.findLast((diary) => diary.date < selectedDate);
+  const nextDiary = index >= 0 ? diaries[index + 1] : diaries.find((diary) => diary.date > selectedDate);
+
+  const go = (diary) => diary && dispatch(selectDiary(diary.id));
+
+  return (
+    <Slider
+      label="나의 일기"
+      items={diaries}
+      index={index}
+      className={className}
+      canPrev={Boolean(prevDiary)}
+      canNext={Boolean(nextDiary)}
+      onPrev={() => go(prevDiary)}
+      onNext={() => go(nextDiary)}
+      onSelect={(i) => go(diaries[i])}
+      renderItem={(diary) => (
+        <figure className="relative h-full w-full">
+          <img
+            src={diary.imageUrl}
+            alt={`${formatMonthDayWeekday(diary.date)} 일기 그림: ${diary.title}`}
+            className="h-full w-full object-cover"
+            draggable={false}
+          />
+          <figcaption className="absolute left-4 top-4 max-w-[calc(100%-32px)] truncate rounded-full bg-white/85 px-3 py-1 text-[14px] text-ink backdrop-blur-sm">
+            {/* 날짜만 표시. 일기 제목은 그림 대체 텍스트(alt)에만 남긴다 */}
+            <span className="font-semibold">{formatShortDate(diary.date)}</span>
+          </figcaption>
+        </figure>
+      )}
+      emptyContent={
+        <div className="text-center">
+          <p className="font-serif text-[20px] text-ink">{formatMonthDayWeekday(selectedDate)}</p>
+          <p className="mt-2 text-[15px] text-ink-soft">아직 이 날의 일기가 없어요.</p>
+          <button
+            type="button"
+            onClick={() => onWrite(selectedDate)}
+            className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-brown px-5 text-[15px] font-medium text-white transition hover:bg-brown-hover"
+          >
+            <PencilIcon className="h-4 w-4" />이 날의 일기 쓰기
+          </button>
+        </div>
+      }
+    />
+  );
+}

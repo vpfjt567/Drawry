@@ -1,0 +1,27 @@
+import { useAlert } from '../AlertDialog.jsx';
+import { BotIcon } from '../icons.jsx';
+
+/**
+ * 오른쪽 아래 챗봇 버튼. 스크롤해도 화면 아래쪽에 따라온다(sticky).
+ * - 넓은 화면(1808px 이상): 본문 오른쪽 바깥 여백(본문 ~ 오른쪽 메뉴 사이) 한가운데에 떠서 내용을 가리지 않는다.
+ *   여백 너비 = 본문 안쪽 여백 54px + 본문 바깥 여백 (100vw - 오른쪽 메뉴 268px - 본문 최대 너비 1440px) / 2
+ *   1808px부터 여백이 104px 이상이라 80px 버튼이 들어간다.
+ * - 그보다 좁으면: 본문 오른쪽 끝에 맞춰 내용 위에 겹쳐 뜬다.
+ * - 1024px 미만: 하단 메뉴 바 위에 뜬다.
+ */
+export default function ChatbotButton() {
+  const showAlert = useAlert();
+
+  return (
+    <div className="pointer-events-none sticky bottom-[calc(88px+env(safe-area-inset-bottom))] mt-10 flex justify-end lg:bottom-8">
+      <button
+        type="button"
+        aria-label="AI 챗봇과 대화하기"
+        onClick={() => showAlert({ title: '준비 중이에요', message: 'AI 챗봇은 곧 만나볼 수 있어요.' })}
+        className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-brown text-white shadow-[0_8px_24px_rgba(59,42,32,0.28)] transition hover:scale-105 hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown lg:h-20 lg:w-20 min-[1808px]:translate-x-[calc((54px_+_(100vw_-_1708px)_/_2)_/_2_+_40px)]"
+      >
+        <BotIcon className="h-8 w-8 lg:h-9 lg:w-9" strokeWidth={1.8} />
+      </button>
+    </div>
+  );
+}

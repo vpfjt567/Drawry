@@ -24,7 +24,10 @@ export default function AuthListener() {
         dispatch(signedOut());
         return;
       }
-      dispatch(signedIn());
+      const meta = session.user.user_metadata ?? {};
+      const accountName = meta.name || meta.full_name || meta.nickname || meta.preferred_username || null;
+      const accountEmail = session.user.email || meta.email || null;
+      dispatch(signedIn({ accountName, accountEmail }));
       // 토큰 갱신(TOKEN_REFRESHED) 때마다 프로필을 다시 부르지 않도록, 사용자가 바뀔 때만 조회
       if (session.user.id !== lastUserId) {
         lastUserId = session.user.id;

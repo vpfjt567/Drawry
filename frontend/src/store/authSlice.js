@@ -4,6 +4,8 @@ import { getMe } from '../api/userApi.js';
 // 토큰 자체는 Redux에 저장하지 않는다. (Supabase가 보관·갱신하고, 필요할 때 세션에서 꺼내 쓴다)
 const initialState = {
   sessionStatus: 'loading', // 'loading' | 'signedIn' | 'signedOut'
+  accountName: null, // 카카오/구글/네이버가 준 이름 (백엔드 프로필을 못 받았을 때 닉네임 대신 표시)
+  accountEmail: null, // 로그인한 계정의 이메일 (Supabase 세션). 제공자가 안 주면 null
   profile: null, // GET /api/v1/users/me 응답
   isNewUser: false, // 첫 로그인 여부 (닉네임 설정 화면으로 보낼 때 사용 예정)
   profileStatus: 'idle', // 'idle' | 'loading' | 'succeeded' | 'failed'
@@ -22,8 +24,11 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    signedIn(state) {
+    /** payload: { accountName, accountEmail } (선택) */
+    signedIn(state, action) {
       state.sessionStatus = 'signedIn';
+      if (action.payload?.accountName !== undefined) state.accountName = action.payload.accountName;
+      if (action.payload?.accountEmail !== undefined) state.accountEmail = action.payload.accountEmail;
     },
     signedOut() {
       return { ...initialState, sessionStatus: 'signedOut' };
@@ -51,3 +56,15 @@ const authSlice = createSlice({
 
 export const { signedIn, signedOut } = authSlice.actions;
 export default authSlice.reducer;
+
+/** 화면에 보여 줄 닉네임: 백엔드 프로필 닉네임 → 소셜 계정 이름 → 기본값 */
+export function selectDisplayName(state) {
+  const { profile, accountName } = state.auth;
+  return profile?.nickname || accountName || '드루어리 사용자';
+}
+
+/** 가입한 이메일: 백엔드 프로필 이메일 → 로그인 세션 이메일. 없으면 null (화면에서 줄을 숨김) */
+export function selectEmail(state) {
+  const { profile, accountEmail } = state.auth;
+  return profile?.email || accountEmail || null;
+}
