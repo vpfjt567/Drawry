@@ -1,13 +1,8 @@
 """일기 CRUD 요청·응답 형식. (일기 분석 결과 형식은 schemas/diary.py - 최형승 담당)"""
 import uuid
 from datetime import date, datetime
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-
-# 그림 테마: services/image_theme.py 의 IMAGE_THEME_PROMPTS 키와 같아야 한다
-Theme = Literal["크레파스", "수채화", "웹툰", "색연필"]
-Visibility = Literal["private", "friends"]
 
 CONTENT_MAX_LENGTH = 5000
 
@@ -22,8 +17,8 @@ def _check_not_blank(value: str) -> str:
 class DiaryCreate(BaseModel):
     diary_date: date
     content: str = Field(min_length=1, max_length=CONTENT_MAX_LENGTH)
-    theme: Theme | None = None
-    visibility: Visibility = "private"
+    theme_id: int | None = None  # GET /api/v1/themes 의 id
+    visibility: bool = False  # 게시 여부 (기본 비공개)
 
     @field_validator("content")
     @classmethod
@@ -32,11 +27,11 @@ class DiaryCreate(BaseModel):
 
 
 class DiaryUpdate(BaseModel):
-    """보낸 필드만 바꾼다. 날짜는 바꿀 수 없다."""
+    """보낸 필드만 바꾼다. 날짜는 바꿀 수 없다. theme_id를 null로 보내면 테마 해제."""
 
     content: str | None = Field(default=None, min_length=1, max_length=CONTENT_MAX_LENGTH)
-    theme: Theme | None = None
-    visibility: Visibility | None = None
+    theme_id: int | None = None
+    visibility: bool | None = None
 
     @field_validator("content")
     @classmethod
@@ -56,8 +51,12 @@ class DiaryResponse(BaseModel):
     id: uuid.UUID
     diary_date: date
     content: str
-    theme: str | None
-    visibility: str
+    theme_id: int | None
+    visibility: bool
+    # 그림: image_status가 done일 때만 img_url이 있다 (pending/processing이면 프론트가 폴링)
+    img_url: str | None
+    image_status: str
+    image_error: str | None
     created_at: datetime
     updated_at: datetime
 

@@ -1,11 +1,32 @@
-"""사용자 조회·생성·수정 로직."""
+"""사용자 조회·생성·수정·탈퇴 로직."""
+import secrets
+import string
+import uuid
+
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from backend.app.core.errors import AppError
+
 from backend.app.core.security import AuthUser
+from backend.app.models.theme import Theme
 from backend.app.models.user import User
+from backend.app.schemas.user import UserUpdateRequest
 
 DEFAULT_NICKNAME = "드루어리 사용자"
 NICKNAME_MAX_LENGTH = 30
+USER_CODE_ALPHABET = string.ascii_uppercase + string.digits
+USER_CODE_LENGTH = 6
+
+
+def _new_user_code(db: Session) -> str:
+    """겹치지 않는 친구 코드를 만든다 (36^6 ≈ 21억 가지라 거의 겹치지 않지만 한 번 확인한다)."""
+    for _ in range(5):
+        code = "".join(secrets.choice(USER_CODE_ALPHABET) for _ in range(USER_CODE_LENGTH))
+        if db.scalar(select(User.id).where(User.user_code == code)) is None:
+            return code
+    raise RuntimeError("친구 코드 생성에 실패했습니다.")
 
 
 def _pick(metadata: dict, *keys: str) -> str | None:
@@ -35,17 +56,51 @@ def get_or_create_user(db: Session, auth_user: AuthUser) -> tuple[User, bool]:
     user = User(
         id=auth_user.id,
         nickname=nickname[:NICKNAME_MAX_LENGTH],
+        user_code=_new_user_code(db),
         email=auth_user.email,
         profile_image_url=_secure_url(_pick(meta, "avatar_url", "picture", "profile_image")),
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        # 1) 같은 사용자의 첫 요청 두 개가 동시에 들어와 이미 만들어진 경우 -> 그 행을 쓴다
+        existing = db.get(User, auth_user.id)
+        if existing is not None:
+            return existing, False
+        # 2) 탈퇴해서 auth.users가 지워졌는데, 아직 만료 전인 토큰으로 요청한 경우 (외래키 위반)
+        raise AppError("ACCOUNT_DELETED", "탈퇴한 계정입니다. 다시 로그인해 주세요.", status_code=401)
     db.refresh(user)
     return user, True
 
 
-def update_nickname(db: Session, user: User, nickname: str) -> User:
-    user.nickname = nickname
+def update_me(db: Session, user: User, body: UserUpdateRequest) -> User:
+    """보낸 필드만 바꾼다."""
+    if body.nickname is not None:
+        user.nickname = body.nickname
+    if body.onboarding_completed is not None:
+        user.onboarding_completed = body.onboarding_completed
+    if "theme_id" in body.model_fields_set:
+        if body.theme_id is not None and db.get(Theme, body.theme_id) is None:
+            raise AppError("THEME_NOT_FOUND", "존재하지 않는 테마입니다.", status_code=400)
+        user.theme_id = body.theme_id
     db.commit()
     db.refresh(user)
     return user
+
+
+def delete_account(db: Session, user_id: uuid.UUID) -> None:
+    """회원 탈퇴 (완전 삭제).
+
+    Supabase 로그인 계정(auth.users)을 지우면 외래키(ON DELETE CASCADE)로
+    users -> diaries 순서로 함께 지워진다. 카카오·구글·네이버 연결 정보도 Supabase가 같이 지운다.
+    TODO: 그림 기능이 생기면 Storage의 이미지 파일도 여기서 먼저 지울 것.
+    """
+    db.execute(text("DELETE FROM auth.users WHERE id = :user_id"), {"user_id": user_id})
+    db.commit()
+
+
+def normalize_providers(providers: tuple[str, ...]) -> list[str]:
+    """custom:naver -> naver 처럼 화면에 보여 주기 좋은 이름으로 바꾼다."""
+    return [p.removeprefix("custom:") for p in providers]

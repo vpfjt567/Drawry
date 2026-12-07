@@ -34,7 +34,8 @@ class AuthUser:
 
     id: UUID
     email: str | None
-    provider: str | None
+    provider: str | None  # 처음 가입한 로그인 수단
+    providers: tuple[str, ...]  # 연결된 모든 로그인 수단 (예: kakao, google, custom:naver)
     metadata: dict  # 카카오·구글이 준 프로필 (닉네임, 사진 등)
 
 
@@ -88,5 +89,6 @@ def get_current_user(
         id=user_id,
         email=claims.get("email") or None,
         provider=app_metadata.get("provider"),
+        providers=tuple(app_metadata.get("providers") or ()),
         metadata=claims.get("user_metadata") or {},
     )

@@ -19,6 +19,15 @@ def include_object(obj, name, type_, reflected, compare_to):
     # Supabase가 관리하는 다른 스키마(auth, storage 등)는 건드리지 않는다
     if type_ == "table" and obj.schema not in (None, "public"):
         return False
+    # users.id -> auth.users.id 외래키는 모델에 없으므로, autogenerate가 지우려 하지 않게 제외한다
+    if type_ == "foreign_key_constraint" and getattr(obj, "referred_table", None) is not None:
+        if obj.referred_table.schema == "auth":
+            return False
+    if type_ == "foreign_key_constraint" and name == "fk_users_auth_users":
+        return False
+    # 마이그레이션에서만 만드는 특수 인덱스 (모델로 표현하기 어려움)
+    if type_ == "index" and name in ("uq_friendships_pair", "ix_diary_analyses_keywords"):
+        return False
     return True
 
 
