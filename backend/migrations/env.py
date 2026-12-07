@@ -1,0 +1,53 @@
+"""Alembic 실행 환경. .env의 DATABASE_URL로 접속하고, 모델 메타데이터를 기준으로 비교한다."""
+from logging.config import fileConfig
+
+from alembic import context
+from sqlalchemy import create_engine, pool
+
+from backend.app.core.config import settings
+from backend.app.core.database import Base
+import backend.app.models  # noqa: F401  (모든 모델을 등록해야 autogenerate가 테이블을 인식한다)
+
+config = context.config
+if config.config_file_name is not None:
+    fileConfig(config.config_file_name)
+
+target_metadata = Base.metadata
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    # Supabase가 관리하는 다른 스키마(auth, storage 등)는 건드리지 않는다
+    if type_ == "table" and obj.schema not in (None, "public"):
+        return False
+    return True
+
+
+def run_migrations_offline() -> None:
+    context.configure(
+        url=settings.database_url,
+        target_metadata=target_metadata,
+        literal_binds=True,
+        include_object=include_object,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online() -> None:
+    if not settings.database_url:
+        raise RuntimeError("DATABASE_URL이 비어 있습니다. 루트 .env를 확인하세요.")
+    connectable = create_engine(settings.database_url, poolclass=pool.NullPool)
+    with connectable.connect() as connection:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            include_object=include_object,
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()

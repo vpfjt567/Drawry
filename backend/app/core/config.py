@@ -1,0 +1,36 @@
+"""환경 변수 설정. 값은 루트의 .env 에서 읽어 오며, 코드에 비밀값을 직접 쓰지 않는다."""
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    # 서버는 루트에서 실행하므로(.venv, requirements.txt와 같은 위치) 루트의 .env를 읽는다
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    app_env: str = "development"
+    use_mock_image: bool = True  # 개발 중 비용 방지를 위해 기본값 True
+    daily_image_limit: int = 3
+    cors_origins: str = "http://localhost:5173"
+
+    # DB (Supabase Session pooler 주소, 드라이버 표시: postgresql+psycopg://...)
+    database_url: str = ""
+
+    # Supabase Auth (토큰 검증용). 예: https://<project-ref>.supabase.co
+    supabase_url: str = ""
+    jwt_audience: str = "authenticated"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def jwt_issuer(self) -> str:
+        # 토큰의 iss 값과 같아야 한다: https://<project-ref>.supabase.co/auth/v1
+        return f"{self.supabase_url.rstrip('/')}/auth/v1"
+
+    @property
+    def jwks_url(self) -> str:
+        # Supabase 공개 키 목록 (비대칭 서명 키 사용 시)
+        return f"{self.jwt_issuer}/.well-known/jwks.json"
+
+
+settings = Settings()

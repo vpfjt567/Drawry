@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Drewary 로그인 테스트 (백엔드 개발용)</title>
+<!--
+  백엔드 개발용 테스트 페이지입니다. 실제 서비스 화면이 아닙니다.
+  - Supabase URL과 공개용 키(publishable/anon)는 화면에서 입력하고, 브라우저 localStorage에만 저장합니다.
+  - 비밀 키(secret/service_role)는 절대 여기에 넣지 마세요.
+  실행: 루트에서  python -m http.server 5173 --directory backend/tools
+  접속: http://localhost:5173/login_test.html
+-->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 20px; }
+  section { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; margin-top: 8px; }
+  input { width: 100%; padding: 6px; box-sizing: border-box; font-family: monospace; }
+  button { margin: 8px 8px 0 0; padding: 8px 14px; cursor: pointer; }
+  pre { background: #f5f5f5; padding: 12px; white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+  .muted { color: #777; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Drewary 로그인 테스트 (백엔드 개발용)</h1>
+
+<section>
+  <strong>1. Supabase 설정</strong>
+  <label>SUPABASE_URL <input id="url" placeholder="https://xxxx.supabase.co"></label>
+  <label>공개용 키 (publishable / anon) <input id="key" placeholder="비밀 키는 넣지 마세요"></label>
+  <button id="saveConfig">저장</button>
+  <p class="muted">이 값은 이 브라우저의 localStorage에만 저장됩니다.</p>
+</section>
+
+<section>
+  <strong>2. 소셜 로그인</strong><br>
+  <button data-provider="kakao">카카오로 로그인</button>
+  <button data-provider="google">구글로 로그인</button>
+  <button id="logout">로그아웃</button>
+</section>
+
+<section>
+  <strong>3. 로그인 결과</strong>
+  <pre id="session">로그인 전</pre>
+  <button id="copyToken" disabled>access token 복사</button>
+</section>
+
+<section>
+  <strong>4. 백엔드 호출 (GET /api/v1/users/me)</strong>
+  <label>백엔드 주소 <input id="api" value="http://localhost:8000"></label>
+  <button id="callMe" disabled>호출</button>
+  <pre id="apiResult">-</pre>
+</section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let client = null;
+  let accessToken = null;
+
+  // JWT 헤더(alg, kid)를 읽어서 서명 방식 확인 (서명 검증은 백엔드가 함)
+  function decodePart(part) {
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
+    return JSON.parse(decodeURIComponent(escape(json)));
+  }
+
+  function showSession(session) {
+    if (!session) {
+      $("session").textContent = "로그인 전";
+      $("copyToken").disabled = true;
+      $("callMe").disabled = true;
+      accessToken = null;
+      return;
+    }
+    accessToken = session.access_token;
+    const [h, p] = accessToken.split(".");
+    const header = decodePart(h);
+    const payload = decodePart(p);
+    const user = session.user;
+    $("session").textContent = JSON.stringify({
+      provider: user.app_metadata && user.app_metadata.provider,
+      user_id: user.id,
+      email: user.email || null,
+      nickname: (user.user_metadata && (user.user_metadata.name || user.user_metadata.full_name || user.user_metadata.nickname)) || null,
+      token_alg: header.alg,          // ES256/RS256이면 JWKS 검증 가능, HS256이면 레거시 방식
+      token_kid: header.kid || null,
+      token_iss: payload.iss,
+      token_expires_at: new Date(payload.exp * 1000).toLocaleString(),
+    }, null, 2);
+    $("copyToken").disabled = false;
+    $("callMe").disabled = false;
+  }
+
+  function init() {
+    const url = localStorage.getItem("drewary_test_url");
+    const key = localStorage.getItem("drewary_test_key");
+    if (url) $("url").value = url;
+    if (key) $("key").value = key;
+    if (!url || !key) return;
+    client = supabase.createClient(url, key);
+    client.auth.onAuthStateChange((_event, session) => showSession(session));
+    client.auth.getSession().then(({ data }) => showSession(data.session));
+  }
+
+  $("saveConfig").onclick = () => {
+    localStorage.setItem("drewary_test_url", $("url").value.trim());
+    localStorage.setItem("drewary_test_key", $("key").value.trim());
+    location.reload();
+  };
+
+  document.querySelectorAll("button[data-provider]").forEach((btn) => {
+    btn.onclick = async () => {
+      if (!client) { alert("먼저 1번 설정을 저장하세요."); return; }
+      const { error } = await client.auth.signInWithOAuth({
+        provider: btn.dataset.provider,
+        options: { redirectTo: location.origin + location.pathname },
+      });
+      if (error) $("session").textContent = "로그인 실패: " + error.message;
+    };
+  });
+
+  $("logout").onclick = async () => { if (client) await client.auth.signOut(); };
+
+  $("copyToken").onclick = async () => {
+    await navigator.clipboard.writeText(accessToken);
+    $("copyToken").textContent = "복사됨";
+    setTimeout(() => ($("copyToken").textContent = "access token 복사"), 1500);
+  };
+
+  $("callMe").onclick = async () => {
+    $("apiResult").textContent = "호출 중...";
+    try {
+      const res = await fetch($("api").value.replace(/\/$/, "") + "/api/v1/users/me", {
+        headers: { Authorization: "Bearer " + accessToken },
+      });
+      const text = await res.text();
+      $("apiResult").textContent = res.status + "\n" + text;
+    } catch (e) {
+      $("apiResult").textContent = "요청 실패 (서버가 꺼져 있거나 CORS 문제): " + e.message;
+    }
+  };
+
+  init();
+</script>
+</body>
+</html>

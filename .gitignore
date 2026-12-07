@@ -12,3 +12,5 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+.env.*
+!.env.example

@@ -1,11 +1,13 @@
-# 일기 요약 및 json추출 테스트 파일
+from sqlalchemy import text
+from backend.app.core.database import engine
 
-import uvicorn
+if engine is None:
+    raise SystemExit("DATABASE_URL이 비어 있습니다. 루트 .env를 확인하세요.")
 
-if __name__ == "__main__":
-    uvicorn.run(
-        "backend.app.main:app",
-        host="127.0.0.1",
-        port=8000,
-        reload=True,
-    )
+try:
+    with engine.connect() as conn:
+        result = conn.execute(text("SELECT 1")).scalar_one()
+        print(f"DB 연결 성공: SELECT {result}")
+except Exception as e:
+    # 접속 URL이나 비밀번호는 출력하지 않도록 예외 메시지는 생략
+    print(f"DB 연결 실패: {type(e).__name__}")
