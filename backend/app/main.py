@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.app.api import health, users
+from backend.app.api import auth_naver, health, users
 from backend.app.core.config import settings
 from backend.app.core.errors import register_error_handlers
 
@@ -22,6 +22,7 @@ register_error_handlers(app)
 # 모든 API는 /api/v1 아래에 둔다
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
+app.include_router(auth_naver.router, prefix="/api/v1")
 
 
 @app.get("/")

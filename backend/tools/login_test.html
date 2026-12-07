@@ -37,6 +37,7 @@
   <strong>2. 소셜 로그인</strong><br>
   <button data-provider="kakao">카카오로 로그인</button>
   <button data-provider="google">구글로 로그인</button>
+  <button data-provider="custom:naver">네이버로 로그인</button>
   <button id="logout">로그아웃</button>
 </section>
 
@@ -91,15 +92,28 @@
     $("callMe").disabled = false;
   }
 
+  // 로그인 실패 시 Supabase가 주소 뒤(?error=... 또는 #error=...)에 붙여 주는 에러를 화면에 보여 준다
+  function showUrlError() {
+    const params = new URLSearchParams(location.search);
+    const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const error = params.get("error") || hash.get("error");
+    if (!error) return false;
+    const code = params.get("error_code") || hash.get("error_code") || "";
+    const desc = params.get("error_description") || hash.get("error_description") || "";
+    $("session").textContent = "로그인 실패\n" + JSON.stringify({ error, error_code: code, error_description: desc }, null, 2);
+    return true;
+  }
+
   function init() {
+    const hasError = showUrlError();
     const url = localStorage.getItem("drewary_test_url");
     const key = localStorage.getItem("drewary_test_key");
     if (url) $("url").value = url;
     if (key) $("key").value = key;
     if (!url || !key) return;
     client = supabase.createClient(url, key);
-    client.auth.onAuthStateChange((_event, session) => showSession(session));
-    client.auth.getSession().then(({ data }) => showSession(data.session));
+    client.auth.onAuthStateChange((_event, session) => { if (session || !hasError) showSession(session); });
+    client.auth.getSession().then(({ data }) => { if (data.session || !hasError) showSession(data.session); });
   }
 
   $("saveConfig").onclick = () => {

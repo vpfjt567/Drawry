@@ -17,6 +17,13 @@ def _pick(metadata: dict, *keys: str) -> str | None:
     return None
 
 
+def _secure_url(url: str | None) -> str | None:
+    """카카오는 프로필 사진을 http로 줄 때가 있다. https 사이트에서 막히지 않도록 https로 바꾼다."""
+    if url and url.startswith("http://"):
+        return "https://" + url[len("http://"):]
+    return url
+
+
 def get_or_create_user(db: Session, auth_user: AuthUser) -> tuple[User, bool]:
     """첫 로그인이면 users 행을 만든다. (user, 새로 만들었는지) 를 돌려준다."""
     user = db.get(User, auth_user.id)
@@ -29,7 +36,7 @@ def get_or_create_user(db: Session, auth_user: AuthUser) -> tuple[User, bool]:
         id=auth_user.id,
         nickname=nickname[:NICKNAME_MAX_LENGTH],
         email=auth_user.email,
-        profile_image_url=_pick(meta, "avatar_url", "picture"),
+        profile_image_url=_secure_url(_pick(meta, "avatar_url", "picture", "profile_image")),
     )
     db.add(user)
     db.commit()
