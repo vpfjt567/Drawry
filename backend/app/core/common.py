@@ -1,0 +1,58 @@
+import os
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+import pytz
+import tiktoken
+from dotenv import load_dotenv
+from openai import OpenAI
+
+load_dotenv()
+
+#Load API KEY
+api_key = os.getenv("OPENAI_API_KEY")
+if not api_key:
+    raise RuntimeError("OPEN_API_KEY 환경변수 미설정")
+
+@dataclass(frozen=True)
+class Model:
+    basic: str = "gpt-4o-mini-2024-07-18"
+    advanced: str = "gpt-6-luna"
+
+model = Model()
+
+client = OpenAI(api_key = api_key, timeout=30, max_retries=1)
+
+def gpt_num_tokens(messages, model_name=model.basic) -> int:
+    """입력 메시지의 토큰 수 계산."""
+    encoding = tiktoken.encoding_for_model(model_name)
+    num_tokens = 0
+
+    for item in messages:
+        if isinstance(item, str):
+            num_tokens += len(encoding.encode(item))
+        elif isinstance(item, dict):
+            for value in item.values():
+                if isinstance(value, str):
+                    num_tokens += len(encoding.encode(value))
+                elif value is not None:
+                    num_tokens += len(encoding.encode(str(value)))
+        else:
+            num_tokens += len(encoding.encode(str(item)))
+
+    return num_tokens
+
+
+def today() -> str:
+    korea = pytz.timezone("Asia/Seoul")
+    return datetime.now(korea).strftime("%Y%m%d")
+
+
+def yesterday() -> str:
+    korea = pytz.timezone("Asia/Seoul")
+    return (datetime.now(korea) - timedelta(days=1)).strftime("%Y%m%d")
+
+
+def currTime() -> str:
+    korea = pytz.timezone("Asia/Seoul")
+    return datetime.now(korea).strftime("%Y.%m.%d %H:%M:%S")
