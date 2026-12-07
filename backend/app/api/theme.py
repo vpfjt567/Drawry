@@ -1,19 +1,20 @@
 """그림 테마 키워드와 이미지 생성 API."""
 
 from fastapi import APIRouter, HTTPException
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from backend.app.services.diary_analyzer import analyze_diary
 from backend.app.services.image_theme import (
-    CATEGORY_DESCRIPTIONS,
-    STYLE_KEYWORDS,
+    MATERIALS,
+    MATERIAL_PROMPTS,
     build_image_prompt,
-    validate_keywords,
+    validate_material,
 )
 from backend.app.services.theme_image_generator import (
     ThemeGenerationError,
     generate_image,
-    generate_style_prompt,
 )
 
 router = APIRouter(prefix="/theme", tags=["theme"])
@@ -21,18 +22,30 @@ router = APIRouter(prefix="/theme", tags=["theme"])
 
 class ThemeImageRequest(BaseModel):
     content: str = Field(min_length=1, max_length=20_000)
-    keywords: list[str] = Field(min_length=1, max_length=20)
+    material: Literal["크레파스", "수채화", "색연필", "파스텔", "유화"]
+
+
+class ThemeImageResponse(BaseModel):
+    success: bool
+    image_data_uri: str
+    image_prompt: str
+    material: str
+    style_prompt: str
+    emotion: str
+    emotion_rate: int
+    ai_summaries: str
+    ai_review: str
 
 
 @router.get("/options")
 def get_theme_options() -> dict:
-    return {"categories": STYLE_KEYWORDS, "descriptions": CATEGORY_DESCRIPTIONS}
+    return {"materials": MATERIALS}
 
 
-@router.post("/generate")
-def generate_theme_image_endpoint(request: ThemeImageRequest) -> dict:
+@router.post("/generate", response_model=ThemeImageResponse)
+def generate_theme_image_endpoint(request: ThemeImageRequest) -> ThemeImageResponse:
     try:
-        selected_keywords = validate_keywords(request.keywords)
+        selected_material = validate_material(request.material)
         analysis = analyze_diary(request.content)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
@@ -40,27 +53,21 @@ def generate_theme_image_endpoint(request: ThemeImageRequest) -> dict:
         raise HTTPException(status_code=502, detail="일기 장면 분석에 실패했습니다. OpenAI 설정을 확인해 주세요.") from error
 
     try:
-        style_result = generate_style_prompt(selected_keywords)
-        image_prompt = build_image_prompt(
-            analysis.image_prompt,
-            style_result["style_prompt"],
-            selected_keywords,
-        )
+        image_prompt = build_image_prompt(analysis.image_prompt, selected_material)
         image_data_uri = generate_image(image_prompt)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except ThemeGenerationError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
 
-    return {
-        "success": True,
-        "image_data_uri": image_data_uri,
-        "image_prompt": image_prompt,
-        "style_prompt": style_result["style_prompt"],
-        "used_keywords": style_result["used_keywords"],
-        "warnings": style_result["warnings"],
-        "emotion": analysis.emotion,
-        "emotion_rate": analysis.emotion_rate,
-        "ai_summaries": analysis.ai_summaries,
-        "ai_review": analysis.ai_review,
-    }
+    return ThemeImageResponse(
+        success=True,
+        image_data_uri=image_data_uri,
+        image_prompt=image_prompt,
+        material=selected_material,
+        style_prompt=MATERIAL_PROMPTS[selected_material],
+        emotion=analysis.emotion,
+        emotion_rate=analysis.emotion_rate,
+        ai_summaries=analysis.ai_summaries,
+        ai_review=analysis.ai_review,
+    )
