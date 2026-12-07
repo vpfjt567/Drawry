@@ -56,3 +56,6 @@ def yesterday() -> str:
 def currTime() -> str:
     korea = pytz.timezone("Asia/Seoul")
     return datetime.now(korea).strftime("%Y.%m.%d %H:%M:%S")
+
+#LLM모델 역할
+SYSTEM_ROLE = "너는 사용자의 감정과 이야기를 따뜻하게 들어주는 사용자의 친한 친구야."

@@ -1,4 +1,4 @@
-from backend.app.core.common import client, gpt_num_tokens, model
+from backend.app.core.common import SYSTEM_ROLE,client, gpt_num_tokens, model
 from backend.app.schemas.diary import DiaryAnalysis
 
 MAX_INPUT_TOKENS = 8_000
