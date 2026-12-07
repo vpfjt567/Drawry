@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from backend.app.api.diary import router as diary_router
 from fastapi.middleware.cors import CORSMiddleware
-from backend.app.api import health, users, auth_naver
+from backend.app.api import auth_naver, diaries, health, users
 from backend.app.core.config import settings
 from backend.app.core.errors import register_error_handlers
 
@@ -24,6 +24,7 @@ register_error_handlers(app)
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(users.router, prefix="/api/v1")
 app.include_router(auth_naver.router, prefix="/api/v1")
+app.include_router(diaries.router, prefix="/api/v1")
 
 
 @app.get("/")

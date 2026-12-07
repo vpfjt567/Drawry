@@ -1,3 +1,4 @@
+import logging
 import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -12,7 +13,9 @@ load_dotenv()
 #Load API KEY
 api_key = os.getenv("OPENAI_API_KEY")
 if not api_key:
-    raise RuntimeError("OPEN_API_KEY 환경변수 미설정")
+    # (백엔드 수정) 키가 없어도 서버 전체는 켜지게 한다. 로그인 등 다른 API를 테스트할 수 있도록.
+    # 키가 없으면 분석 API를 '호출할 때' OpenAI 인증 에러가 난다.
+    logging.getLogger(__name__).warning("OPENAI_API_KEY 미설정: 일기 분석 기능은 동작하지 않습니다.")
 
 @dataclass(frozen=True)
 class Model:
@@ -21,7 +24,7 @@ class Model:
 
 model = Model()
 
-client = OpenAI(api_key = api_key, timeout=30, max_retries=1)
+client = OpenAI(api_key=api_key or "OPENAI_API_KEY_NOT_SET", timeout=30, max_retries=1)
 
 def gpt_num_tokens(messages, model_name=model.basic) -> int:
     """입력 메시지의 토큰 수 계산."""
