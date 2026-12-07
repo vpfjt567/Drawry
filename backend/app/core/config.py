@@ -11,9 +11,26 @@ class Settings(BaseSettings):
     daily_image_limit: int = 3
     cors_origins: str = "http://localhost:5173"
 
+    # DB (Supabase Session pooler 주소, 드라이버 표시: postgresql+psycopg://...)
+    database_url: str = ""
+
+    # Supabase Auth (토큰 검증용). 예: https://<project-ref>.supabase.co
+    supabase_url: str = ""
+    jwt_audience: str = "authenticated"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def jwt_issuer(self) -> str:
+        # 토큰의 iss 값과 같아야 한다: https://<project-ref>.supabase.co/auth/v1
+        return f"{self.supabase_url.rstrip('/')}/auth/v1"
+
+    @property
+    def jwks_url(self) -> str:
+        # Supabase 공개 키 목록 (비대칭 서명 키 사용 시)
+        return f"{self.jwt_issuer}/.well-known/jwks.json"
 
 
 settings = Settings()
