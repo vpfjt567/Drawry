@@ -12,7 +12,7 @@ router = APIRouter(prefix="/diary", tags=["diary"])
 
 class DiaryRequest(BaseModel):
     content: str = Field(min_length=1)
-    theme: Literal["크레파스", "수채화", "웹툰", "색연필"] | None = None
+    theme: Literal["크레파스", "수채화", "색연필", "파스텔", "유화"] | None = None
 
 
 @router.post("/analyze", response_model=DiaryAnalysis)
