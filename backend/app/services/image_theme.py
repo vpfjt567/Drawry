@@ -7,19 +7,25 @@ MATERIAL_PROMPTS = {
     ),
 
     "수채화": (
-        """Create a delicate watercolor painting. Use transparent, fluid color washes with soft bleeding edges, natural pigment diffusion, and subtle color blooms. Let colors flow and blend into each other, with light, airy layers and large areas of untouched white paper. Avoid visible crayon strokes, sharp outlines, and opaque coloring."""
+        
+"""Create a traditional hand-painted watercolor illustration. Use delicate transparent watercolor washes, layered pigments, and natural color bleeding. Combine softly blended backgrounds with detailed subjects, subtle sketch-like outlines, and expressive watercolor brushstrokes. Show visible watercolor paper texture, uneven pigment distribution, soft edges, and natural paint granulation. Build depth through multiple translucent layers while preserving the lightness and transparency of watercolor. Use gentle, harmonious colors and a refined picture-book illustration aesthetic. Avoid digital gradients, opaque paint, and flat coloring. The entire artwork must clearly resemble a detailed watercolor painting on real watercolor paper."""
+
     ),
 
     "색연필": (
-        """Create a detailed colored pencil illustration. Use fine, sharp, directional pencil lines with visible hatching and crosshatching. Build color through many thin, precise layers, creating controlled shading and delicate details. Preserve the dry, slightly grainy pencil marks on paper. Avoid broad smudges and thick paint strokes."""
+        
+"""Create a highly detailed, realistic illustration using colored pencils on textured paper. Build colors through fine, delicate, overlapping pencil strokes and subtle crosshatching. Use precise outlines, soft layered shading, and gradual color transitions to create realistic depth, light, and shadows. Carefully render facial features, hair, clothing, and objects with intricate details. Preserve visible pencil grain and natural paper texture. Use soft, muted, harmonious colors with a refined hand-drawn appearance. Avoid watercolor effects, thick paint strokes, and smooth digital rendering. The final artwork should resemble a carefully crafted, realistic colored pencil drawing."""
+
     ),
 
     "파스텔": (
-        """Create a soft pastel illustration. Use broad, powdery pigment marks with a velvety matte finish. Blend colors through smudging and rubbing, creating hazy transitions, soft edges, and visible pastel dust. Emphasize dreamy, blurred color areas rather than precise outlines or fine strokes. Avoid glossy surfaces and sharp digital details."""
+        
+"""Soft pastel illustration with a distinctly dry, powdery, matte surface. Build color with visible pastel dust, grainy pigment, broad soft strokes, and gently smudged edges on textured paper. Keep the powdery grain visible in every colored area. Avoid waxy marks, pencil hatching, transparent washes, and thick paint buildup. Use soft, muted, harmonious colors with a refined hand-drawn appearance. The final artwork should resemble a carefully crafted, realistic pastel drawing on textured paper."""
+
     ),
 
     "유화": (
-        """Create a traditional oil painting. Use thick, opaque layers of rich paint with bold, expressive brushstrokes and raised impasto texture. Show visible brush marks, palette knife strokes, strong color contrasts, and dimensional layers of paint. Create a richly textured canvas surface. Avoid thin transparent washes and powdery textures."""
+        """Oil painting with opaque, richly layered pigments and bold, raised impasto brushstrokes. Keep the bristle marks visible, varied, and sculptural, with paint thickness catching the light across the surface. Build forms from textured strokes on canvas. Avoid powdery pastel, waxy marks, pencil lines, and transparent watercolor washes. Use rich, harmonious colors with a refined hand-painted appearance. The final artwork should resemble a carefully crafted, realistic oil painting on canvas."""
     ),
 }
 
@@ -27,10 +33,14 @@ MATERIAL_PROMPTS = {
 MATERIALS = tuple(MATERIAL_PROMPTS)
 MAX_IMAGE_PROMPT_LENGTH = 2048
 DEFAULT_COMPOSITION = """Use a square composition (1:1 aspect ratio).
-Keep the diary writer and the described action as the main focus.
-Keep important scene objects and relevant background details visible.
-Do not add people, text, letters, captions, or watermarks.
-Preserve the scene details already present in the scene prompt."""
+Choose a natural camera angle and framing that best fit the described scene, actions, and number of people.
+Make the diary writer and the main action the primary visual focus.
+Arrange people and objects naturally with clear spacing and balanced proportions.
+Keep important subjects fully visible, avoiding unintended cropping of faces, hands, and body parts.
+Show enough background details to clearly establish the described setting without distracting from the main subject.
+Preserve the exact number of people, objects, actions, and scene details described in the diary.
+Do not invent or add unmentioned people, objects, actions, or background elements.
+Do not include text, letters, captions, or watermarks."""
 
 
 def validate_material(material: str) -> str:
