@@ -1,0 +1,178 @@
+"""Supabase Storage 업로드와 비공개 이미지 서명 URL 생성."""
+
+import base64
+import binascii
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import PurePosixPath
+from urllib.parse import quote, urljoin
+from uuid import uuid4
+
+import requests
+
+from backend.app.core.config import settings
+
+MAX_IMAGE_BYTES = 20 * 1024 * 1024
+_DATA_URI_PATTERN = re.compile(r"^data:(image/(?:jpeg|png|webp|gif));base64$", re.IGNORECASE)
+_IMAGE_SIGNATURES = (
+    ("image/jpeg", ".jpg", lambda data: len(data) >= 5 and data.startswith(b"\xff\xd8\xff") and data.endswith(b"\xff\xd9")),
+    ("image/png", ".png", lambda data: len(data) >= 20 and data.startswith(b"\x89PNG\r\n\x1a\n") and data.endswith(b"IEND\xaeB`\x82")),
+    ("image/webp", ".webp", lambda data: len(data) >= 16 and data.startswith(b"RIFF") and data[8:12] == b"WEBP"),
+    ("image/gif", ".gif", lambda data: len(data) >= 14 and data.startswith((b"GIF87a", b"GIF89a")) and data.endswith(b"\x3b")),
+)
+
+
+class StorageError(RuntimeError):
+    """사용자에게 안전하게 전달할 수 있는 Storage 오류."""
+
+
+class StorageConfigurationError(StorageError):
+    """필수 Storage 설정 누락."""
+
+
+class StorageImageError(StorageError):
+    """잘못되었거나 지원하지 않는 이미지 데이터."""
+
+
+class StorageUploadError(StorageError):
+    """Storage 업로드 또는 서명 URL 발급 실패."""
+
+
+@dataclass(frozen=True)
+class StoredImage:
+    storage_path: str
+    image_url: str
+
+
+def decode_image_data_uri(data_uri: str) -> tuple[bytes, str, str]:
+    """data URI를 디코딩하고 MIME 선언과 파일 시그니처가 일치하는지 확인한다."""
+    if not isinstance(data_uri, str) or "," not in data_uri:
+        raise StorageImageError("생성 이미지 데이터 형식이 올바르지 않습니다.")
+
+    header, encoded = data_uri.split(",", 1)
+    match = _DATA_URI_PATTERN.fullmatch(header)
+    if not match or not encoded:
+        raise StorageImageError("지원하지 않는 이미지 형식입니다.")
+
+    try:
+        image_bytes = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise StorageImageError("이미지 Base64 데이터가 손상되었습니다.") from None
+
+    if not image_bytes or len(image_bytes) > MAX_IMAGE_BYTES:
+        raise StorageImageError("이미지 데이터가 비어 있거나 허용 크기를 초과했습니다.")
+
+    declared_mime = match.group(1).lower()
+    for detected_mime, extension, signature_check in _IMAGE_SIGNATURES:
+        if signature_check(image_bytes):
+            if declared_mime != detected_mime:
+                raise StorageImageError("이미지 형식과 MIME 타입이 일치하지 않습니다.")
+            return image_bytes, detected_mime, extension
+
+    raise StorageImageError("이미지 파일 시그니처가 올바르지 않습니다.")
+
+
+def _storage_settings() -> tuple[str, str, str]:
+    supabase_url = settings.supabase_url.rstrip("/")
+    service_key = settings.supabase_service_role_key.strip()
+    bucket = settings.supabase_storage_bucket.strip()
+    if not supabase_url or not service_key or not bucket:
+        raise StorageConfigurationError(
+            "Storage 설정이 없습니다. 루트 .env에 SUPABASE_URL, "
+            "SUPABASE_SERVICE_ROLE_KEY, SUPABASE_STORAGE_BUCKET을 설정해 주세요."
+        )
+    return supabase_url, service_key, bucket
+
+
+def validate_storage_configuration() -> None:
+    """이미지 생성을 시작하기 전에 Storage 설정 누락을 확인한다."""
+    _storage_settings()
+
+
+def _request_error(response: requests.Response, action: str) -> StorageUploadError:
+    status = response.status_code
+    if status in (401, 403):
+        return StorageUploadError("Supabase Storage 인증 또는 권한이 거부되었습니다.")
+
+    # 서버 응답 전문은 로그나 클라이언트에 노출하지 않고, 버킷 오류만 식별한다.
+    try:
+        payload = response.json()
+    except (ValueError, requests.RequestException):
+        payload = {}
+    message = " ".join(
+        str(payload.get(key, ""))
+        for key in ("message", "error", "error_description")
+        if isinstance(payload, dict)
+    ).lower()
+    if status == 404 or (status == 400 and "bucket" in message and "not found" in message):
+        return StorageUploadError("Supabase Storage 버킷을 찾을 수 없습니다. 버킷명과 생성 여부를 확인해 주세요.")
+    return StorageUploadError(f"Supabase Storage {action}에 실패했습니다 (HTTP {status}).")
+
+
+def _signed_url(supabase_url: str, bucket: str, path: str, service_key: str) -> str:
+    bucket_part = quote(bucket, safe="")
+    path_part = quote(path, safe="/")
+    endpoint = f"{supabase_url}/storage/v1/object/sign/{bucket_part}/{path_part}"
+    headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
+    try:
+        response = requests.post(
+            endpoint,
+            headers=headers,
+            json={"expiresIn": max(60, settings.supabase_signed_url_ttl_seconds)},
+            timeout=20,
+        )
+    except requests.Timeout:
+        raise StorageUploadError("이미지 접근 URL 발급 시간이 초과되었습니다.") from None
+    except requests.RequestException:
+        raise StorageUploadError("이미지 접근 URL을 발급하지 못했습니다.") from None
+
+    if not response.ok:
+        raise _request_error(response, "서명 URL 발급")
+    try:
+        payload = response.json()
+    except (ValueError, requests.RequestException):
+        raise StorageUploadError("Supabase Storage가 올바른 서명 URL을 반환하지 않았습니다.") from None
+
+    signed = None
+    if isinstance(payload, dict):
+        signed = payload.get("signedURL") or payload.get("signedUrl")
+    if not isinstance(signed, str) or not signed:
+        raise StorageUploadError("Supabase Storage가 서명 URL을 반환하지 않았습니다.")
+    if signed.startswith(("https://", "http://")):
+        return signed
+    if signed.startswith("/storage/v1/"):
+        return urljoin(f"{supabase_url}/", signed.lstrip("/"))
+    return urljoin(f"{supabase_url}/storage/v1/", signed.lstrip("/"))
+
+
+def upload_image_data_uri(data_uri: str) -> StoredImage:
+    """검증한 data URI를 UUID 경로로 Storage에 저장하고 만료 URL을 반환한다."""
+    image_bytes, mime_type, extension = decode_image_data_uri(data_uri)
+    supabase_url, service_key, bucket = _storage_settings()
+
+    now = datetime.now(timezone.utc)
+    filename = f"generated-image-{uuid4()}{extension}"
+    storage_path = str(PurePosixPath("theme-test", now.strftime("%Y"), now.strftime("%m"), filename))
+    endpoint = (
+        f"{supabase_url}/storage/v1/object/{quote(bucket, safe='')}/"
+        f"{quote(storage_path, safe='/')}"
+    )
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": mime_type,
+        "x-upsert": "false",
+    }
+    try:
+        response = requests.post(endpoint, headers=headers, data=image_bytes, timeout=30)
+    except requests.Timeout:
+        raise StorageUploadError("이미지 Storage 업로드 시간이 초과되었습니다.") from None
+    except requests.RequestException:
+        raise StorageUploadError("이미지를 Supabase Storage에 업로드하지 못했습니다.") from None
+
+    if not response.ok:
+        raise _request_error(response, "업로드")
+
+    image_url = _signed_url(supabase_url, bucket, storage_path, service_key)
+    return StoredImage(storage_path=storage_path, image_url=image_url)

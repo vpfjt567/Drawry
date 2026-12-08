@@ -16,6 +16,12 @@ from backend.app.services.theme_image_generator import (
     ThemeGenerationError,
     generate_image,
 )
+from backend.app.services.storage_service import (
+    StorageConfigurationError,
+    StorageError,
+    upload_image_data_uri,
+    validate_storage_configuration,
+)
 
 router = APIRouter(prefix="/theme", tags=["theme"])
 
@@ -27,10 +33,12 @@ class ThemeImageRequest(BaseModel):
 
 class ThemeImageResponse(BaseModel):
     success: bool
-    image_data_uri: str
+    storage_path: str
+    image_url: str
     image_prompt: str
     material: str
     style_prompt: str
+    used_keywords: list[str]
     emotion: str
     emotion_rate: int
     ai_summaries: str
@@ -44,6 +52,11 @@ def get_theme_options() -> dict:
 
 @router.post("/generate", response_model=ThemeImageResponse)
 def generate_theme_image_endpoint(request: ThemeImageRequest) -> ThemeImageResponse:
+    try:
+        validate_storage_configuration()
+    except StorageConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
     try:
         selected_material = validate_material(request.material)
         analysis = analyze_diary(request.content)
@@ -60,12 +73,21 @@ def generate_theme_image_endpoint(request: ThemeImageRequest) -> ThemeImageRespo
     except ThemeGenerationError as error:
         raise HTTPException(status_code=502, detail=str(error)) from error
 
+    try:
+        stored_image = upload_image_data_uri(image_data_uri)
+    except StorageConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except StorageError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
     return ThemeImageResponse(
         success=True,
-        image_data_uri=image_data_uri,
+        storage_path=stored_image.storage_path,
+        image_url=stored_image.image_url,
         image_prompt=image_prompt,
         material=selected_material,
         style_prompt=MATERIAL_PROMPTS[selected_material],
+        used_keywords=analysis.keywords,
         emotion=analysis.emotion,
         emotion_rate=analysis.emotion_rate,
         ai_summaries=analysis.ai_summaries,

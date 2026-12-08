@@ -109,7 +109,19 @@ button.addEventListener("click", async () => {
       throw new Error(data.error?.message || data.detail || `요청 실패 (HTTP ${response.status})`);
     }
 
-    document.querySelector("#generated-image").src = data.image_data_uri;
+    const generatedImage = document.querySelector("#generated-image");
+    if (typeof data.image_url !== "string" || !data.image_url) {
+      throw new Error("이미지 업로드는 완료됐지만 표시할 이미지 URL이 없습니다.");
+    }
+    generatedImage.onerror = () => {
+      statusBox.textContent = "이미지는 업로드됐지만 서명 URL로 불러오지 못했습니다. 버킷 접근 권한을 확인해 주세요.";
+      statusBox.className = "status error";
+    };
+    generatedImage.onload = () => {
+      statusBox.textContent = `${data.material} 그림을 Storage에서 불러왔습니다.`;
+      statusBox.className = "status success";
+    };
+    generatedImage.src = data.image_url;
     document.querySelector("#result-material").textContent = `선택한 재료: ${data.material}`;
     document.querySelector("#style-prompt").textContent = data.style_prompt;
     document.querySelector("#image-prompt").textContent = data.image_prompt;
