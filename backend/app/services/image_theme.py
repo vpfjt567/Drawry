@@ -3,13 +3,11 @@
 
 MATERIAL_PROMPTS = {
     "크레파스": (
-        """Create a cheerful, childlike illustration using traditional wax crayons. Use rough, irregular outlines and simple rounded shapes. Show thick, grainy wax strokes, overlapping scribbles, uneven coloring, and small white gaps where the paper shows through. Use bright, playful colors and an imperfect handmade children's drawing aesthetic. Avoid smooth digital coloring."""
+        """Draw in the style of a soft, delicate wax crayon and oil pastel drawing on off-white textured paper. Use thin, gentle, slightly wobbly outlines in dark brown crayon, drawn with light hand pressure. Fill shapes with layered diagonal hatching strokes, where individual crayon strokes stay visible and the paper grain shows through unevenly. Use a warm, muted pastel palette (peach, soft orange, cream, pale pink, light sky blue) with low to medium saturation. Fill the background with loose, light blue circular scribbles, leaving some areas blank. Add a few small, flat, simple doodle accents such as a heart or a star, colored in with crayon. Keep the overall mood soft, cozy, and sweet, like a careful hand-drawn crayon sketch in a sketchbook. Flat 2D look with no shading gradients, no digital smoothness, no vector lines, no airbrush, no glossy highlights, no 3D rendering."""
     ),
 
-    "수채화": (
-        
-"""Create a traditional hand-painted watercolor illustration. Use delicate transparent watercolor washes, layered pigments, and natural color bleeding. Combine softly blended backgrounds with detailed subjects, subtle sketch-like outlines, and expressive watercolor brushstrokes. Show visible watercolor paper texture, uneven pigment distribution, soft edges, and natural paint granulation. Build depth through multiple translucent layers while preserving the lightness and transparency of watercolor. Use gentle, harmonious colors and a refined picture-book illustration aesthetic. Avoid digital gradients, opaque paint, and flat coloring. The entire artwork must clearly resemble a detailed watercolor painting on real watercolor paper."""
-
+        "수채화": (
+        """Create a soft, lyrical picture-book illustration painted with opaque gouache and watercolor, finished with colored pencil and soft pastel texture. Use matte, chalky, layered paint with visible dry-brush strokes and fine pencil-like grain, and a subtle paper texture showing through. Apply a muted, low-saturation pastel palette (sage green, olive, dusty lavender blue, peach, apricot orange, pale yellow, cream) with harmonious, slightly desaturated tones. Draw the main subject with delicate, thin, slightly broken outlines in soft dark brown, and render faces with gentle rosy blush on the cheeks and small, simple eyes. Keep the background loosely painted, softly blurred, and layered with overlapping shapes in subtly varied tones, while the main subject is the clearest and most detailed area. Scatter a few tiny glowing dots in pale yellow and pink as a dreamy accent. Keep the mood quiet, gentle, nostalgic, and fairytale-like, with warm natural light. Avoid hard black outlines, high contrast, heavy shading, glossy highlights, airbrushed gradients, vector flatness, and 3D rendering."""
     ),
 
     "색연필": (
