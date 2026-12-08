@@ -8,7 +8,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     use_mock_image: bool = True  # 개발 중 비용 방지를 위해 기본값 True
-    daily_image_limit: int = 3
+    daily_image_limit: int = 300
 
     # --- 그림 생성 파이프라인 (목업 전환) ---
     use_mock_llm: bool = True  # True면 OpenAI 대신 가짜 분석 결과를 쓴다
