@@ -4,7 +4,8 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AlertProvider } from './components/AlertDialog.jsx';
 import AuthListener from './components/AuthListener.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
-import DiaryWritePage from './pages/DiaryWritePage.jsx';
+import DiaryDetailPage from './pages/DiaryDetailPage.jsx';
+import DiaryWritePage, { DiaryEditPage } from './pages/DiaryWritePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MainPage from './pages/MainPage.jsx';
 
@@ -19,6 +20,8 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<MainPage />} />
           <Route path="/diary/new" element={<DiaryWritePage />} />
+          <Route path="/diary/:diaryId" element={<DiaryDetailPage />} />
+          <Route path="/diary/:diaryId/edit" element={<DiaryEditPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,0 +1,57 @@
+// 나의 일기 API (FastAPI /api/v1/diaries). 모두 로그인 필요, 본인 일기만. 토큰은 client가 자동으로 붙인다.
+import client from './client.js';
+import { toDateKey } from '../utils/date.js';
+
+const PAGE_SIZE = 100; // 백엔드 최대값
+
+/**
+ * 백엔드 응답 → 화면에서 쓰는 모양
+ * { id, diary_date, title, content, visibility, img_url, created_at, updated_at }
+ *   → { id, date, title, content, visibility, imageUrl, createdAt, comment }
+ * - createdAt: 작성 시각을 브라우저 현지 날짜('YYYY-MM-DD')로 (하루 3개 제한 계산용)
+ * - comment: 백엔드 일기 응답에 아직 AI 코멘트가 없어서 null
+ */
+export function fromApiDiary(raw) {
+  return {
+    id: raw.id,
+    date: raw.diary_date,
+    title: raw.title ?? '',
+    content: raw.content,
+    visibility: raw.visibility,
+    imageUrl: raw.img_url ?? null,
+    createdAt: toDateKey(new Date(raw.created_at)),
+    comment: raw.ai_review ?? null,
+  };
+}
+
+/**
+ * 내 일기 전체 목록. 백엔드는 한 번에 최대 100개라서 끝까지 이어서 받는다.
+ * (일기가 아주 많아지면 달별로 나눠 받는 방식으로 바꾼다)
+ */
+export async function listMyDiaries() {
+  const items = [];
+  for (let page = 1; ; page += 1) {
+    const { data } = await client.get('/diaries', { params: { page, size: PAGE_SIZE } });
+    items.push(...data.items);
+    if (items.length >= data.total || data.items.length === 0) break;
+  }
+  return items.map(fromApiDiary);
+}
+
+/** 일기 한 개 */
+export async function getDiary(id) {
+  const { data } = await client.get(`/diaries/${id}`);
+  return fromApiDiary(data);
+}
+
+/** 새 일기 저장. 같은 날짜에 이미 일기가 있으면 409 (code: DIARY_ALREADY_EXISTS) */
+export async function createDiary({ date, title, content }) {
+  const { data } = await client.post('/diaries', { diary_date: date, title, content });
+  return fromApiDiary(data);
+}
+
+/** 일기 수정 (제목·내용). 날짜는 바꿀 수 없다 */
+export async function updateDiary(id, { title, content }) {
+  const { data } = await client.patch(`/diaries/${id}`, { title, content });
+  return fromApiDiary(data);
+}

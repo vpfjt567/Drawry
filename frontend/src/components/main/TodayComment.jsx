@@ -25,7 +25,9 @@ export default function TodayComment() {
           aria-label="AI 코멘트"
           className="thin-scrollbar h-[60px] overflow-y-auto pr-3 text-[16px] leading-[30px] text-dark focus-visible:outline-2 focus-visible:outline-brown lg:text-[17px]"
         >
-          {diary ? diary.comment : '이 날의 일기를 쓰면 AI가 따뜻한 코멘트를 남겨 줄 거예요.'}
+          {diary
+            ? diary.comment || 'AI 코멘트는 곧 만나볼 수 있어요.' // 일기 API에 아직 AI 코멘트가 없음
+            : '이 날의 일기를 쓰면 AI가 따뜻한 코멘트를 남겨 줄 거예요.'}
         </p>
       </div>
     </section>

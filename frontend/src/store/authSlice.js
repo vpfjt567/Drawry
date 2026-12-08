@@ -12,9 +12,10 @@ const initialState = {
   profileError: null,
 };
 
-export const fetchMe = createAsyncThunk('auth/fetchMe', async (accessToken, { rejectWithValue }) => {
+/** 내 프로필 불러오기. 토큰은 api/client.js가 Supabase 세션에서 꺼내 붙인다 */
+export const fetchMe = createAsyncThunk('auth/fetchMe', async (_, { rejectWithValue }) => {
   try {
-    return await getMe(accessToken);
+    return await getMe();
   } catch (error) {
     return rejectWithValue({ code: error.code, status: error.status, message: error.message });
   }

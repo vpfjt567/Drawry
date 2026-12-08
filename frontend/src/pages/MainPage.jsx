@@ -1,6 +1,6 @@
-import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { useAlert } from '../components/AlertDialog.jsx';
+import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { PencilIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
 import ChatbotButton from '../components/main/ChatbotButton.jsx';
@@ -9,7 +9,8 @@ import DiaryCalendar from '../components/main/DiaryCalendar.jsx';
 import DiarySlider from '../components/main/DiarySlider.jsx';
 import FriendDiaryList from '../components/main/FriendDiaryList.jsx';
 import TodayComment from '../components/main/TodayComment.jsx';
-import { countWrittenOn, DAILY_WRITE_LIMIT, DIARIES_PER_DATE } from '../store/diarySlice.js';
+import useMyDiaries from '../hooks/useMyDiaries.js';
+import { DAILY_LIMIT_ALERT, DIARIES_PER_DATE, reachedDailyLimit } from '../store/diarySlice.js';
 import { formatMonthDayWeekday, isFuture, todayKey } from '../utils/date.js';
 
 const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
@@ -24,7 +25,7 @@ const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
 export default function MainPage() {
   const navigate = useNavigate();
   const showAlert = useAlert();
-  const diaries = useSelector((state) => state.diary.diaries);
+  const { diaries, status, error, loaded, retry } = useMyDiaries();
 
   /**
    * 일기 쓰기 화면으로 이동. 다음 경우는 알림창으로 막는다.
@@ -45,11 +46,8 @@ export default function MainPage() {
       });
       return;
     }
-    if (countWrittenOn(diaries, todayKey()) >= DAILY_WRITE_LIMIT) {
-      showAlert({
-        title: '오늘은 더 쓸 수 없어요',
-        message: `일기는 하루에 ${DAILY_WRITE_LIMIT}개까지 쓸 수 있어요. 내일 다시 써 주세요.`,
-      });
+    if (reachedDailyLimit(diaries)) {
+      showAlert(DAILY_LIMIT_ALERT);
       return;
     }
     navigate(`/diary/new?date=${dateKey}`);
@@ -57,6 +55,8 @@ export default function MainPage() {
 
   return (
     <MainLayout>
+      {/* 나의 일기 목록을 불러오는 중·실패 안내 (한주 만화·친구의 일기는 아직 mock) */}
+      {!loaded && <DiaryLoadState compact status={status} error={error} onRetry={retry} />}
       <div className="grid gap-x-11 gap-y-12 xl:grid-cols-[minmax(0,1.43fr)_minmax(0,1fr)] xl:gap-y-14">
         {/* 나의 일기 */}
         <section aria-labelledby="my-diary-title" className="flex flex-col">

@@ -32,7 +32,7 @@ export default function AuthListener() {
       if (session.user.id !== lastUserId) {
         lastUserId = session.user.id;
         // Supabase 권장: 콜백 안에서 바로 비동기 호출하지 않고 다음 틱으로 넘긴다
-        setTimeout(() => dispatch(fetchMe(session.access_token)), 0);
+        setTimeout(() => dispatch(fetchMe()), 0);
       }
     });
 
