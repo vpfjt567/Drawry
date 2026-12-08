@@ -115,8 +115,8 @@ def build_diary_image_prompt(
 
     # DB 테마 설명을 우선 사용하고, 알려진 재료는 기존 상세 스타일 지침으로 보강한다.
     style_parts = [theme_style]
-    if theme_name in MATERIAL_PROMPTS:
-        style_parts.append(MATERIAL_PROMPTS[theme_name].strip())
+    # if theme_name in MATERIAL_PROMPTS:
+    #     style_parts.append(MATERIAL_PROMPTS[theme_name].strip())
     prompt = "\n\n".join(
         (
             f"SELECTED THEME: {theme_name}\nTHEME STYLE:\n" + "\n".join(style_parts),
