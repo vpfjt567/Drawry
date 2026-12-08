@@ -1,4 +1,4 @@
-"""그림 재료 프롬프트 기능의 표준 라이브러리 기반 회귀 테스트."""
+"""DB 테마 프롬프트, Cloudflare 요청 및 Supabase Storage 회귀 테스트."""
 
 import base64
 import os
@@ -10,11 +10,11 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from backend.app.api import diary, theme
+from backend.app.schemas.diary import DiaryAnalysis
 from backend.app.services.image_theme import (
     DEFAULT_COMPOSITION,
-    MATERIAL_PROMPTS,
-    MATERIALS,
     MAX_IMAGE_PROMPT_LENGTH,
+    build_diary_image_prompt,
     build_image_prompt,
 )
 from backend.app.services.theme_image_generator import generate_image
@@ -27,129 +27,139 @@ from backend.app.services.storage_service import (
 )
 
 
-class MaterialPromptTests(unittest.TestCase):
-    def test_each_material_uses_its_own_fixed_prompt(self):
-        for material in MATERIALS:
-            with self.subTest(material=material):
-                prompt = build_image_prompt("The diary writer eats carrot cake in a cafe.", material)
-                self.assertIn("MATERIAL STYLE:\n" + MATERIAL_PROMPTS[material], prompt)
-                self.assertEqual(prompt.count("MATERIAL STYLE:"), 1)
-                for other_material in MATERIALS:
-                    if other_material != material:
-                        self.assertNotIn(MATERIAL_PROMPTS[other_material], prompt)
-
-    def test_image_prompt_has_only_the_three_required_sections(self):
-        prompt = build_image_prompt("A faithful scene from the diary.", "유화")
-        self.assertTrue(prompt.startswith("DIARY SCENE:\nA faithful scene from the diary."))
-        self.assertIn("COMPOSITION RULES:\n" + DEFAULT_COMPOSITION, prompt)
-        self.assertIn("MATERIAL STYLE:\n" + MATERIAL_PROMPTS["유화"], prompt)
-        self.assertNotIn("Selected style keywords", prompt)
-
-    def test_oversized_prompt_is_rejected(self):
-        with self.assertRaises(ValueError):
-            build_image_prompt("x" * MAX_IMAGE_PROMPT_LENGTH, "파스텔")
-
-
-class MaterialApiTests(unittest.TestCase):
-    def test_options_api_exposes_exactly_the_five_materials(self):
-        options = theme.get_theme_options()
-        self.assertEqual(
-            list(options["materials"]),
-            ["크레파스", "수채화", "색연필", "파스텔", "유화"],
+class DatabaseThemePromptTests(unittest.TestCase):
+    def test_prompt_uses_supplied_database_style_without_local_fallback(self):
+        db_style = "TEST DB STYLE: fine blue ink lines and hand-painted gold light."
+        prompt = build_diary_image_prompt(
+            "The writer enjoyed a quiet walk.",
+            "A person walks beside a river at sunset.",
+            "DB 테마",
+            db_style,
         )
-        self.assertEqual(set(options), {"materials"})
+        self.assertIn("DIARY SUMMARY:\nThe writer enjoyed a quiet walk.", prompt)
+        self.assertIn("DIARY SCENE:\nA person walks beside a river at sunset.", prompt)
+        self.assertIn("THEME STYLE:\n" + db_style, prompt)
+        self.assertIn("COMPOSITION RULES:\n" + DEFAULT_COMPOSITION, prompt)
+        self.assertNotIn("Authentic children's wax crayon", prompt)
+        self.assertNotIn("watercolor and opaque gouache", prompt)
 
-    def test_missing_or_unknown_material_is_rejected_before_generation(self):
-        with patch.object(theme, "generate_image") as image_generator:
-            with self.assertRaises(ValidationError):
-                theme.ThemeImageRequest.model_validate({"content": "카페에서 케이크를 먹었다."})
-            with self.assertRaises(ValidationError):
-                theme.ThemeImageRequest.model_validate(
-                    {"content": "카페에서 케이크를 먹었다.", "material": "웹툰"}
-                )
-            image_generator.assert_not_called()
+    def test_prompt_requires_theme_name_and_style_together(self):
+        with self.assertRaises(ValueError):
+            build_image_prompt("A river scene.", "수채화", None)
+        with self.assertRaises(ValueError):
+            build_image_prompt("A river scene.", "수채화", " ")
 
-    def test_diary_analyze_theme_contract_no_longer_accepts_webtoon(self):
-        for material in MATERIALS:
-            with self.subTest(material=material):
-                request = diary.DiaryRequest(content="일기", theme=material)
-                self.assertEqual(request.theme, material)
-        with self.assertRaises(ValidationError):
-            diary.DiaryRequest.model_validate({"content": "일기", "theme": "웹툰"})
+    def test_oversized_db_prompt_is_rejected(self):
+        with self.assertRaises(ValueError):
+            build_diary_image_prompt("x" * MAX_IMAGE_PROMPT_LENGTH, "A scene.", "DB 테마", "DB style")
 
-    def test_scene_analysis_is_preserved_and_fixed_material_prompt_reaches_image_api(self):
-        analysis = SimpleNamespace(
-            image_prompt="Diary scene: the writer eats carrot cake in a cafe.",
-            keywords=["카페", "당근 케이크"],
+    def test_theme_options_are_loaded_from_database(self):
+        themes = [
+            SimpleNamespace(id=1, img_type="DB 크레파스", type_style="DB crayon style"),
+            SimpleNamespace(id=2, img_type="DB 웹툰", type_style="DB webtoon style"),
+        ]
+        db = SimpleNamespace(scalars=lambda _query: SimpleNamespace(all=lambda: themes))
+        self.assertEqual(theme.get_theme_options(db), {"materials": ["DB 크레파스", "DB 웹툰"]})
+
+    def test_theme_test_generation_uses_database_type_style(self):
+        selected_theme = SimpleNamespace(
+            id=7,
+            img_type="DB 전용 테마",
+            type_style="A unique database-only visual style.",
+        )
+        db = SimpleNamespace(scalar=lambda _query: selected_theme)
+        analysis = DiaryAnalysis(
             emotion="기쁨",
             emotion_rate=3,
-            ai_summaries="카페에서 당근 케이크를 먹었다.",
-            ai_review="좋은 시간을 보냈네.",
+            keywords=["산책"],
+            image_prompt="A person walks beside a river.",
+            ai_summaries="강가를 산책하며 기분이 좋아졌다.",
+            ai_review="좋은 산책이었겠다.",
         )
-        for material in MATERIALS:
-            with self.subTest(material=material):
-                captured = {}
-                # The fake returns a data URI while recording the exact outgoing prompt.
-                def fake_generate(prompt):
-                    captured["prompt"] = prompt
-                    return "data:image/jpeg;base64,ZmFrZQ=="
+        captured = {}
 
-                with (
-                    patch.object(theme, "analyze_diary", return_value=analysis),
-                    patch.object(theme, "generate_image", side_effect=fake_generate),
-                    patch.object(
-                        theme,
-                        "validate_storage_configuration",
-                    ),
-                    patch.object(
-                        theme,
-                        "upload_image_data_uri",
-                        return_value=SimpleNamespace(
-                            storage_path="theme-test/2026/12/generated-image-test.jpg",
-                            image_url="https://example.supabase.co/storage/v1/object/sign/private/theme-test/image.jpg?token=test",
-                        ),
-                    ) as upload,
-                ):
-                    response = theme.generate_theme_image_endpoint(
-                        theme.ThemeImageRequest(
-                            content="카페에서 당근 케이크를 먹었다.", material=material
-                        )
-                    )
+        def fake_generate(prompt):
+            captured["prompt"] = prompt
+            return "data:image/jpeg;base64,ZmFrZQ=="
 
-                self.assertEqual(response.material, material)
-                self.assertEqual(response.used_keywords, analysis.keywords)
-                self.assertEqual(response.storage_path, "theme-test/2026/12/generated-image-test.jpg")
-                self.assertTrue(response.image_url.startswith("https://"))
-                self.assertEqual(response.style_prompt, MATERIAL_PROMPTS[material])
-                self.assertEqual(response.image_prompt, captured["prompt"])
-                self.assertIn(analysis.image_prompt, response.image_prompt)
-                self.assertIn("COMPOSITION RULES:\n" + DEFAULT_COMPOSITION, response.image_prompt)
-                self.assertIn("MATERIAL STYLE:\n" + MATERIAL_PROMPTS[material], response.image_prompt)
-                upload.assert_called_once_with("data:image/jpeg;base64,ZmFrZQ==")
-
-    def test_missing_storage_configuration_fails_before_analysis(self):
         with (
+            patch.object(theme, "validate_storage_configuration"),
+            patch.object(theme, "analyze_diary", return_value=analysis),
+            patch.object(theme, "generate_image", side_effect=fake_generate),
             patch.object(
                 theme,
-                "validate_storage_configuration",
-                side_effect=StorageConfigurationError("Storage 설정 누락"),
-            ),
+                "upload_image_data_uri",
+                return_value=SimpleNamespace(storage_path="diary/test.jpg", image_url="https://example.test/signed"),
+            ) as upload,
+        ):
+            response = theme.generate_theme_image_endpoint(
+                theme.ThemeImageRequest(content="강가를 산책했다.", material="DB 전용 테마"), db
+            )
+
+        self.assertEqual(response.material, "DB 전용 테마")
+        self.assertEqual(response.style_prompt, selected_theme.type_style)
+        self.assertIn(analysis.ai_summaries, captured["prompt"])
+        self.assertIn(analysis.image_prompt, captured["prompt"])
+        self.assertIn(selected_theme.type_style, captured["prompt"])
+        self.assertEqual(response.image_prompt, captured["prompt"])
+        upload.assert_called_once_with("data:image/jpeg;base64,ZmFrZQ==")
+
+    def test_unknown_theme_is_rejected(self):
+        db = SimpleNamespace(scalar=lambda _query: None)
+        with self.assertRaises(HTTPException) as raised:
+            theme.generate_theme_image_endpoint(
+                theme.ThemeImageRequest(content="일기", material="없는 테마"), db
+            )
+        self.assertEqual(raised.exception.status_code, 422)
+
+    def test_diary_analyze_uses_database_style(self):
+        selected_theme = SimpleNamespace(img_type="DB 수채화", type_style="DB watercolor style")
+        db = SimpleNamespace(scalar=lambda _query: selected_theme)
+        analysis = DiaryAnalysis(
+            emotion="평온",
+            emotion_rate=2,
+            keywords=["강가"],
+            image_prompt="A person rests beside a river.",
+            ai_summaries="강가에서 잠시 쉬었다.",
+            ai_review="잠깐의 휴식도 좋지.",
+        )
+        with patch.object(diary, "analyze_diary", return_value=analysis):
+            response = diary.analyze_diary_endpoint(
+                diary.DiaryRequest(content="강가에서 쉬었다.", theme="DB 수채화"), db
+            )
+        self.assertIn("DB watercolor style", response.image_prompt)
+        self.assertIn("강가에서 잠시 쉬었다.", response.image_prompt)
+
+
+class ThemeApiErrorTests(unittest.TestCase):
+    def test_invalid_theme_request_shape_is_rejected(self):
+        with self.assertRaises(ValidationError):
+            theme.ThemeImageRequest.model_validate({"content": "일기"})
+        with self.assertRaises(ValidationError):
+            theme.ThemeImageRequest.model_validate({"content": "일기", "material": ""})
+
+    def test_missing_storage_configuration_fails_before_analysis(self):
+        db = SimpleNamespace(scalar=lambda _query: SimpleNamespace(img_type="테마", type_style="DB style"))
+        with (
+            patch.object(theme, "validate_storage_configuration", side_effect=StorageConfigurationError("누락")),
             patch.object(theme, "analyze_diary") as analyze,
         ):
             with self.assertRaises(HTTPException) as raised:
                 theme.generate_theme_image_endpoint(
-                    theme.ThemeImageRequest(content="테스트", material="수채화")
+                    theme.ThemeImageRequest(content="테스트", material="테마"), db
                 )
         self.assertEqual(raised.exception.status_code, 503)
         analyze.assert_not_called()
 
     def test_storage_upload_failure_returns_error_not_success(self):
-        analysis = SimpleNamespace(
-            image_prompt="A simple scene.",
-            keywords=[],
+        selected_theme = SimpleNamespace(img_type="테마", type_style="DB style")
+        db = SimpleNamespace(scalar=lambda _query: selected_theme)
+        analysis = DiaryAnalysis(
             emotion="기쁨",
             emotion_rate=2,
-            ai_summaries="요약",
+            keywords=[],
+            image_prompt="A simple scene.",
+            ai_summaries="짧은 요약",
             ai_review="코멘트",
         )
         with (
@@ -160,7 +170,7 @@ class MaterialApiTests(unittest.TestCase):
         ):
             with self.assertRaises(HTTPException) as raised:
                 theme.generate_theme_image_endpoint(
-                    theme.ThemeImageRequest(content="테스트", material="수채화")
+                    theme.ThemeImageRequest(content="테스트", material="테마"), db
                 )
         self.assertEqual(raised.exception.status_code, 502)
 
@@ -168,7 +178,7 @@ class MaterialApiTests(unittest.TestCase):
 class CloudflareImageApiTests(unittest.TestCase):
     def test_existing_cloudflare_image_request_shape_is_preserved(self):
         image_data = base64.b64encode(b"fake-image").decode("ascii")
-        prompt = build_image_prompt("A cafe scene.", "수채화")
+        prompt = build_image_prompt("A cafe scene.", "수채화", "Database watercolor style.")
         captured = {}
 
         class FakeResponse:

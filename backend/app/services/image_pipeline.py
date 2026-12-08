@@ -24,7 +24,7 @@ from backend.app.models.diary_analysis import DiaryAnalysisResult
 from backend.app.models.image_usage import ImageGenerationUsage
 from backend.app.models.theme import Theme
 from backend.app.schemas.diary import DiaryAnalysis
-from backend.app.services.image_theme import MATERIAL_PROMPTS, apply_image_theme
+from backend.app.services.image_theme import build_diary_image_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,7 @@ ERR_SAFETY_FLAGGED = "SAFETY_FLAGGED"  # 위기 신호 → 그림 대신 도움 
 ERR_DAILY_LIMIT = "DAILY_LIMIT_EXCEEDED"
 ERR_PROMPT_TOO_LONG = "PROMPT_TOO_LONG"
 ERR_IMAGE_NOT_READY = "IMAGE_STORAGE_NOT_READY"  # 실제 그림 + Storage 저장은 다음 단계에서 연결
+ERR_THEME_NOT_FOUND = "THEME_NOT_FOUND"
 ERR_INTERNAL = "INTERNAL_ERROR"
 
 # 다시 시도해도 결과가 같은 실패 (재시도 API에서 막는다)
@@ -92,9 +93,17 @@ def _run(db: Session, diary_id: uuid.UUID) -> None:
 
     # 2) AI 분석 (+ LLM 출력 검증)
     analysis, safety_flag = _analyze(content)
-    material = _material_name(db, theme_id)
+    theme = db.get(Theme, theme_id) if theme_id is not None else None
+    if theme is None or not theme.type_style.strip():
+        raise PipelineError(ERR_THEME_NOT_FOUND)
+    material = theme.img_type
     try:
-        final_prompt = apply_image_theme(analysis.image_prompt, material)
+        final_prompt = build_diary_image_prompt(
+            analysis.ai_summaries,
+            analysis.image_prompt,
+            theme.img_type,
+            theme.type_style,
+        )
     except ValueError as error:
         raise PipelineError(ERR_PROMPT_TOO_LONG) from error
     _save_analysis(db, diary_id, analysis, safety_flag, material, final_prompt)
@@ -181,16 +190,6 @@ def _mock_analysis(content: str) -> tuple[DiaryAnalysis, bool | None]:
     )
     safety_flag = SAFETY_TEST_TAG in content
     return analysis, safety_flag
-
-
-def _material_name(db: Session, theme_id: int | None) -> str | None:
-    """테마 이름이 그림 재료 목록(image_theme.MATERIAL_PROMPTS)에 있을 때만 재료 스타일을 붙인다."""
-    if theme_id is None:
-        return None
-    theme = db.get(Theme, theme_id)
-    if theme is None or theme.img_type not in MATERIAL_PROMPTS:
-        return None
-    return theme.img_type
 
 
 def _save_analysis(
