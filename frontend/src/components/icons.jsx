@@ -1,0 +1,75 @@
+// 화면에서 쓰는 선 아이콘 모음 (24x24, currentColor)
+function Icon({ children, className = 'h-5 w-5', strokeWidth = 1.8 }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const SearchIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </Icon>
+);
+
+export const UserIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+  </Icon>
+);
+
+export const LogoutIcon = (props) => (
+  <Icon {...props}>
+    <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+    <path d="M10 8 6 12l4 4" />
+    <path d="M6 12h9" />
+  </Icon>
+);
+
+export const PencilIcon = (props) => (
+  <Icon {...props}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+    <path d="m13.5 6.5 4 4" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = (props) => (
+  <Icon {...props}>
+    <path d="m15 18-6-6 6-6" />
+  </Icon>
+);
+
+export const ChevronRightIcon = (props) => (
+  <Icon {...props}>
+    <path d="m9 18 6-6-6-6" />
+  </Icon>
+);
+
+export const PlusIcon = (props) => (
+  <Icon {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+
+export const BotIcon = (props) => (
+  <Icon {...props}>
+    <rect x="4" y="8" width="16" height="12" rx="4" />
+    <path d="M12 4v4" />
+    <circle cx="12" cy="3.5" r="1" />
+    <path d="M2 13v3M22 13v3" />
+    <circle cx="9" cy="14" r="1.2" fill="currentColor" />
+    <circle cx="15" cy="14" r="1.2" fill="currentColor" />
+  </Icon>
+);

@@ -14,13 +14,14 @@ from backend.app.core.database import Base
 class Friendship(Base):
     __tablename__ = "friendships"
     __table_args__ = (
-        CheckConstraint("requester_id <> addressee_id", name="ck_friendships_not_self"),
+        CheckConstraint("request_id <> addressee_id", name="ck_friendships_not_self"),
         CheckConstraint("status IN ('pending', 'accepted')", name="ck_friendships_status"),
         Index("ix_friendships_addressee", "addressee_id", "status"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column("friendship_id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     requester_id: Mapped[uuid.UUID] = mapped_column(
+        "request_id",
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     addressee_id: Mapped[uuid.UUID] = mapped_column(

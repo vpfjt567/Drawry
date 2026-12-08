@@ -55,7 +55,6 @@ def upgrade() -> None:
         sa.Column("image_prompt", sa.Text(), nullable=False),
         sa.Column("ai_summaries", sa.Text(), nullable=False),
         sa.Column("ai_review", sa.Text(), nullable=False),
-        sa.Column("safety_flag", sa.Boolean(), nullable=True),
         *_timestamps(updated=False),
         sa.CheckConstraint("emotion_rate BETWEEN 1 AND 5", name="ck_diary_analyses_emotion_rate"),
     )

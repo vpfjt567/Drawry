@@ -22,6 +22,10 @@ class Settings(BaseSettings):
 
     # Supabase Auth (토큰 검증용). 예: https://<project-ref>.supabase.co
     supabase_url: str = ""
+    # Storage 업로드 권한은 백엔드에서만 사용한다. 프론트엔드에 전달하지 않는다.
+    supabase_service_role_key: str = ""
+    supabase_storage_bucket: str = ""
+    supabase_signed_url_ttl_seconds: int = 3600
     jwt_audience: str = "authenticated"
 
     @property

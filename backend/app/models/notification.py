@@ -1,5 +1,5 @@
 """notifications: 알림 (친구 요청, 일기 그림 완성, 주간 만화 완성 등).
-related_id = type에 해당하는 테이블의 PK (예: type='friend_request'면 friendships.id).
+related_id = type에 해당하는 테이블의 PK (예: type='friend_request'면 friendships.friendship_id).
 """
 import uuid
 from datetime import datetime
@@ -15,7 +15,7 @@ class Notification(Base):
     __tablename__ = "notifications"
     __table_args__ = (Index("ix_notifications_user_unread", "user_id", "is_read", "created_at"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column("notification_id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(  # 받는 사람
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )

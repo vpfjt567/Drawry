@@ -72,8 +72,9 @@ def upgrade() -> None:
     op.execute("UPDATE public.diaries SET visibility_new = (visibility = 'friends')")
     op.drop_column("diaries", "visibility")
     op.alter_column("diaries", "visibility_new", new_column_name="visibility")
-    # 그림 (비동기 생성)
     op.add_column("diaries", sa.Column("img_url", sa.Text(), nullable=True))
+    # 0007 removes these worker fields to match the final UML. Keep this
+    # historical revision internally valid for fresh database setup.
     op.add_column("diaries", sa.Column("image_status", sa.String(length=12), nullable=False, server_default="pending"))
     op.add_column("diaries", sa.Column("image_error", sa.String(length=40), nullable=True))
     op.add_column("diaries", sa.Column("image_started_at", sa.DateTime(timezone=True), nullable=True))
@@ -107,6 +108,7 @@ def upgrade() -> None:
         sa.Column("visibility", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("start_date", sa.Date(), nullable=False),
         sa.Column("end_date", sa.Date(), nullable=False),
+        # 0007 removes these worker fields after the final UML alignment.
         sa.Column("status", sa.String(length=12), nullable=False, server_default="pending"),
         sa.Column("error_code", sa.String(length=40), nullable=True),
         _now("created_at"),

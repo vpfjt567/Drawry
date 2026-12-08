@@ -6,6 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from fastapi import HTTPException
 from pydantic import ValidationError
 
 from backend.app.api import diary, theme
@@ -17,6 +18,13 @@ from backend.app.services.image_theme import (
     build_image_prompt,
 )
 from backend.app.services.theme_image_generator import generate_image
+from backend.app.services.storage_service import (
+    StorageConfigurationError,
+    StorageImageError,
+    StorageUploadError,
+    decode_image_data_uri,
+    upload_image_data_uri,
+)
 
 
 class MaterialPromptTests(unittest.TestCase):
@@ -72,6 +80,7 @@ class MaterialApiTests(unittest.TestCase):
     def test_scene_analysis_is_preserved_and_fixed_material_prompt_reaches_image_api(self):
         analysis = SimpleNamespace(
             image_prompt="Diary scene: the writer eats carrot cake in a cafe.",
+            keywords=["카페", "당근 케이크"],
             emotion="기쁨",
             emotion_rate=3,
             ai_summaries="카페에서 당근 케이크를 먹었다.",
@@ -88,6 +97,18 @@ class MaterialApiTests(unittest.TestCase):
                 with (
                     patch.object(theme, "analyze_diary", return_value=analysis),
                     patch.object(theme, "generate_image", side_effect=fake_generate),
+                    patch.object(
+                        theme,
+                        "validate_storage_configuration",
+                    ),
+                    patch.object(
+                        theme,
+                        "upload_image_data_uri",
+                        return_value=SimpleNamespace(
+                            storage_path="theme-test/2026/12/generated-image-test.jpg",
+                            image_url="https://example.supabase.co/storage/v1/object/sign/private/theme-test/image.jpg?token=test",
+                        ),
+                    ) as upload,
                 ):
                     response = theme.generate_theme_image_endpoint(
                         theme.ThemeImageRequest(
@@ -96,13 +117,52 @@ class MaterialApiTests(unittest.TestCase):
                     )
 
                 self.assertEqual(response.material, material)
-                self.assertNotIn("used_keywords", response.model_dump())
+                self.assertEqual(response.used_keywords, analysis.keywords)
+                self.assertEqual(response.storage_path, "theme-test/2026/12/generated-image-test.jpg")
+                self.assertTrue(response.image_url.startswith("https://"))
                 self.assertEqual(response.style_prompt, MATERIAL_PROMPTS[material])
                 self.assertEqual(response.image_prompt, captured["prompt"])
                 self.assertIn(analysis.image_prompt, response.image_prompt)
                 self.assertIn("COMPOSITION RULES:\n" + DEFAULT_COMPOSITION, response.image_prompt)
                 self.assertIn("MATERIAL STYLE:\n" + MATERIAL_PROMPTS[material], response.image_prompt)
-                self.assertEqual(response.image_data_uri, "data:image/jpeg;base64,ZmFrZQ==")
+                upload.assert_called_once_with("data:image/jpeg;base64,ZmFrZQ==")
+
+    def test_missing_storage_configuration_fails_before_analysis(self):
+        with (
+            patch.object(
+                theme,
+                "validate_storage_configuration",
+                side_effect=StorageConfigurationError("Storage 설정 누락"),
+            ),
+            patch.object(theme, "analyze_diary") as analyze,
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                theme.generate_theme_image_endpoint(
+                    theme.ThemeImageRequest(content="테스트", material="수채화")
+                )
+        self.assertEqual(raised.exception.status_code, 503)
+        analyze.assert_not_called()
+
+    def test_storage_upload_failure_returns_error_not_success(self):
+        analysis = SimpleNamespace(
+            image_prompt="A simple scene.",
+            keywords=[],
+            emotion="기쁨",
+            emotion_rate=2,
+            ai_summaries="요약",
+            ai_review="코멘트",
+        )
+        with (
+            patch.object(theme, "validate_storage_configuration"),
+            patch.object(theme, "analyze_diary", return_value=analysis),
+            patch.object(theme, "generate_image", return_value="data:image/jpeg;base64,ZmFrZQ=="),
+            patch.object(theme, "upload_image_data_uri", side_effect=StorageUploadError("업로드 실패")),
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                theme.generate_theme_image_endpoint(
+                    theme.ThemeImageRequest(content="테스트", material="수채화")
+                )
+        self.assertEqual(raised.exception.status_code, 502)
 
 
 class CloudflareImageApiTests(unittest.TestCase):
@@ -142,6 +202,70 @@ class CloudflareImageApiTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 generate_image("x" * (MAX_IMAGE_PROMPT_LENGTH + 1))
             post.assert_not_called()
+
+
+class SupabaseStorageTests(unittest.TestCase):
+    JPEG_BYTES = b"\xff\xd8\xff\xe0" + (b"\x00" * 8) + b"\xff\xd9"
+    JPEG_DATA_URI = "data:image/jpeg;base64," + base64.b64encode(JPEG_BYTES).decode("ascii")
+
+    def test_data_uri_is_decoded_and_mime_is_checked_against_file_signature(self):
+        image_bytes, mime_type, extension = decode_image_data_uri(self.JPEG_DATA_URI)
+        self.assertEqual(image_bytes, self.JPEG_BYTES)
+        self.assertEqual(mime_type, "image/jpeg")
+        self.assertEqual(extension, ".jpg")
+        with self.assertRaises(StorageImageError):
+            decode_image_data_uri("data:image/png;base64," + base64.b64encode(self.JPEG_BYTES).decode("ascii"))
+        with self.assertRaises(StorageImageError):
+            decode_image_data_uri("data:image/jpeg;base64,not-base64!")
+
+    def test_image_upload_and_signed_url_are_requested_with_backend_credentials(self):
+        captured = []
+
+        class FakeResponse:
+            ok = True
+            status_code = 200
+
+            def json(self):
+                return {"signedURL": "/object/sign/private/theme-test/image.jpg?token=short-lived"}
+
+        def fake_post(url, **kwargs):
+            captured.append((url, kwargs))
+            return FakeResponse()
+
+        with (
+            patch("backend.app.services.storage_service.settings.supabase_url", "https://project.example"),
+            patch("backend.app.services.storage_service.settings.supabase_service_role_key", "server-only-test-key"),
+            patch("backend.app.services.storage_service.settings.supabase_storage_bucket", "private"),
+            patch("backend.app.services.storage_service.requests.post", side_effect=fake_post),
+        ):
+            stored = upload_image_data_uri(self.JPEG_DATA_URI)
+
+        self.assertRegex(stored.storage_path, r"^theme-test/\d{4}/\d{2}/generated-image-[0-9a-f-]+\.jpg$")
+        self.assertEqual(stored.image_url, "https://project.example/storage/v1/object/sign/private/theme-test/image.jpg?token=short-lived")
+        self.assertEqual(len(captured), 2)
+        upload_url, upload_request = captured[0]
+        self.assertIn("/storage/v1/object/private/", upload_url)
+        self.assertEqual(upload_request["headers"]["Content-Type"], "image/jpeg")
+        self.assertEqual(upload_request["headers"]["Authorization"], "Bearer server-only-test-key")
+        self.assertEqual(upload_request["data"], self.JPEG_BYTES)
+        self.assertIn("/storage/v1/object/sign/private/", captured[1][0])
+
+    def test_upload_failure_does_not_return_a_stored_image(self):
+        class FailedResponse:
+            ok = False
+            status_code = 403
+
+            def json(self):
+                return {"message": "permission denied"}
+
+        with (
+            patch("backend.app.services.storage_service.settings.supabase_url", "https://project.example"),
+            patch("backend.app.services.storage_service.settings.supabase_service_role_key", "server-only-test-key"),
+            patch("backend.app.services.storage_service.settings.supabase_storage_bucket", "private"),
+            patch("backend.app.services.storage_service.requests.post", return_value=FailedResponse()),
+        ):
+            with self.assertRaisesRegex(StorageUploadError, "인증 또는 권한"):
+                upload_image_data_uri(self.JPEG_DATA_URI)
 
 
 if __name__ == "__main__":

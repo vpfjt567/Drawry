@@ -7,4 +7,3 @@ class ThemeResponse(BaseModel):
 
     id: int
     img_type: str  # 크레파스, 수채화 ...
-    font: str | None
