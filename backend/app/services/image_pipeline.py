@@ -202,7 +202,11 @@ def _save_analysis(
         "emotion_rate": analysis.emotion_rate,
         "keywords": analysis.keywords,
         "analyzed_data": {
-            "ai_summaries": analysis.ai_summaries,
+
+            "image_prompt": final_prompt,
+            "scene_prompt": analysis.image_prompt,
+            "material": material,
+            "ai_summaries": analysis.ai_summaries,    
             "ai_review": analysis.ai_review,
         },
     }

@@ -1,6 +1,4 @@
-"""챗봇 대화 기록. chat_logs(대화방) 1 : N chat_messages(메시지).
-대화 내용도 일기처럼 민감할 수 있으니 로그에 남기지 않는다.
-"""
+"""챗봇 대화 기록. chat_logs(대화방) 1 : N chat_messages(메시지)."""
 import uuid
 from datetime import datetime
 

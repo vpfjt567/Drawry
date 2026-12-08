@@ -56,4 +56,36 @@ def build_diary_image_prompt(
     theme_style: str,
 ) -> str:
     """일기 요약·대표 장면·DB 테마 설명을 결합한 일기용 이미지 프롬프트."""
-    return build_image_prompt(scene_prompt, theme_name, theme_style, summary)
+    summary = summary.strip()
+    scene_prompt = scene_prompt.strip()
+    theme_name = theme_name.strip()
+    theme_style = theme_style.strip()
+    if not summary or not scene_prompt or not theme_name or not theme_style:
+        raise ValueError("일기 요약, 장면, 테마 설명이 모두 필요합니다.")
+
+    # # DB 테마 설명을 우선 사용하고, 알려진 재료는 기존 상세 스타일 지침으로 보강한다.
+    style_parts = [theme_style]
+    if theme_name in MATERIAL_PROMPTS:
+        style_parts.append(MATERIAL_PROMPTS[theme_name].strip())
+    prompt = "\n\n".join(
+        (
+            f"SELECTED THEME: {theme_name}\nTHEME STYLE:\n" + "\n".join(style_parts),
+            "DIARY SUMMARY:\n" + summary,
+            "VISUAL SCENE:\n" + scene_prompt,
+            "COMPOSITION RULES:\n" + DEFAULT_COMPOSITION,
+        )
+    )
+    if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
+        raise ValueError(
+            f"요약·장면·테마를 합친 이미지 프롬프트가 {MAX_IMAGE_PROMPT_LENGTH}자를 초과했습니다. "
+            "일기 내용을 간결하게 줄여 주세요."
+        )
+    return prompt
+
+
+def apply_image_theme(image_prompt: str, theme: str | None) -> str:
+    """기존 일기 분석 API의 선택 재료를 최종 프롬프트에 반영한다."""
+    if theme is None:
+        return image_prompt
+    return build_image_prompt(image_prompt, theme)
+

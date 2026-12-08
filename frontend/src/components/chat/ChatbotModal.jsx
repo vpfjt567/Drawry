@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState } from 'react';
+import { getLatestChatHistory, sendChatMessage } from '../../api/chatApi.js';
+import { BotIcon } from '../icons.jsx';
+
+export default function ChatbotModal({ onClose }) {
+  const [conversationId, setConversationId] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    getLatestChatHistory()
+      .then((history) => {
+        if (!active) return;
+        setConversationId(history.conversation_id);
+        setMessages(history.messages.map(({ role, content, message_id }) => ({
+          id: message_id,
+          role,
+          content,
+        })));
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      })
+      .finally(() => {
+        if (active) setLoadingHistory(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, sending, loadingHistory]);
+
+  useEffect(() => {
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  function startNewConversation() {
+    if (sending) return;
+    setConversationId(null);
+    setMessages([]);
+    setError('');
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const content = input.trim();
+    if (!content || sending) return;
+
+    const userMessage = { id: `local-${Date.now()}`, role: 'user', content };
+    setMessages((current) => [...current, userMessage]);
+    setInput('');
+    setError('');
+    setSending(true);
+
+    try {
+      const response = await sendChatMessage(content, conversationId);
+      setConversationId(response.conversation_id);
+      setMessages((current) => [
+        ...current,
+        { id: `reply-${Date.now()}`, role: 'assistant', content: response.reply },
+      ]);
+    } catch (sendError) {
+      setMessages((current) => current.filter((message) => message.id !== userMessage.id));
+      setInput(content);
+      setError(sendError.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div
+      className="chat-modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="chat-shell chat-modal-shell"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chat-modal-title"
+      >
+        <header className="chat-header">
+          <div className="brand-mark"><BotIcon className="h-6 w-6" /></div>
+          <div className="brand-copy">
+            <p className="eyebrow">DREWARY CHAT</p>
+            <h1 id="chat-modal-title">마음 일기 챗봇</h1>
+          </div>
+          <button
+            type="button"
+            className="clear-button"
+            onClick={startNewConversation}
+            disabled={sending}
+          >
+            새 대화
+          </button>
+          <button
+            type="button"
+            className="chat-icon-button"
+            onClick={onClose}
+            aria-label="챗봇 닫기"
+          >
+            ×
+          </button>
+        </header>
+
+        <div className="connection-line"><span /> 대화는 계정에 자동 저장됩니다</div>
+
+        <div className="conversation" aria-live="polite" aria-busy={loadingHistory || sending}>
+          {loadingHistory ? (
+            <div className="welcome-card"><p className="welcome-hint">이전 대화를 불러오는 중이에요.</p></div>
+          ) : messages.length === 0 ? (
+            <div className="welcome-card">
+              <span className="welcome-sparkle">✦</span>
+              <p className="welcome-label">DREWARY AI</p>
+              <h2>오늘 마음은 어떤가요?</h2>
+              <p className="welcome-hint">일기나 고민을 편하게 나눠보세요.</p>
+            </div>
+          ) : (
+            <div className="message-list">
+              {messages.map((message) => (
+                <div className={`message-row ${message.role}`} key={message.id}>
+                  {message.role === 'assistant' && <div className="message-avatar">D</div>}
+                  <div className="message-bubble">{message.content}</div>
+                </div>
+              ))}
+              {sending && (
+                <div className="message-row assistant">
+                  <div className="message-avatar">D</div>
+                  <div className="message-bubble typing" aria-label="답변 작성 중">
+                    <i /><i /><i />
+                  </div>
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
+          )}
+          {error && <p className="error-message" role="alert">{error}</p>}
+        </div>
+
+        <form className="composer" onSubmit={handleSubmit}>
+          <label className="sr-only" htmlFor="chat-message-input">메시지</label>
+          <textarea
+            id="chat-message-input"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder="메시지를 입력하세요"
+            maxLength={4000}
+            rows={2}
+            disabled={loadingHistory || sending}
+          />
+          <button className="send-button" type="submit" disabled={!input.trim() || loadingHistory || sending} aria-label="메시지 보내기">
+            ↑
+          </button>
+          <span className="input-note">Enter 전송 · Shift+Enter 줄바꿈</span>
+        </form>
+        <footer className="chat-footer">AI 답변은 참고용이며, 모든 대화는 이 계정의 기록으로 저장됩니다.</footer>
+      </section>
+    </div>
+  );
+}
