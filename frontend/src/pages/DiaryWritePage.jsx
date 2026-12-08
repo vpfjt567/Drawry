@@ -1,10 +1,9 @@
-import { useRef } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import DiaryEditor from '../components/diary/DiaryEditor.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
-import { isFuture, isValidDateKey, todayKey } from '../utils/date.js';
+import { addDays, isFuture, isValidDateKey, todayKey } from '../utils/date.js';
 
 /**
  * 일기 쓰기 (/diary/new?date=YYYY-MM-DD)
@@ -15,7 +14,6 @@ export default function DiaryWritePage() {
   const [searchParams] = useSearchParams();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
   const requested = searchParams.get('date');
-  const existingRef = useRef({ date: null, diary: null });
 
   if (!isValidDateKey(requested) || isFuture(requested)) {
     return <Navigate to={`/diary/new?date=${todayKey()}`} replace />;
@@ -28,14 +26,13 @@ export default function DiaryWritePage() {
       </MainLayout>
     );
   }
-  // "이미 일기가 있는 날짜인지"는 주소의 날짜가 바뀔 때만 확인한다.
-  // 저장하기를 누르면 새 일기가 store에 먼저 들어가고 메인 이동은 조금 뒤에 반영되는데,
-  // 그 사이 다시 확인하면 방금 저장한 일기의 수정 화면으로 잘못 이동하기 때문이다.
-  if (existingRef.current.date !== requested) {
-    existingRef.current = { date: requested, diary: diaries.find((diary) => diary.date === requested) };
+  // 요청 날짜에 이미 일기가 있으면 가장 가까운 작성 가능한 과거 날짜를 선택한다.
+  const occupiedDates = new Set(diaries.map((diary) => diary.date));
+  let availableDate = requested;
+  for (let attempt = 0; occupiedDates.has(availableDate) && attempt <= diaries.length; attempt += 1) {
+    availableDate = addDays(availableDate, -1);
   }
-  const existing = existingRef.current.diary;
-  if (existing) return <Navigate to={`/diary/${existing.id}/edit`} replace />;
+  if (availableDate !== requested) return <Navigate to={`/diary/new?date=${availableDate}`} replace />;
 
   return (
     <MainLayout>

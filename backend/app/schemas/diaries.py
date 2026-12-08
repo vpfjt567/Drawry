@@ -4,7 +4,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-CONTENT_MAX_LENGTH = 5000
+TITLE_MAX_LENGTH = 30
+CONTENT_MAX_LENGTH = 1000
 
 
 def _check_not_blank(value: str) -> str:
@@ -16,9 +17,17 @@ def _check_not_blank(value: str) -> str:
 
 class DiaryCreate(BaseModel):
     diary_date: date
-    title: str | None = None
+    title: str = Field(min_length=1, max_length=TITLE_MAX_LENGTH)
     content: str = Field(min_length=1, max_length=CONTENT_MAX_LENGTH)
     visibility: bool = False  # 게시 여부 (기본 비공개)
+    image_preview_id: str
+
+    @field_validator("title")
+    @classmethod
+    def title_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("일기 제목이 비어 있습니다.")
+        return value
 
     @field_validator("content")
     @classmethod
@@ -29,7 +38,7 @@ class DiaryCreate(BaseModel):
 class DiaryUpdate(BaseModel):
     """보낸 필드만 바꾼다. 날짜는 바꿀 수 없다."""
 
-    title: str | None = None
+    title: str | None = Field(default=None, max_length=TITLE_MAX_LENGTH)
     content: str | None = Field(default=None, min_length=1, max_length=CONTENT_MAX_LENGTH)
     visibility: bool | None = None
 
@@ -54,6 +63,7 @@ class DiaryResponse(BaseModel):
     content: str
     visibility: bool
     img_url: str | None
+    image_url: str | None = None
     created_at: datetime
     updated_at: datetime
 

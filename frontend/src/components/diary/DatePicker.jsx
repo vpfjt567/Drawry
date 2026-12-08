@@ -20,7 +20,7 @@ import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from
  * - 날짜를 고르면 onSelect(dateKey)를 부르고 달력을 닫는다. (쓰기/수정 이동은 부모가 결정)
  * - 바깥 클릭·Esc로 닫힘
  */
-export default function DatePicker({ value, diaries, onSelect }) {
+export default function DatePicker({ value, diaries, onSelect, disableExisting = false }) {
   const [open, setOpen] = useState(false);
   const [viewMonth, setViewMonth] = useState(toMonthKey(value));
   const rootRef = useRef(null);
@@ -135,6 +135,8 @@ export default function DatePicker({ value, diaries, onSelect }) {
                         isToday={day.key === today}
                         selected={day.key === value}
                         hasDiary={Boolean(diariesByDate[day.key])}
+                        thumbnailUrl={diariesByDate[day.key]?.[0]?.imageUrl}
+                        disableExisting={disableExisting}
                         onClick={() => choose(day.key)}
                       />
                     ) : (
@@ -168,7 +170,7 @@ export default function DatePicker({ value, diaries, onSelect }) {
   );
 }
 
-function DayButton({ day, isToday, selected, hasDiary, onClick }) {
+function DayButton({ day, isToday, selected, hasDiary, thumbnailUrl, disableExisting, onClick }) {
   const future = isFuture(day.key);
   const label = `${formatMonthDayWeekday(day.key)}${isToday ? ' (오늘)' : ''}${
     hasDiary ? ', 일기 있음' : future ? ', 아직 쓸 수 없는 날' : ''
@@ -183,16 +185,19 @@ function DayButton({ day, isToday, selected, hasDiary, onClick }) {
       type="button"
       data-day
       onClick={onClick}
-      disabled={future}
+      disabled={future || (disableExisting && hasDiary)}
       aria-label={label}
       aria-pressed={selected}
       aria-current={isToday ? 'date' : undefined}
-      className={`relative flex h-10 w-10 items-center justify-center rounded-full text-[15px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown ${tone} ${
+      className={`relative flex h-10 w-10 items-center justify-center rounded-full text-[15px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50 ${tone} ${
         isToday && !selected ? 'font-bold' : ''
       }`}
     >
-      {day.day}
-      {hasDiary && (
+      {thumbnailUrl && <img src={thumbnailUrl} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" draggable={false} />}
+      <span className={`relative z-10 ${thumbnailUrl ? 'font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]' : ''}`}>
+        {day.day}
+      </span>
+      {hasDiary && !thumbnailUrl && (
         <span
           aria-hidden="true"
           className={`absolute bottom-1 h-1 w-1 rounded-full ${selected ? 'bg-white' : 'bg-ink'}`}

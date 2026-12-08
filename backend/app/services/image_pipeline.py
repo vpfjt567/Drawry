@@ -231,12 +231,17 @@ def get_today_usage(db: Session, user_id: uuid.UUID) -> int:
     return usage.count if usage else 0
 
 
-def _consume_daily_quota(db: Session, user_id: uuid.UUID) -> bool:
+def _consume_daily_quota(
+    db: Session,
+    user_id: uuid.UUID,
+    usage_date: date | None = None,
+) -> bool:
     """하루 횟수를 1 올린다. 이미 한도면 올리지 않고 False. (동시 요청에도 한도를 넘지 않게 한 문장으로 처리)"""
     limit = settings.daily_image_limit
     if limit <= 0:
         return False
-    stmt = pg_insert(ImageGenerationUsage).values(user_id=user_id, usage_date=today_kst(), count=1)
+    usage_date = usage_date or today_kst()
+    stmt = pg_insert(ImageGenerationUsage).values(user_id=user_id, usage_date=usage_date, count=1)
     stmt = stmt.on_conflict_do_update(
         index_elements=[ImageGenerationUsage.user_id, ImageGenerationUsage.usage_date],
         set_={"count": ImageGenerationUsage.count + 1},
@@ -245,6 +250,21 @@ def _consume_daily_quota(db: Session, user_id: uuid.UUID) -> bool:
     row = db.execute(stmt).first()
     db.commit()
     return row is not None
+
+
+def _refund_daily_quota(db: Session, user_id: uuid.UUID, usage_date: date) -> None:
+    """실패한 미리보기 생성의 예약 횟수를 돌려준다."""
+    stmt = (
+        update(ImageGenerationUsage)
+        .where(
+            ImageGenerationUsage.user_id == user_id,
+            ImageGenerationUsage.usage_date == usage_date,
+            ImageGenerationUsage.count > 0,
+        )
+        .values(count=ImageGenerationUsage.count - 1)
+    )
+    db.execute(stmt)
+    db.commit()
 
 
 # ---------------------------------------------------------------- 그림 생성

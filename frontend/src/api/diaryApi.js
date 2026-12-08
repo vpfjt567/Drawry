@@ -18,7 +18,7 @@ export function fromApiDiary(raw) {
     title: raw.title ?? '',
     content: raw.content,
     visibility: raw.visibility,
-    imageUrl: raw.img_url ?? null,
+    imageUrl: raw.image_url ?? null,
     createdAt: toDateKey(new Date(raw.created_at)),
     comment: raw.ai_review ?? null,
   };
@@ -45,9 +45,29 @@ export async function getDiary(id) {
 }
 
 /** 새 일기 저장. 같은 날짜에 이미 일기가 있으면 409 (code: DIARY_ALREADY_EXISTS) */
-export async function createDiary({ date, title, content }) {
-  const { data } = await client.post('/diaries', { diary_date: date, title, content });
+export async function createDiary({ date, title, content, imagePreviewId }) {
+  const { data } = await client.post('/diaries', {
+    diary_date: date,
+    title,
+    content,
+    image_preview_id: imagePreviewId,
+  });
   return fromApiDiary(data);
+}
+
+/** 저장 전 임시 그림 생성. 원고와 이미지는 저장하지 않고 생성 횟수만 반영한다. */
+export async function createDiaryImagePreview(content) {
+  const { data } = await client.post('/diaries/image-preview', { content });
+  return data;
+}
+
+export async function deleteDiaryImagePreview(previewId) {
+  await client.delete(`/diaries/image-preview/${previewId}`);
+}
+
+export async function getDiaryImageUsage() {
+  const { data } = await client.get('/diaries/image-usage');
+  return data;
 }
 
 /** 일기 수정 (제목·내용). 날짜는 바꿀 수 없다 */

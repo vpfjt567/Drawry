@@ -1,11 +1,11 @@
-"""일기 CRUD + 그림 상태/재시도 API. 모두 로그인 필수, 본인 일기만 접근 가능.
-일기를 저장하면 즉시 201로 응답하고, 그림은 백그라운드에서 만든다 (services/image_pipeline.py).
-(일기 분석 API는 api/diary.py - 최형승 담당)
-"""
+"""일기 CRUD 및 저장 전 그림 미리보기 API. 모두 로그인 필수, 본인 일기만 접근 가능."""
+import logging
 import uuid
 from datetime import date
+from uuid import uuid4
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_db_user
@@ -18,24 +18,120 @@ from backend.app.schemas.diaries import (
     DiaryResponse,
     DiaryUpdate,
 )
-from backend.app.services import diary_service, image_pipeline
+from backend.app.core.errors import AppError
+from backend.app.services import diary_draft_service, diary_service
+from backend.app.services.storage_service import (
+    StorageError,
+    create_signed_image_url,
+    delete_storage_object,
+    upload_image_data_uri,
+)
 
 router = APIRouter(prefix="/diaries", tags=["diaries"])
+logger = logging.getLogger(__name__)
+
+
+class DiaryImagePreviewRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=1000)
+    previous_preview_id: str | None = None
+
+
+class DiaryImagePreviewResponse(BaseModel):
+    preview_id: str
+    image_url: str | None = None
+    image_data_uri: str | None = None
+    used_keywords: list[str]
+    remaining: int
+
+
+def _diary_response(diary, image_url: str | None = None) -> DiaryResponse:
+    response = DiaryResponse.model_validate(diary)
+    if image_url is None and diary.img_url:
+        try:
+            image_url = create_signed_image_url(diary.img_url)
+        except StorageError:
+            # Storage가 잠시 응답하지 않아도 일기 텍스트·목록은 계속 표시한다.
+            image_url = None
+    return response.model_copy(update={"image_url": image_url})
+
+
+@router.get("/image-usage")
+def read_image_usage(
+    user: User = Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """로그인 사용자 기준 KST 오늘의 이미지 생성 횟수."""
+    return diary_draft_service.get_image_usage(db, user.id)
+
+
+@router.post("/image-preview", response_model=DiaryImagePreviewResponse)
+def create_diary_image_preview(
+    body: DiaryImagePreviewRequest,
+    user: User = Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+) -> DiaryImagePreviewResponse:
+    """저장 전 임시 이미지 생성. 일기·분석·이미지는 저장하지 않고 사용량만 기록한다."""
+    if body.previous_preview_id:
+        diary_draft_service.discard_image_draft(body.previous_preview_id, user.id)
+    return DiaryImagePreviewResponse(**diary_draft_service.create_image_preview(db, user, body.content))
+
+
+@router.delete("/image-preview/{preview_id}", status_code=status.HTTP_204_NO_CONTENT)
+def discard_diary_image_preview(
+    preview_id: str,
+    user: User = Depends(get_current_db_user),
+) -> Response:
+    diary_draft_service.discard_image_draft(preview_id, user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("", response_model=DiaryResponse, status_code=status.HTTP_201_CREATED)
 def create_diary(
     body: DiaryCreate,
-    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> DiaryResponse:
-    """일기 저장. 같은 날짜에 이미 일기가 있으면 409.
-    응답(image_status: pending)을 보낸 뒤 그림 생성이 백그라운드로 시작된다.
-    """
-    diary = diary_service.create_diary(db, user.id, body)
-    background_tasks.add_task(image_pipeline.run_image_job, diary.id)
-    return DiaryResponse.model_validate(diary)
+    """사용자가 저장을 누른 뒤에만 Storage와 DB에 일기·이미지를 보관한다."""
+    draft = diary_draft_service.get_image_draft(body.image_preview_id, user.id, body.content)
+    diary_id = uuid4()
+    uploaded_path: str | None = None
+    image_url: str | None = None
+
+    try:
+        if draft.image_data_uri:
+            stored = upload_image_data_uri(
+                draft.image_data_uri,
+                object_path_prefix=f"diaries/{user.id}/{diary_id}",
+            )
+            uploaded_path = stored.storage_path
+            image_url = stored.image_url
+            img_url = stored.storage_path
+        else:
+            # USE_MOCK_IMAGE 개발 모드에서는 생성 API 대신 설정된 목업 주소를 쓴다.
+            img_url = draft.image_url
+            image_url = draft.image_url
+
+        diary = diary_service.create_diary(
+            db,
+            user.id,
+            body,
+            diary_id=diary_id,
+            img_url=img_url,
+            image_draft=draft,
+        )
+    except StorageError as error:
+        raise AppError("IMAGE_STORAGE_FAILED", str(error), status_code=502) from error
+    except Exception:
+        db.rollback()
+        if uploaded_path:
+            try:
+                delete_storage_object(uploaded_path)
+            except StorageError as cleanup_error:
+                logger.error("DB 저장 실패 후 이미지 정리 실패: error=%s", type(cleanup_error).__name__)
+        raise
+
+    diary_draft_service.mark_image_draft_saved(body.image_preview_id, user.id)
+    return _diary_response(diary, image_url=image_url)
 
 
 @router.get("", response_model=DiaryListResponse)
@@ -50,7 +146,7 @@ def list_diaries(
     """내 일기 목록 (최신 날짜 순)."""
     items, total = diary_service.list_my_diaries(db, user.id, date_from, date_to, page, size)
     return DiaryListResponse(
-        items=[DiaryResponse.model_validate(d) for d in items], page=page, size=size, total=total
+        items=[_diary_response(d) for d in items], page=page, size=size, total=total
     )
 
 
@@ -60,7 +156,7 @@ def read_diary(
     user: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> DiaryResponse:
-    return DiaryResponse.model_validate(diary_service.get_my_diary(db, user.id, diary_id))
+    return _diary_response(diary_service.get_my_diary(db, user.id, diary_id))
 
 
 @router.patch("/{diary_id}", response_model=DiaryResponse)
@@ -72,7 +168,7 @@ def update_diary(
 ) -> DiaryResponse:
     """본문·테마·공개 범위 수정. 날짜는 바꿀 수 없다."""
     diary = diary_service.get_my_diary(db, user.id, diary_id)
-    return DiaryResponse.model_validate(diary_service.update_diary(db, diary, body))
+    return _diary_response(diary_service.update_diary(db, diary, body))
 
 
 @router.delete("/{diary_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -94,7 +190,9 @@ def read_diary_image_status(
 ) -> DiaryImageStatusResponse:
     """그림 상태 조회 (폴링용). done/failed가 될 때까지 2~3초 간격으로 호출한다."""
     diary = diary_service.get_my_diary(db, user.id, diary_id)
-    return diary_service.to_image_status(diary)
+    from backend.app.schemas.diaries import DiaryImageStatusResponse
+
+    return DiaryImageStatusResponse.model_validate(diary_service.to_image_status(diary))
 
 
 @router.post(
@@ -104,11 +202,13 @@ def read_diary_image_status(
 )
 def retry_diary_image(
     diary_id: uuid.UUID,
-    background_tasks: BackgroundTasks,
     user: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> DiaryImageStatusResponse:
-    """실패했거나 10분 넘게 멈춘 그림을 다시 만든다. 진행 중·완료·위기 신호 일기는 409, 하루 한도 초과는 429."""
-    diary = diary_service.request_image_retry(db, user.id, diary_id)
-    background_tasks.add_task(image_pipeline.run_image_job, diary.id)
-    return diary_service.to_image_status(diary)
+    """기존 일기 수정·이미지 교체 기능은 이번 작성 작업 범위에서 제외한다."""
+    diary_service.get_my_diary(db, user.id, diary_id)
+    raise AppError(
+        "IMAGE_RETRY_NOT_SUPPORTED",
+        "저장된 일기의 그림 다시 생성은 아직 지원하지 않습니다.",
+        status_code=409,
+    )

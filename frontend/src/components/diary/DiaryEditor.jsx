@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { createDiaryImagePreview, deleteDiaryImagePreview, getDiaryImageUsage } from '../../api/diaryApi.js';
 import { mockGenerateDiaryImage } from '../../mocks/mainMock.js';
-import { DAILY_LIMIT_ALERT, reachedDailyLimit, saveDiary } from '../../store/diarySlice.js';
+import { DAILY_LIMIT_ALERT, saveDiary } from '../../store/diarySlice.js';
 import { useAlert } from '../AlertDialog.jsx';
 import { ChevronLeftIcon, PencilIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
 
-const TITLE_MAX = 50;
+const TITLE_MAX = 30;
 const CONTENT_MAX = 1000;
 
 const fieldClass =
@@ -33,6 +34,8 @@ export default function DiaryEditor({ date, diary = null }) {
   const [title, setTitle] = useState(diary?.title ?? '');
   const [content, setContent] = useState(diary?.content ?? '');
   const [imageUrl, setImageUrl] = useState(diary?.imageUrl ?? null);
+  const [imagePreviewId, setImagePreviewId] = useState(null);
+  const [remainingGenerations, setRemainingGenerations] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -45,6 +48,32 @@ export default function DiaryEditor({ date, diary = null }) {
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (isEdit) return undefined;
+    let active = true;
+    getDiaryImageUsage()
+      .then((usage) => {
+        if (active) setRemainingGenerations(usage.remaining);
+      })
+      .catch((error) => {
+        console.error('[Drewary] 그림 생성 횟수 조회 실패', error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isEdit]);
+
+  const hasUnsavedDraft = !isEdit && Boolean(title.trim() || content.trim() || imagePreviewId);
+  useEffect(() => {
+    if (!hasUnsavedDraft || saving) return undefined;
+    function warnBeforeUnload(event) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [hasUnsavedDraft, saving]);
 
   // 수정은 그림이 없어도(아직 백엔드에 그림이 저장되지 않음) 그림 생성 후 화면으로 시작
   const generated = Boolean(imageUrl) || isEdit;
@@ -66,14 +95,38 @@ export default function DiaryEditor({ date, diary = null }) {
 
   async function handleGenerate() {
     if (generating || !validate()) return;
-    if (!isEdit && reachedDailyLimit(diaries)) {
-      showAlert(DAILY_LIMIT_ALERT);
-      return;
+    if (!isEdit) {
+      try {
+        const usage = remainingGenerations === null ? await getDiaryImageUsage() : null;
+        const remaining = usage?.remaining ?? remainingGenerations;
+        if (usage) setRemainingGenerations(usage.remaining);
+        if (remaining <= 0) {
+          showAlert(DAILY_LIMIT_ALERT);
+          return;
+        }
+      } catch (error) {
+        showAlert({ title: '횟수를 확인하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });
+        return;
+      }
     }
     setGenerating(true);
     try {
-      const url = await mockGenerateDiaryImage({ date, title: title.trim(), content: content.trim() });
-      if (mountedRef.current) setImageUrl(url);
+      if (isEdit) {
+        // 기존 수정 화면은 이번 일기 작성 기능 범위에서 바꾸지 않는다.
+        const url = await mockGenerateDiaryImage({ date, title: title.trim(), content: content.trim() });
+        if (mountedRef.current) setImageUrl(url);
+      } else {
+        const previousPreviewId = imagePreviewId;
+        const preview = await createDiaryImagePreview(content.trim());
+        if (mountedRef.current) {
+          setImagePreviewId(preview.preview_id);
+          setImageUrl(preview.image_data_uri || preview.image_url);
+          setRemainingGenerations(preview.remaining);
+        }
+        if (previousPreviewId) {
+          deleteDiaryImagePreview(previousPreviewId).catch(() => {});
+        }
+      }
     } catch (error) {
       console.error('[Drewary] 그림 생성 실패', error);
       showAlert({ title: '그림을 그리지 못했어요', message: '잠시 후 다시 시도해 주세요.' });
@@ -84,19 +137,30 @@ export default function DiaryEditor({ date, diary = null }) {
 
   async function handleSave() {
     if (generating || saving || !validate()) return;
-    if (!isEdit && reachedDailyLimit(diaries)) {
-      showAlert(DAILY_LIMIT_ALERT);
+    if (!isEdit && (!imageUrl || !imagePreviewId)) {
+      showAlert({ title: '그림을 먼저 생성해 주세요', message: '그림 생성이 완료된 뒤 저장할 수 있어요.' });
       return;
     }
     setSaving(true);
     try {
-      // POST/PATCH /api/v1/diaries. 그림 주소는 아직 백엔드가 받지 않아 저장되지 않는다
+      // 새 일기는 미리보기 ID를 함께 보내 백엔드가 Storage 업로드 후 일기와 분석을 저장한다.
       await dispatch(
-        saveDiary({ ...(isEdit && { id: diary.id }), date, title: title.trim(), content: content.trim() }),
+        saveDiary({
+          ...(isEdit && { id: diary.id }),
+          date,
+          title: title.trim(),
+          content: content.trim(),
+          imagePreviewId,
+        }),
       ).unwrap();
       navigate('/'); // 메인에서 방금 저장한 일기가 선택된 채로 보인다
     } catch (error) {
       console.error('[Drewary] 일기 저장 실패', error);
+      if (!isEdit) {
+        getDiaryImageUsage()
+          .then((usage) => setRemainingGenerations(usage.remaining))
+          .catch(() => {});
+      }
       showAlert(
         error?.code === 'DIARY_ALREADY_EXISTS'
           ? { title: '이미 일기가 있어요', message: '이 날짜에는 이미 일기를 썼어요. 한 날짜에는 일기를 1개만 쓸 수 있어요.' }
@@ -107,18 +171,20 @@ export default function DiaryEditor({ date, diary = null }) {
   }
 
   function handleCancel() {
+    if (hasUnsavedDraft && !window.confirm('작성 중인 내용과 생성한 그림이 사라져요. 작성을 종료할까요?')) return;
+    if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
     navigate('/');
   }
 
   /** 날짜 변경: 일기 있는 날 → 수정, 없는 날 → 쓰기 */
   function handleDateChange(key) {
     const existing = diaries.find((item) => item.date === key);
-    if (existing) {
+    if (existing && isEdit) {
       navigate(`/diary/${existing.id}/edit`);
       return;
     }
-    if (isEdit && reachedDailyLimit(diaries)) {
-      showAlert(DAILY_LIMIT_ALERT);
+    if (existing) {
+      showAlert({ title: '이미 일기가 있어요', message: '일기가 없는 날짜를 선택해 주세요.' });
       return;
     }
     // 쓰기 중이었다면 입력한 내용은 그대로 두고 날짜만 바꾼다
@@ -147,10 +213,17 @@ export default function DiaryEditor({ date, diary = null }) {
           >
             <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
           </button>
-          <h1 className="font-serif text-[26px] font-bold text-ink lg:text-[30px]">{isEdit ? '일기 수정' : '일기 쓰기'}</h1>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="font-serif text-[26px] font-bold text-ink lg:text-[30px]">{isEdit ? '일기 수정' : '일기 쓰기'}</h1>
+            {!isEdit && (
+              <span className="text-[13px] text-ink-soft" aria-live="polite">
+                남은 그림 생성 {remainingGenerations ?? '…'}회
+              </span>
+            )}
+          </div>
         </div>
         <div className="ml-auto">
-          <DatePicker value={date} diaries={diaries} onSelect={handleDateChange} />
+          <DatePicker value={date} diaries={diaries} onSelect={handleDateChange} disableExisting={!isEdit} />
         </div>
       </div>
 
@@ -170,6 +243,9 @@ export default function DiaryEditor({ date, diary = null }) {
           autoComplete="off"
           className={`${fieldClass} mt-3 h-[52px] px-4`}
         />
+        <p className="mt-1 text-right text-[13px] text-ink-soft" aria-live="polite">
+          {title.length} / {TITLE_MAX}
+        </p>
 
         <div className="mt-7 flex items-baseline justify-between">
           <label htmlFor="diary-content" className="block text-[15px] font-semibold text-ink">
@@ -183,7 +259,15 @@ export default function DiaryEditor({ date, diary = null }) {
           ref={contentRef}
           id="diary-content"
           value={content}
-          onChange={(event) => setContent(event.target.value)}
+          onChange={(event) => {
+            const nextContent = event.target.value;
+            if (!isEdit && imagePreviewId && nextContent.trim() !== content.trim()) {
+              deleteDiaryImagePreview(imagePreviewId).catch(() => {});
+              setImagePreviewId(null);
+              setImageUrl(null);
+            }
+            setContent(nextContent);
+          }}
           maxLength={CONTENT_MAX}
           placeholder="오늘 있었던 일을 자유롭게 적어 주세요. 적은 내용으로 그림을 그려 드려요."
           aria-describedby="diary-content-count"
@@ -197,7 +281,12 @@ export default function DiaryEditor({ date, diary = null }) {
       {!generated ? (
         // 그림 생성 전: [취소] [생성하기]
         actions(
-          <button type="button" onClick={handleGenerate} disabled={generating} className={primaryClass}>
+          <button
+            type="button"
+            onClick={handleGenerate}
+            disabled={generating || (!isEdit && remainingGenerations === 0)}
+            className={primaryClass}
+          >
             <PencilIcon className="h-[18px] w-[18px]" />
             {generating ? '그리는 중…' : '생성하기'}
           </button>,
@@ -209,7 +298,7 @@ export default function DiaryEditor({ date, diary = null }) {
             <button
               type="button"
               onClick={handleGenerate}
-              disabled={generating}
+              disabled={generating || (!isEdit && remainingGenerations === 0)}
               className="inline-flex h-12 items-center gap-2 rounded-full border-[1.5px] border-brown px-6 text-[16px] text-ink transition hover:bg-brown/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-wait disabled:opacity-60"
             >
               <PencilIcon className="h-4 w-4" />

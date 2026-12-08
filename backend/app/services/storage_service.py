@@ -146,14 +146,27 @@ def _signed_url(supabase_url: str, bucket: str, path: str, service_key: str) -> 
     return urljoin(f"{supabase_url}/storage/v1/", signed.lstrip("/"))
 
 
-def upload_image_data_uri(data_uri: str) -> StoredImage:
+def create_signed_image_url(storage_path: str) -> str:
+    """Storage 객체 경로는 서명 URL로 바꾸고, 개발용 mock URL은 그대로 반환한다."""
+    if storage_path.startswith(("https://", "http://")):
+        return storage_path
+    supabase_url, service_key, bucket = _storage_settings()
+    return _signed_url(supabase_url, bucket, storage_path, service_key)
+
+
+def upload_image_data_uri(data_uri: str, object_path_prefix: str | None = None) -> StoredImage:
     """검증한 data URI를 UUID 경로로 Storage에 저장하고 만료 URL을 반환한다."""
     image_bytes, mime_type, extension = decode_image_data_uri(data_uri)
     supabase_url, service_key, bucket = _storage_settings()
 
     now = datetime.now(timezone.utc)
     filename = f"generated-image-{uuid4()}{extension}"
-    storage_path = str(PurePosixPath("theme-test", now.strftime("%Y"), now.strftime("%m"), filename))
+    if object_path_prefix is None:
+        object_path_prefix = str(PurePosixPath("theme-test", now.strftime("%Y"), now.strftime("%m")))
+    prefix_path = PurePosixPath(object_path_prefix)
+    if prefix_path.is_absolute() or ".." in prefix_path.parts:
+        raise StorageImageError("이미지 저장 경로가 올바르지 않습니다.")
+    storage_path = str(prefix_path / filename)
     endpoint = (
         f"{supabase_url}/storage/v1/object/{quote(bucket, safe='')}/"
         f"{quote(storage_path, safe='/')}"
@@ -174,5 +187,28 @@ def upload_image_data_uri(data_uri: str) -> StoredImage:
     if not response.ok:
         raise _request_error(response, "업로드")
 
-    image_url = _signed_url(supabase_url, bucket, storage_path, service_key)
+    try:
+        image_url = _signed_url(supabase_url, bucket, storage_path, service_key)
+    except StorageError:
+        try:
+            delete_storage_object(storage_path)
+        except StorageError:
+            pass
+        raise
     return StoredImage(storage_path=storage_path, image_url=image_url)
+
+
+def delete_storage_object(storage_path: str) -> None:
+    """DB 저장 실패 시 방금 올린 객체를 정리한다."""
+    supabase_url, service_key, bucket = _storage_settings()
+    endpoint = (
+        f"{supabase_url}/storage/v1/object/{quote(bucket, safe='')}/"
+        f"{quote(storage_path, safe='/')}"
+    )
+    headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
+    try:
+        response = requests.delete(endpoint, headers=headers, timeout=20)
+    except requests.RequestException:
+        raise StorageUploadError("저장에 실패한 이미지 임시 파일을 정리하지 못했습니다.") from None
+    if not response.ok:
+        raise _request_error(response, "임시 이미지 정리")

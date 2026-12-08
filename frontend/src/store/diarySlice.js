@@ -29,16 +29,21 @@ export const fetchDiaries = createAsyncThunk(
 
 /**
  * 일기 저장. id가 있으면 수정(PATCH), 없으면 새로 저장(POST).
- * payload: { id?, date, title, content }
- * ※ 그림 주소는 아직 백엔드 저장 API가 받지 않아서 보내지 않는다.
+ * payload: { id?, date, title, content, imagePreviewId? }
+ * 새 일기는 저장 전에 생성한 그림 미리보기 ID를 함께 보낸다.
  */
-export const saveDiary = createAsyncThunk('diary/saveDiary', async ({ id, date, title, content }, { rejectWithValue }) => {
+export const saveDiary = createAsyncThunk(
+  'diary/saveDiary',
+  async ({ id, date, title, content, imagePreviewId }, { rejectWithValue }) => {
   try {
-    return id ? await updateDiary(id, { title, content }) : await createDiary({ date, title, content });
+    return id
+      ? await updateDiary(id, { title, content })
+      : await createDiary({ date, title, content, imagePreviewId });
   } catch (error) {
     return rejectWithValue(toErrorPayload(error));
   }
-});
+  },
+);
 
 function createInitialState() {
   return {

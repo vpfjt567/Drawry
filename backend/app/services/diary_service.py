@@ -8,13 +8,8 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.app.core.config import settings
 from backend.app.core.errors import AppError
-from backend.app.core.safety import SAFETY_HELP
 from backend.app.models.diary import Diary
-from backend.app.models.theme import Theme
-from backend.app.schemas.diaries import DiaryCreate, DiaryImageStatusResponse, DiaryUpdate
-from backend.app.services import image_pipeline
 from backend.app.schemas.diaries import DiaryCreate, DiaryUpdate
 
 KST = timezone(timedelta(hours=9))
@@ -36,17 +31,30 @@ def get_my_diary(db: Session, user_id: uuid.UUID, diary_id: uuid.UUID) -> Diary:
     return diary
 
 
-def create_diary(db: Session, user_id: uuid.UUID, body: DiaryCreate) -> Diary:
+def create_diary(
+    db: Session,
+    user_id: uuid.UUID,
+    body: DiaryCreate,
+    *,
+    diary_id: uuid.UUID,
+    img_url: str,
+    image_draft,
+) -> Diary:
     if body.diary_date > _today_kst():
         raise AppError("INVALID_DIARY_DATE", "미래 날짜의 일기는 쓸 수 없습니다.", status_code=400)
     diary = Diary(
+        id=diary_id,
         user_id=user_id,
         diary_date=body.diary_date,
         title=body.title,
         content=body.content,
         visibility=body.visibility,
+        img_url=img_url,
     )
     db.add(diary)
+    from backend.app.services.diary_draft_service import save_analysis
+
+    save_analysis(db, diary_id, image_draft)
     try:
         db.commit()
     except IntegrityError:
@@ -98,3 +106,24 @@ def update_diary(db: Session, diary: Diary, body: DiaryUpdate) -> Diary:
 def delete_diary(db: Session, diary: Diary) -> None:
     db.delete(diary)
     db.commit()
+
+
+def to_image_status(diary: Diary) -> dict:
+    """ERD에 이미지 상태 컬럼이 없어 저장된 img_url만으로 상태를 계산한다."""
+    if diary.img_url:
+        return {
+            "diary_id": diary.id,
+            "image_status": "done",
+            "img_url": diary.img_url,
+            "image_error": None,
+            "retryable": False,
+            "safety_help": None,
+        }
+    return {
+        "diary_id": diary.id,
+        "image_status": "failed",
+        "img_url": None,
+        "image_error": "IMAGE_NOT_AVAILABLE",
+        "retryable": False,
+        "safety_help": None,
+    }
