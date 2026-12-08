@@ -3,27 +3,61 @@
 
 MATERIAL_PROMPTS = {
     "크레파스": (
-        """Draw in the style of a soft, delicate wax crayon and oil pastel drawing on off-white textured paper. Use thin, gentle, slightly wobbly outlines in dark brown crayon, drawn with light hand pressure. Fill shapes with layered diagonal hatching strokes, where individual crayon strokes stay visible and the paper grain shows through unevenly. Use a warm, muted pastel palette (peach, soft orange, cream, pale pink, light sky blue) with low to medium saturation. Fill the background with loose, light blue circular scribbles, leaving some areas blank. Add a few small, flat, simple doodle accents such as a heart or a star, colored in with crayon. Keep the overall mood soft, cozy, and sweet, like a careful hand-drawn crayon sketch in a sketchbook. Flat 2D look with no shading gradients, no digital smoothness, no vector lines, no airbrush, no glossy highlights, no 3D rendering."""
+"""
+- Authentic children's wax crayon drawing, made with thick, blunt wax crayons on paper.
+- Broad, chunky, waxy strokes with heavy pressure, creating thick and uneven blocks of color.
+- Thick, rough, imperfect outlines with visible crayon smudges and irregular edges.
+- Messy overlapping scribbles and bold, loosely filled areas, with wax pigment visibly layered on paper.
+- Strong opaque crayon marks with uneven coverage, occasional white gaps and rough wax residue.
+- Avoid colored pencil strokes, fine hatching, thin lines, delicate details, watercolor and smooth digital painting.
+"""
     ),
 
-        "수채화": (
-        """Create a soft, lyrical picture-book illustration painted with opaque gouache and watercolor, finished with colored pencil and soft pastel texture. Use matte, chalky, layered paint with visible dry-brush strokes and fine pencil-like grain, and a subtle paper texture showing through. Apply a muted, low-saturation pastel palette (sage green, olive, dusty lavender blue, peach, apricot orange, pale yellow, cream) with harmonious, slightly desaturated tones. Draw the main subject with delicate, thin, slightly broken outlines in soft dark brown, and render faces with gentle rosy blush on the cheeks and small, simple eyes. Keep the background loosely painted, softly blurred, and layered with overlapping shapes in subtly varied tones, while the main subject is the clearest and most detailed area. Scatter a few tiny glowing dots in pale yellow and pink as a dreamy accent. Keep the mood quiet, gentle, nostalgic, and fairytale-like, with warm natural light. Avoid hard black outlines, high contrast, heavy shading, glossy highlights, airbrushed gradients, vector flatness, and 3D rendering."""
+    "수채화": ("""
+            - Soft picture-book illustration with watercolor and opaque gouache textures.
+    - Matte, layered paint with subtle paper grain and visible brush strokes.
+    - Muted pastel palette of sage green, dusty blue, peach, pale yellow, and cream.
+    - Delicate, thin dark-brown outlines and simple facial features with rosy cheeks.
+    - Softly blurred background with the main subject clearly emphasized.
+    - Gentle, dreamy, nostalgic mood with warm natural lighting.
+    - Avoid harsh outlines, strong contrast, glossy effects, and 3D rendering.
+    """
+
     ),
 
     "색연필": (
         
-"""Create a highly detailed, realistic illustration using colored pencils on textured paper. Build colors through fine, delicate, overlapping pencil strokes and subtle crosshatching. Use precise outlines, soft layered shading, and gradual color transitions to create realistic depth, light, and shadows. Carefully render facial features, hair, clothing, and objects with intricate details. Preserve visible pencil grain and natural paper texture. Use soft, muted, harmonious colors with a refined hand-drawn appearance. Avoid watercolor effects, thick paint strokes, and smooth digital rendering. The final artwork should resemble a carefully crafted, realistic colored pencil drawing."""
+"""    - Realistic hand-drawn illustration using colored pencils on textured paper.
+    - Fine, delicate, overlapping pencil strokes with subtle crosshatching.
+    - Visible pencil grain and natural paper texture.
+    - Precise outlines with soft layered shading and gradual color transitions.
+    - Detailed rendering of facial features, hair, clothing, and objects.
+    - Soft, muted, harmonious colors with natural depth and lighting.
+    - Refined, detailed, realistic colored pencil drawing.
+    - Avoid watercolor effects, thick paint strokes, and smooth digital rendering."""
 
     ),
 
     "파스텔": (
         
-"""Soft pastel illustration with a distinctly dry, powdery, matte surface. Build color with visible pastel dust, grainy pigment, broad soft strokes, and gently smudged edges on textured paper. Keep the powdery grain visible in every colored area. Avoid waxy marks, pencil hatching, transparent washes, and thick paint buildup. Use soft, muted, harmonious colors with a refined hand-drawn appearance. The final artwork should resemble a carefully crafted, realistic pastel drawing on textured paper."""
+"""- Soft, realistic pastel illustration on textured paper.
+    - Dry, powdery, matte texture with visible pastel dust and pigment grain.
+    - Broad, soft strokes with gently smudged edges.
+    - Visible powdery grain across all colored areas.
+    - Soft, muted, harmonious colors with natural shading and depth.
+    - Refined hand-drawn appearance with subtle paper texture.
+    - Avoid waxy marks, pencil hatching, transparent washes, and thick paint buildup."""
 
     ),
 
     "유화": (
-        """Oil painting with opaque, richly layered pigments and bold, raised impasto brushstrokes. Keep the bristle marks visible, varied, and sculptural, with paint thickness catching the light across the surface. Build forms from textured strokes on canvas. Avoid powdery pastel, waxy marks, pencil lines, and transparent watercolor washes. Use rich, harmonious colors with a refined hand-painted appearance. The final artwork should resemble a carefully crafted, realistic oil painting on canvas."""
+        """    - Realistic oil painting with richly layered, opaque pigments on canvas.
+    - Bold, raised impasto brushstrokes with visible, sculptural bristle marks.
+    - Thick paint texture that catches light across the surface.
+    - Textured strokes that build forms, depth, and natural shadows.
+    - Rich, harmonious colors with subtle variations in tone.
+    - Refined, realistic hand-painted appearance with visible canvas texture.
+    - Avoid powdery pastel, waxy marks, pencil lines, and transparent watercolor washes."""
     ),
 }
 
@@ -31,14 +65,15 @@ MATERIAL_PROMPTS = {
 MATERIALS = tuple(MATERIAL_PROMPTS)
 MAX_IMAGE_PROMPT_LENGTH = 2048
 DEFAULT_COMPOSITION = """Use a square composition (1:1 aspect ratio).
-Choose a natural camera angle and framing that best fit the described scene, actions, and number of people.
+Choose an illustration-friendly viewpoint and framing that best fit the described scene, actions, and number of people.
 Make the diary writer and the main action the primary visual focus.
 Arrange people and objects naturally with clear spacing and balanced proportions.
 Keep important subjects fully visible, avoiding unintended cropping of faces, hands, and body parts.
 Show enough background details to clearly establish the described setting without distracting from the main subject.
 Preserve the exact number of people, objects, actions, and scene details described in the diary.
 Do not invent or add unmentioned people, objects, actions, or background elements.
-Do not include text, letters, captions, or watermarks."""
+Do not include text, letters, captions, or watermarks.
+"""
 
 
 def validate_material(material: str) -> str:
@@ -50,12 +85,12 @@ def validate_material(material: str) -> str:
 def build_image_prompt(scene_prompt: str, material: str) -> str:
     selected_material = validate_material(material)
     prompt = "\n\n".join(
-        (
-            "DIARY SCENE:\n" + scene_prompt.strip(),
-            "COMPOSITION RULES:\n" + DEFAULT_COMPOSITION,
-            "MATERIAL STYLE:\n" + MATERIAL_PROMPTS[selected_material],
-        )
+    (
+        "MATERIAL STYLE:\n" + MATERIAL_PROMPTS[selected_material],
+        "DIARY SCENE:\n" + scene_prompt.strip(),
+        "COMPOSITION RULES:\n" + DEFAULT_COMPOSITION,
     )
+)
     if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
         raise ValueError(
             f"장면과 재료 프롬프트를 합친 길이가 {MAX_IMAGE_PROMPT_LENGTH}자를 초과했습니다. "

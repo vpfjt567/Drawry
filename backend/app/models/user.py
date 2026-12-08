@@ -25,6 +25,9 @@ class User(Base):
     theme_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("themes.theme_id", ondelete="SET NULL"), nullable=True
     )
+    font_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("fonts.font_id", ondelete="SET NULL"), nullable=True
+    )
     # active: 정상 / suspended: 이용 정지 (탈퇴는 행 자체를 삭제)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")
     # 첫 로그인 후 처음 설정을 마쳤는지. false면 프론트가 첫 설정 화면으로 보낸다

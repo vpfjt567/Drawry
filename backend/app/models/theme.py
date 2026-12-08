@@ -11,4 +11,3 @@ class Theme(Base):
     id: Mapped[int] = mapped_column("theme_id", Integer, Identity(), primary_key=True)
     img_type: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)  # 크레파스, 수채화 ...
     type_style: Mapped[str] = mapped_column(Text, nullable=False)  # 이미지 프롬프트에 붙일 그림 특징 (영어)
-    font: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 화면 폰트 (회의 후 결정)

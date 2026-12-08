@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.errors import AppError
 
 from backend.app.core.security import AuthUser
+from backend.app.models.font import Font
 from backend.app.models.theme import Theme
 from backend.app.models.user import User
 from backend.app.schemas.user import UserUpdateRequest
@@ -85,6 +86,10 @@ def update_me(db: Session, user: User, body: UserUpdateRequest) -> User:
         if body.theme_id is not None and db.get(Theme, body.theme_id) is None:
             raise AppError("THEME_NOT_FOUND", "존재하지 않는 테마입니다.", status_code=400)
         user.theme_id = body.theme_id
+    if "font_id" in body.model_fields_set:
+        if body.font_id is not None and db.get(Font, body.font_id) is None:
+            raise AppError("FONT_NOT_FOUND", "존재하지 않는 글꼴입니다.", status_code=400)
+        user.font_id = body.font_id
     db.commit()
     db.refresh(user)
     return user

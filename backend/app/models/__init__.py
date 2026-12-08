@@ -3,6 +3,7 @@ from backend.app.models.chat import ChatLog, ChatMessage  # noqa: F401
 from backend.app.models.diary import Diary  # noqa: F401
 from backend.app.models.diary_analysis import DiaryAnalysisResult  # noqa: F401
 from backend.app.models.friendship import Friendship  # noqa: F401
+from backend.app.models.font import Font  # noqa: F401
 from backend.app.models.image_usage import ImageGenerationUsage  # noqa: F401
 from backend.app.models.notification import Notification  # noqa: F401
 from backend.app.models.theme import Theme  # noqa: F401
