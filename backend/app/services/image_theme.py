@@ -1,68 +1,5 @@
-"""고정 재료 프롬프트 조회와 이미지 프롬프트 구성을 담당한다."""
+"""DB 테마 설명과 일기 분석 결과를 이미지 프롬프트로 구성한다."""
 
-
-MATERIAL_PROMPTS = {
-    "크레파스": (
-"""
-- Authentic children's wax crayon drawing, made with thick, blunt wax crayons on paper.
-- Broad, chunky, waxy strokes with heavy pressure, creating thick and uneven blocks of color.
-- Thick, rough, imperfect outlines with visible crayon smudges and irregular edges.
-- Messy overlapping scribbles and bold, loosely filled areas, with wax pigment visibly layered on paper.
-- Strong opaque crayon marks with uneven coverage, occasional white gaps and rough wax residue.
-- Avoid colored pencil strokes, fine hatching, thin lines, delicate details, watercolor and smooth digital painting.
-"""
-    ),
-
-    "수채화": ("""
-            - Soft picture-book illustration with watercolor and opaque gouache textures.
-    - Matte, layered paint with subtle paper grain and visible brush strokes.
-    - Muted pastel palette of sage green, dusty blue, peach, pale yellow, and cream.
-    - Delicate, thin dark-brown outlines and simple facial features with rosy cheeks.
-    - Softly blurred background with the main subject clearly emphasized.
-    - Gentle, dreamy, nostalgic mood with warm natural lighting.
-    - Avoid harsh outlines, strong contrast, glossy effects, and 3D rendering.
-    """
-
-    ),
-
-    "색연필": (
-        
-"""    - Realistic hand-drawn illustration using colored pencils on textured paper.
-    - Fine, delicate, overlapping pencil strokes with subtle crosshatching.
-    - Visible pencil grain and natural paper texture.
-    - Precise outlines with soft layered shading and gradual color transitions.
-    - Detailed rendering of facial features, hair, clothing, and objects.
-    - Soft, muted, harmonious colors with natural depth and lighting.
-    - Refined, detailed, realistic colored pencil drawing.
-    - Avoid watercolor effects, thick paint strokes, and smooth digital rendering."""
-
-    ),
-
-    "파스텔": (
-        
-"""- Soft, realistic pastel illustration on textured paper.
-    - Dry, powdery, matte texture with visible pastel dust and pigment grain.
-    - Broad, soft strokes with gently smudged edges.
-    - Visible powdery grain across all colored areas.
-    - Soft, muted, harmonious colors with natural shading and depth.
-    - Refined hand-drawn appearance with subtle paper texture.
-    - Avoid waxy marks, pencil hatching, transparent washes, and thick paint buildup."""
-
-    ),
-
-    "유화": (
-        """    - Realistic oil painting with richly layered, opaque pigments on canvas.
-    - Bold, raised impasto brushstrokes with visible, sculptural bristle marks.
-    - Thick paint texture that catches light across the surface.
-    - Textured strokes that build forms, depth, and natural shadows.
-    - Rich, harmonious colors with subtle variations in tone.
-    - Refined, realistic hand-painted appearance with visible canvas texture.
-    - Avoid powdery pastel, waxy marks, pencil lines, and transparent watercolor washes."""
-    ),
-}
-
-
-MATERIALS = tuple(MATERIAL_PROMPTS)
 MAX_IMAGE_PROMPT_LENGTH = 2048
 DEFAULT_COMPOSITION = """Use a square composition (1:1 aspect ratio).
 Choose an illustration-friendly viewpoint and framing that best fit the described scene, actions, and number of people.
@@ -76,24 +13,37 @@ Do not include text, letters, captions, or watermarks.
 """
 
 
-def validate_material(material: str) -> str:
-    if not isinstance(material, str) or material not in MATERIAL_PROMPTS:
-        raise ValueError(f"지원하지 않는 그림 재료입니다: {material}")
-    return material
+def build_image_prompt(
+    scene_prompt: str,
+    theme_name: str | None = None,
+    theme_style: str | None = None,
+    summary: str | None = None,
+) -> str:
+    """DB에서 조회한 테마 스타일과 선택적인 요약을 장면 프롬프트에 적용한다."""
+    scene_prompt = scene_prompt.strip()
+    if not scene_prompt:
+        raise ValueError("그림으로 만들 장면 설명이 비어 있습니다.")
+    if (theme_name is None) != (theme_style is None):
+        raise ValueError("테마 이름과 DB 스타일 설명을 함께 지정해야 합니다.")
 
+    sections = []
+    if theme_name is not None and theme_style is not None:
+        clean_name = theme_name.strip()
+        clean_style = theme_style.strip()
+        if not clean_name or not clean_style:
+            raise ValueError("선택한 테마의 DB 스타일 설명이 비어 있습니다.")
+        sections.append(f"SELECTED THEME: {clean_name}\nTHEME STYLE:\n{clean_style}")
+    if summary is not None:
+        clean_summary = summary.strip()
+        if not clean_summary:
+            raise ValueError("일기 요약이 비어 있습니다.")
+        sections.append("DIARY SUMMARY:\n" + clean_summary)
+    sections.extend(("DIARY SCENE:\n" + scene_prompt, "COMPOSITION RULES:\n" + DEFAULT_COMPOSITION))
 
-def build_image_prompt(scene_prompt: str, material: str) -> str:
-    selected_material = validate_material(material)
-    prompt = "\n\n".join(
-    (
-        "MATERIAL STYLE:\n" + MATERIAL_PROMPTS[selected_material],
-        "DIARY SCENE:\n" + scene_prompt.strip(),
-        "COMPOSITION RULES:\n" + DEFAULT_COMPOSITION,
-    )
-)
+    prompt = "\n\n".join(sections)
     if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
         raise ValueError(
-            f"장면과 재료 프롬프트를 합친 길이가 {MAX_IMAGE_PROMPT_LENGTH}자를 초과했습니다. "
+            f"요약·장면·테마를 합친 이미지 프롬프트가 {MAX_IMAGE_PROMPT_LENGTH}자를 초과했습니다. "
             "일기 내용을 간결하게 줄여 주세요."
         )
     return prompt
@@ -115,6 +65,8 @@ def build_diary_image_prompt(
 
     # # DB 테마 설명을 우선 사용하고, 알려진 재료는 기존 상세 스타일 지침으로 보강한다.
     style_parts = [theme_style]
+    if theme_name in MATERIAL_PROMPTS:
+        style_parts.append(MATERIAL_PROMPTS[theme_name].strip())
     prompt = "\n\n".join(
         (
             f"SELECTED THEME: {theme_name}\nTHEME STYLE:\n" + "\n".join(style_parts),
@@ -136,3 +88,4 @@ def apply_image_theme(image_prompt: str, theme: str | None) -> str:
     if theme is None:
         return image_prompt
     return build_image_prompt(image_prompt, theme)
+
