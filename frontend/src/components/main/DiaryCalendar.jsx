@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { groupDiariesByDate, selectDate } from '../../store/diarySlice.js';
+import { useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { groupDiariesByDate } from '../../store/diarySlice.js';
 import {
   addMonths,
   formatMonthDayWeekday,
@@ -15,12 +16,12 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../icons.jsx';
 
 /**
  * 달력. 날짜 칸을 누르면
- * - 일기가 있는 날: 그 날짜를 선택 → 왼쪽 슬라이드가 그 일기로 이동
+ * - 일기가 있는 날: 그 일기 상세 화면으로 이동 (/diary/:id)
  * - 오늘·지난날(일기 없음): 일기 쓰기 화면으로 이동
  * - 오늘 이후: "아직 쓸 수 없어요" 알림창
  */
 export default function DiaryCalendar({ onWrite, headingId }) {
-  const dispatch = useDispatch();
+  const navigate = useNavigate();
   const showAlert = useAlert();
   const { diaries, selectedDate } = useSelector((state) => state.diary);
   const diariesByDate = useMemo(() => groupDiariesByDate(diaries), [diaries]);
@@ -45,7 +46,8 @@ export default function DiaryCalendar({ onWrite, headingId }) {
       });
       return;
     }
-    if (diariesByDate[key]) dispatch(selectDate(key));
+    const diary = diariesByDate[key]?.[0];
+    if (diary) navigate(`/diary/${diary.id}`);
     else onWrite(key);
   }
 
@@ -115,8 +117,8 @@ function DayCell({ day, today, selected, diaries, onClick }) {
 
   const future = isFuture(day.key);
   const diary = diaries?.[0]; // 날짜당 1개
-  const label = `${formatMonthDayWeekday(day.key)}${isToday ? ' (오늘)' : ''}, ${
-    diary ? `일기: ${diary.title}` : future ? '아직 쓸 수 없는 날' : '일기 없음, 일기 쓰기'
+  const label = `${formatMonthDayWeekday(day.key)}${isToday ? ' (오늘)' : ''}${selected ? ' (선택됨)' : ''}, ${
+    diary ? `일기: ${diary.title}, 자세히 보기` : future ? '아직 쓸 수 없는 날' : '일기 없음, 일기 쓰기'
   }`;
 
   let boxClass = 'border border-dashed border-dash hover:border-ink-soft'; // 지난날(일기 없음)
@@ -137,13 +139,14 @@ function DayCell({ day, today, selected, diaries, onClick }) {
         type="button"
         onClick={onClick}
         aria-label={label}
-        aria-pressed={diary ? selected : undefined}
         aria-disabled={future || undefined}
         className={`group relative mt-1.5 flex aspect-square w-full max-w-[64px] xl:mt-1 xl:aspect-auto xl:min-h-[24px] xl:max-h-[64px] xl:flex-1 items-center justify-center rounded-[10px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown ${boxClass} ${
           selected ? 'ring-2 ring-brown ring-offset-2 ring-offset-card' : ''
         }`}
       >
-        {diary && <img src={diary.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />}
+        {diary?.imageUrl && <img src={diary.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />}
+        {/* 그림이 없는 일기는 썸네일 대신 점으로 표시 */}
+        {diary && !diary.imageUrl && <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden="true" />}
         {!diary && isToday && <PlusIcon className="h-4 w-4 text-ink" strokeWidth={2.2} />}
         {!diary && !isToday && !future && (
           <PlusIcon className="h-4 w-4 text-ink-soft opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100" />
