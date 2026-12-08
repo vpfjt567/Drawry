@@ -23,7 +23,7 @@ class User(Base):
     profile_image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 기본으로 쓸 그림 테마. 테마가 지워지면 NULL
     theme_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("themes.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("themes.theme_id", ondelete="SET NULL"), nullable=True
     )
     # active: 정상 / suspended: 이용 정지 (탈퇴는 행 자체를 삭제)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", server_default="active")

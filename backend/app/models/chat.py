@@ -17,7 +17,7 @@ class ChatLog(Base):
     __tablename__ = "chat_logs"
     __table_args__ = (Index("ix_chat_logs_user", "user_id", "created_at"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column("conversation_id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
@@ -31,10 +31,10 @@ class ChatMessage(Base):
         Index("ix_chat_messages_conversation", "conversation_id", "created_at"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column("message_id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     # UML에는 PK로 표시돼 있었지만, 대화방 하나에 메시지가 여러 개이므로 FK가 맞다
     conversation_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("chat_logs.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("chat_logs.conversation_id", ondelete="CASCADE"), nullable=False
     )
     role: Mapped[str] = mapped_column(String(10), nullable=False)  # user / assistant
     content: Mapped[str] = mapped_column(Text, nullable=False)

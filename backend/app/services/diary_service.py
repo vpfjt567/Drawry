@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.errors import AppError
 from backend.app.models.diary import Diary
-from backend.app.models.theme import Theme
 from backend.app.schemas.diaries import DiaryCreate, DiaryUpdate
 
 KST = timezone(timedelta(hours=9))
@@ -32,22 +31,14 @@ def get_my_diary(db: Session, user_id: uuid.UUID, diary_id: uuid.UUID) -> Diary:
     return diary
 
 
-def _check_theme(db: Session, theme_id: int | None) -> None:
-    # 없는 테마 id면 외래키 에러(500) 대신 400으로 알려 준다
-    if theme_id is not None and db.get(Theme, theme_id) is None:
-        raise AppError("THEME_NOT_FOUND", "존재하지 않는 테마입니다.", status_code=400)
-
-
 def create_diary(db: Session, user_id: uuid.UUID, body: DiaryCreate) -> Diary:
     if body.diary_date > _today_kst():
         raise AppError("INVALID_DIARY_DATE", "미래 날짜의 일기는 쓸 수 없습니다.", status_code=400)
-    _check_theme(db, body.theme_id)
-
     diary = Diary(
         user_id=user_id,
         diary_date=body.diary_date,
+        title=body.title,
         content=body.content,
-        theme_id=body.theme_id,
         visibility=body.visibility,
     )
     db.add(diary)
@@ -87,9 +78,6 @@ def list_my_diaries(
 
 
 def update_diary(db: Session, diary: Diary, body: DiaryUpdate) -> Diary:
-    # 보낸 필드만 반영 (theme_id를 null로 보내면 테마 해제)
-    if "theme_id" in body.model_fields_set:
-        _check_theme(db, body.theme_id)
     for field in body.model_fields_set:
         value = getattr(body, field)
         if field in ("content", "visibility") and value is None:

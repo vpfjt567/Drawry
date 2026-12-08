@@ -16,8 +16,8 @@ def _check_not_blank(value: str) -> str:
 
 class DiaryCreate(BaseModel):
     diary_date: date
+    title: str | None = None
     content: str = Field(min_length=1, max_length=CONTENT_MAX_LENGTH)
-    theme_id: int | None = None  # GET /api/v1/themes 의 id
     visibility: bool = False  # 게시 여부 (기본 비공개)
 
     @field_validator("content")
@@ -27,10 +27,10 @@ class DiaryCreate(BaseModel):
 
 
 class DiaryUpdate(BaseModel):
-    """보낸 필드만 바꾼다. 날짜는 바꿀 수 없다. theme_id를 null로 보내면 테마 해제."""
+    """보낸 필드만 바꾼다. 날짜는 바꿀 수 없다."""
 
+    title: str | None = None
     content: str | None = Field(default=None, min_length=1, max_length=CONTENT_MAX_LENGTH)
-    theme_id: int | None = None
     visibility: bool | None = None
 
     @field_validator("content")
@@ -50,13 +50,10 @@ class DiaryResponse(BaseModel):
 
     id: uuid.UUID
     diary_date: date
+    title: str | None
     content: str
-    theme_id: int | None
     visibility: bool
-    # 그림: image_status가 done일 때만 img_url이 있다 (pending/processing이면 프론트가 폴링)
     img_url: str | None
-    image_status: str
-    image_error: str | None
     created_at: datetime
     updated_at: datetime
 
