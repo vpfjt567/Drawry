@@ -56,7 +56,6 @@ def build_diary_image_prompt(
     theme_style: str,
 ) -> str:
     """일기 요약·대표 장면·DB 테마 설명을 결합한 일기용 이미지 프롬프트."""
-<<<<<<< HEAD
     summary = summary.strip()
     scene_prompt = scene_prompt.strip()
     theme_name = theme_name.strip()
@@ -89,6 +88,4 @@ def apply_image_theme(image_prompt: str, theme: str | None) -> str:
     if theme is None:
         return image_prompt
     return build_image_prompt(image_prompt, theme)
-=======
-    return build_image_prompt(scene_prompt, theme_name, theme_style, summary)
->>>>>>> 0afc9e8a8d777ce9693f979800adb1667eb6dc11
+
