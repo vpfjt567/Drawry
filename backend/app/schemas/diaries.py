@@ -66,3 +66,26 @@ class DiaryListResponse(BaseModel):
     page: int
     size: int
     total: int
+
+
+# ---------------------------------------------------------------- 그림 상태 (폴링)
+class HelpContact(BaseModel):
+    name: str
+    phone: str
+    description: str
+
+
+class SafetyHelp(BaseModel):
+    message: str
+    contacts: list[HelpContact]
+
+
+class DiaryImageStatusResponse(BaseModel):
+    """GET /diaries/{id}/image 응답. 프론트는 image_status가 done/failed가 될 때까지 폴링한다."""
+
+    diary_id: uuid.UUID
+    image_status: str  # pending | processing | done | failed
+    img_url: str | None  # done일 때만
+    image_error: str | None  # failed일 때 원인 코드
+    retryable: bool  # 재시도 버튼을 보여 줄지
+    safety_help: SafetyHelp | None = None  # image_error가 SAFETY_FLAGGED일 때만 (그림 대신 도움 기관 안내)

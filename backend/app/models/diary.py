@@ -36,7 +36,7 @@ class Diary(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)  # 사용자가 쓴 원문 그대로
     visibility: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")  # 게시 여부
     theme_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("themes.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("themes.theme_id", ondelete="SET NULL"), nullable=True
     )
 
     # --- 그림 (비동기 생성) ---

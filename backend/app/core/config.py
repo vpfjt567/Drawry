@@ -9,6 +9,12 @@ class Settings(BaseSettings):
     app_env: str = "development"
     use_mock_image: bool = True  # 개발 중 비용 방지를 위해 기본값 True
     daily_image_limit: int = 3
+
+    # --- 그림 생성 파이프라인 (목업 전환) ---
+    use_mock_llm: bool = True  # True면 OpenAI 대신 가짜 분석 결과를 쓴다
+    mock_image_url: str = "https://placehold.co/1024x1024/png?text=Drewary+Mock"
+    mock_delay_seconds: float = 3.0  # 목업도 실제처럼 잠깐 기다리게 해서 폴링을 테스트한다
+    image_job_stale_minutes: int = 10  # 이 시간 넘게 pending/processing이면 멈춘 작업으로 보고 재시도 허용
     cors_origins: str = "http://localhost:5173"
 
     # DB (Supabase Session pooler 주소, 드라이버 표시: postgresql+psycopg://...)
