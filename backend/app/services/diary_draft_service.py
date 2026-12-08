@@ -33,11 +33,6 @@ class DiaryImageDraft:
     image_data_uri: str | None
     image_url: str | None
     analysis: DiaryAnalysis
-    theme_id: int
-    theme_name: str
-    material: str | None
-    final_prompt: str
-    safety_flag: bool | None
     usage_date: date
     created_at: datetime
 
@@ -94,7 +89,6 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
     except image_pipeline.PipelineError as error:
         status_code = 422 if error.code == image_pipeline.ERR_ANALYSIS_REJECTED else 502
         raise AppError("DIARY_ANALYSIS_FAILED", "일기 분석을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.", status_code) from error
-    material = theme.img_type
     try:
         final_prompt = build_diary_image_prompt(
             analysis.ai_summaries,
@@ -147,11 +141,6 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
         image_data_uri=image_data_uri,
         image_url=image_url,
         analysis=analysis,
-        theme_id=theme.id,
-        theme_name=theme.img_type,
-        material=material,
-        final_prompt=final_prompt,
-        safety_flag=safety_flag,
         usage_date=usage_date,
         created_at=now,
     )
@@ -205,15 +194,8 @@ def save_analysis(db: Session, diary_id: uuid.UUID, draft: DiaryImageDraft) -> N
             emotion_rate=analysis.emotion_rate,
             keywords=analysis.keywords,
             analyzed_data={
-                "image_prompt": draft.final_prompt,
-                "scene_prompt": analysis.image_prompt,
-                "material": draft.material,
-                "theme_id": draft.theme_id,
-                "theme_name": draft.theme_name,
                 "ai_summaries": analysis.ai_summaries,
                 "ai_review": analysis.ai_review,
-                "safety_flag": draft.safety_flag,
-                "mock": settings.use_mock_llm,
             },
         )
     )

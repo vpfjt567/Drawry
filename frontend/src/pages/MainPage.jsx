@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getDiaryImageUsage } from '../api/diaryApi.js';
 import { useAlert } from '../components/AlertDialog.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { PencilIcon } from '../components/icons.jsx';
@@ -10,7 +12,7 @@ import DiarySlider from '../components/main/DiarySlider.jsx';
 import FriendDiaryList from '../components/main/FriendDiaryList.jsx';
 import TodayComment from '../components/main/TodayComment.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
-import { DAILY_LIMIT_ALERT, DIARIES_PER_DATE, reachedDailyLimit } from '../store/diarySlice.js';
+import { DIARIES_PER_DATE, IMAGE_QUOTA_ALERT } from '../store/diarySlice.js';
 import { formatMonthDayWeekday, isFuture, todayKey } from '../utils/date.js';
 
 const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
@@ -26,14 +28,16 @@ export default function MainPage() {
   const navigate = useNavigate();
   const showAlert = useAlert();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
+  const [checkingQuota, setCheckingQuota] = useState(false);
 
   /**
    * 일기 쓰기 화면으로 이동. 다음 경우는 알림창으로 막는다.
    * - 미래 날짜
    * - 그 날짜에 이미 일기가 있음 (날짜당 1개)
-   * - 오늘 이미 3개를 씀 (지난 날짜 일기 포함, 하루 3개까지)
+   * - Backend 기준 그림 생성 토큰이 남아 있지 않음
    */
-  function handleWrite(dateKey) {
+  async function handleWrite(dateKey) {
+    if (checkingQuota) return;
     if (isFuture(dateKey)) {
       showAlert({ title: '아직 일기를 쓸 수 없어요', message: '오늘이나 지난 날짜를 선택해 주세요.' });
       return;
@@ -46,11 +50,22 @@ export default function MainPage() {
       });
       return;
     }
-    if (reachedDailyLimit(diaries)) {
-      showAlert(DAILY_LIMIT_ALERT);
-      return;
+    setCheckingQuota(true);
+    try {
+      const usage = await getDiaryImageUsage();
+      if (usage.remaining <= 0) {
+        showAlert(IMAGE_QUOTA_ALERT);
+        return;
+      }
+      navigate(`/diary/new?date=${dateKey}`);
+    } catch (quotaError) {
+      showAlert({
+        title: '그림 생성 횟수를 확인할 수 없어요',
+        message: quotaError?.message || '잠시 후 다시 시도해 주세요.',
+      });
+    } finally {
+      setCheckingQuota(false);
     }
-    navigate(`/diary/new?date=${dateKey}`);
   }
 
   return (
@@ -67,10 +82,11 @@ export default function MainPage() {
             <button
               type="button"
               onClick={() => handleWrite(todayKey())}
+              disabled={checkingQuota}
               className="inline-flex h-12 items-center gap-2 rounded-full bg-brown px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(59,42,32,0.2)] transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
             >
               <PencilIcon className="h-[18px] w-[18px]" />
-              일기 쓰기
+              {checkingQuota ? '확인 중…' : '일기 쓰기'}
             </button>
           </div>
           {/* 일기 그림은 정사각형(1:1) */}

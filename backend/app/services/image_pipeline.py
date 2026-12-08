@@ -96,7 +96,6 @@ def _run(db: Session, diary_id: uuid.UUID) -> None:
     theme = db.get(Theme, theme_id) if theme_id is not None else None
     if theme is None or not theme.type_style.strip():
         raise PipelineError(ERR_THEME_NOT_FOUND)
-    material = theme.img_type
     try:
         final_prompt = build_diary_image_prompt(
             analysis.ai_summaries,
@@ -106,7 +105,7 @@ def _run(db: Session, diary_id: uuid.UUID) -> None:
         )
     except ValueError as error:
         raise PipelineError(ERR_PROMPT_TOO_LONG) from error
-    _save_analysis(db, diary_id, analysis, safety_flag, material, final_prompt)
+    _save_analysis(db, diary_id, analysis)
 
     # 3) 위기 신호면 그림을 만들지 않는다
     if safety_flag:
@@ -196,24 +195,16 @@ def _save_analysis(
     db: Session,
     diary_id: uuid.UUID,
     analysis: DiaryAnalysis,
-    safety_flag: bool | None,
-    material: str | None,
-    final_prompt: str,
 ) -> None:
-    """diary_analyses에 저장. 재시도하면 같은 행을 덮어쓴다 (diary_id UNIQUE)."""
+    """diaries_ai_analysis에 저장이 필요한 분석 결과만 기록한다."""
     values = {
         "emotion": analysis.emotion.strip()[:20],
         "emotion_rate": analysis.emotion_rate,
         "keywords": analysis.keywords,
         "analyzed_data": {
-            "image_prompt": final_prompt,
-            "scene_prompt": analysis.image_prompt,
-            "material": material,
             "ai_summaries": analysis.ai_summaries,
             "ai_review": analysis.ai_review,
-            "mock": settings.use_mock_llm,
         },
-        "safety_flag": safety_flag,
     }
     stmt = pg_insert(DiaryAnalysisResult).values(id=uuid.uuid4(), diary_id=diary_id, **values)
     stmt = stmt.on_conflict_do_update(

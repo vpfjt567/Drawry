@@ -8,7 +8,7 @@ import {
   listDiaryThemes,
 } from '../../api/diaryApi.js';
 import { mockGenerateDiaryImage } from '../../mocks/mainMock.js';
-import { DAILY_LIMIT_ALERT, saveDiary } from '../../store/diarySlice.js';
+import { IMAGE_QUOTA_ALERT, saveDiary } from '../../store/diarySlice.js';
 import { useAlert } from '../AlertDialog.jsx';
 import { ChevronLeftIcon, PencilIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
@@ -151,7 +151,7 @@ export default function DiaryEditor({ date, diary = null }) {
         const remaining = usage?.remaining ?? remainingGenerations;
         if (usage) setRemainingGenerations(usage.remaining);
         if (remaining <= 0) {
-          showAlert(DAILY_LIMIT_ALERT);
+          showAlert(IMAGE_QUOTA_ALERT);
           return;
         }
       } catch (error) {

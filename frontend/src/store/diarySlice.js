@@ -115,23 +115,10 @@ export default diarySlice.reducer;
 /** 한 날짜에 쓸 수 있는 일기 수 (날짜당 1개) */
 export const DIARIES_PER_DATE = 1;
 
-/** 하루(실제 오늘)에 새로 쓸 수 있는 일기 수. 지난 날짜 일기를 몰아 써도 하루 3개까지 */
-export const DAILY_WRITE_LIMIT = 3;
-
-/** 오늘 새로 쓴 일기 수 (createdAt = 작성한 날짜 'YYYY-MM-DD') */
-export function countWrittenOn(diaries, dateKey) {
-  return diaries.filter((diary) => diary.createdAt === dateKey).length;
-}
-
-/** 오늘 새 일기를 더 쓸 수 없는지 (하루 3개 제한) */
-export function reachedDailyLimit(diaries) {
-  return countWrittenOn(diaries, todayKey()) >= DAILY_WRITE_LIMIT;
-}
-
-/** 하루 제한에 걸렸을 때 보여 줄 알림창 내용 */
-export const DAILY_LIMIT_ALERT = {
+/** 그림 생성 토큰이 남아 있지 않을 때 보여 주는 안내 */
+export const IMAGE_QUOTA_ALERT = {
   title: '오늘은 더 쓸 수 없어요',
-  message: `일기는 하루에 ${DAILY_WRITE_LIMIT}개까지 쓸 수 있어요. 내일 다시 써 주세요.`,
+  message: '오늘의 그림 생성 토큰을 모두 사용했어요. 내일 다시 써 주세요.',
 };
 
 /** 날짜별 일기 묶음 { 'YYYY-MM-DD': [diary, ...] } */
