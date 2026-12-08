@@ -1,5 +1,6 @@
-import { useAlert } from '../AlertDialog.jsx';
+import { useState } from 'react';
 import { BotIcon } from '../icons.jsx';
+import ChatbotModal from '../chat/ChatbotModal.jsx';
 
 /**
  * 오른쪽 아래 챗봇 버튼. 스크롤해도 화면 아래쪽에 따라온다(sticky).
@@ -10,18 +11,21 @@ import { BotIcon } from '../icons.jsx';
  * - 1024px 미만: 하단 메뉴 바 위에 뜬다.
  */
 export default function ChatbotButton() {
-  const showAlert = useAlert();
+  const [open, setOpen] = useState(false);
 
   return (
-    <div className="pointer-events-none sticky bottom-[calc(88px+env(safe-area-inset-bottom))] mt-10 flex justify-end lg:bottom-8">
-      <button
-        type="button"
-        aria-label="AI 챗봇과 대화하기"
-        onClick={() => showAlert({ title: '준비 중이에요', message: 'AI 챗봇은 곧 만나볼 수 있어요.' })}
-        className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-brown text-white shadow-[0_8px_24px_rgba(59,42,32,0.28)] transition hover:scale-105 hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown lg:h-20 lg:w-20 min-[1808px]:translate-x-[calc((54px_+_(100vw_-_1708px)_/_2)_/_2_+_40px)]"
-      >
-        <BotIcon className="h-8 w-8 lg:h-9 lg:w-9" strokeWidth={1.8} />
-      </button>
-    </div>
+    <>
+      <div className="pointer-events-none sticky bottom-[calc(88px+env(safe-area-inset-bottom))] mt-10 flex justify-end lg:bottom-8">
+        <button
+          type="button"
+          aria-label="AI 챗봇과 대화하기"
+          onClick={() => setOpen(true)}
+          className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-brown text-white shadow-[0_8px_24px_rgba(59,42,32,0.28)] transition hover:scale-105 hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown lg:h-20 lg:w-20 min-[1808px]:translate-x-[calc((54px_+_(100vw_-_1708px)_/_2)_/_2_+_40px)]"
+        >
+          <BotIcon className="h-8 w-8 lg:h-9 lg:w-9" strokeWidth={1.8} />
+        </button>
+      </div>
+      {open && <ChatbotModal onClose={() => setOpen(false)} />}
+    </>
   );
 }

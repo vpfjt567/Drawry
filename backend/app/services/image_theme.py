@@ -113,10 +113,8 @@ def build_diary_image_prompt(
     if not summary or not scene_prompt or not theme_name or not theme_style:
         raise ValueError("일기 요약, 장면, 테마 설명이 모두 필요합니다.")
 
-    # DB 테마 설명을 우선 사용하고, 알려진 재료는 기존 상세 스타일 지침으로 보강한다.
+    # # DB 테마 설명을 우선 사용하고, 알려진 재료는 기존 상세 스타일 지침으로 보강한다.
     style_parts = [theme_style]
-    if theme_name in MATERIAL_PROMPTS:
-        style_parts.append(MATERIAL_PROMPTS[theme_name].strip())
     prompt = "\n\n".join(
         (
             f"SELECTED THEME: {theme_name}\nTHEME STYLE:\n" + "\n".join(style_parts),

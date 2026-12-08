@@ -210,7 +210,7 @@ def _save_analysis(
             "image_prompt": final_prompt,
             "scene_prompt": analysis.image_prompt,
             "material": material,
-            "ai_summaries": analysis.ai_summaries,
+            "ai_summaries": analysis.ai_summaries,    
             "ai_review": analysis.ai_review,
             "mock": settings.use_mock_llm,
         },
