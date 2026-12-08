@@ -56,8 +56,13 @@ export async function createDiary({ date, title, content, imagePreviewId }) {
 }
 
 /** 저장 전 임시 그림 생성. 원고와 이미지는 저장하지 않고 생성 횟수만 반영한다. */
-export async function createDiaryImagePreview(content) {
-  const { data } = await client.post('/diaries/image-preview', { content });
+export async function createDiaryImagePreview(content, themeId) {
+  const { data } = await client.post('/diaries/image-preview', { content, theme_id: themeId });
+  return data;
+}
+
+export async function listDiaryThemes() {
+  const { data } = await client.get('/themes');
   return data;
 }
 

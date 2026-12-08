@@ -13,10 +13,11 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.config import settings
 from backend.app.core.errors import AppError
+from backend.app.models.theme import Theme
 from backend.app.models.user import User
 from backend.app.schemas.diary import DiaryAnalysis
 from backend.app.services import image_pipeline
-from backend.app.services.image_theme import apply_image_theme
+from backend.app.services.image_theme import build_diary_image_prompt
 from backend.app.services.storage_service import StorageImageError, decode_image_data_uri
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,8 @@ class DiaryImageDraft:
     image_data_uri: str | None
     image_url: str | None
     analysis: DiaryAnalysis
+    theme_id: int
+    theme_name: str
     material: str | None
     final_prompt: str
     safety_flag: bool | None
@@ -66,7 +69,7 @@ def get_image_usage(db: Session, user_id: uuid.UUID) -> dict:
     }
 
 
-def create_image_preview(db: Session, user: User, content: str) -> dict:
+def create_image_preview(db: Session, user: User, content: str, theme_id: int | None = None) -> dict:
     content = content.strip()
     if not content:
         raise AppError("DIARY_CONTENT_REQUIRED", "일기 내용을 입력해 주세요.", status_code=422)
@@ -79,14 +82,26 @@ def create_image_preview(db: Session, user: User, content: str) -> dict:
         if len(_drafts) >= MAX_CACHED_DRAFTS:
             raise AppError("IMAGE_PREVIEW_BUSY", "저장 대기 중인 그림이 많아요. 기존 작성 창을 닫고 다시 시도해 주세요.", 503)
 
+    selected_theme_id = theme_id if theme_id is not None else user.theme_id
+    theme = db.get(Theme, selected_theme_id) if selected_theme_id is not None else None
+    if theme is None:
+        raise AppError("DIARY_THEME_REQUIRED", "그림 테마를 선택해 주세요.", status_code=422)
+    if not theme.type_style.strip():
+        raise AppError("DIARY_THEME_INVALID", "선택한 그림 테마의 스타일 설정이 비어 있습니다.", status_code=422)
+
     try:
         analysis, safety_flag = image_pipeline._analyze(content)
     except image_pipeline.PipelineError as error:
         status_code = 422 if error.code == image_pipeline.ERR_ANALYSIS_REJECTED else 502
         raise AppError("DIARY_ANALYSIS_FAILED", "일기 분석을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.", status_code) from error
-    material = image_pipeline._material_name(db, user.theme_id)
+    material = theme.img_type
     try:
-        final_prompt = apply_image_theme(analysis.image_prompt, material)
+        final_prompt = build_diary_image_prompt(
+            analysis.ai_summaries,
+            analysis.image_prompt,
+            theme.img_type,
+            theme.type_style,
+        )
     except ValueError as error:
         raise AppError("IMAGE_PROMPT_TOO_LONG", str(error), status_code=422) from error
 
@@ -132,6 +147,8 @@ def create_image_preview(db: Session, user: User, content: str) -> dict:
         image_data_uri=image_data_uri,
         image_url=image_url,
         analysis=analysis,
+        theme_id=theme.id,
+        theme_name=theme.img_type,
         material=material,
         final_prompt=final_prompt,
         safety_flag=safety_flag,
@@ -191,6 +208,8 @@ def save_analysis(db: Session, diary_id: uuid.UUID, draft: DiaryImageDraft) -> N
                 "image_prompt": draft.final_prompt,
                 "scene_prompt": analysis.image_prompt,
                 "material": draft.material,
+                "theme_id": draft.theme_id,
+                "theme_name": draft.theme_name,
                 "ai_summaries": analysis.ai_summaries,
                 "ai_review": analysis.ai_review,
                 "safety_flag": draft.safety_flag,

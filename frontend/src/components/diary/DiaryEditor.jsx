@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { createDiaryImagePreview, deleteDiaryImagePreview, getDiaryImageUsage } from '../../api/diaryApi.js';
+import {
+  createDiaryImagePreview,
+  deleteDiaryImagePreview,
+  getDiaryImageUsage,
+  listDiaryThemes,
+} from '../../api/diaryApi.js';
 import { mockGenerateDiaryImage } from '../../mocks/mainMock.js';
 import { DAILY_LIMIT_ALERT, saveDiary } from '../../store/diarySlice.js';
 import { useAlert } from '../AlertDialog.jsx';
@@ -29,6 +34,7 @@ export default function DiaryEditor({ date, diary = null }) {
   const navigate = useNavigate();
   const showAlert = useAlert();
   const diaries = useSelector((state) => state.diary.diaries);
+  const profileThemeId = useSelector((state) => state.auth.profile?.theme_id ?? null);
 
   const isEdit = Boolean(diary);
   const [title, setTitle] = useState(diary?.title ?? '');
@@ -36,12 +42,17 @@ export default function DiaryEditor({ date, diary = null }) {
   const [imageUrl, setImageUrl] = useState(diary?.imageUrl ?? null);
   const [imagePreviewId, setImagePreviewId] = useState(null);
   const [remainingGenerations, setRemainingGenerations] = useState(null);
+  const [themes, setThemes] = useState([]);
+  const [selectedThemeId, setSelectedThemeId] = useState(profileThemeId);
+  const [themesLoading, setThemesLoading] = useState(false);
+  const [themesError, setThemesError] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const titleRef = useRef(null);
   const contentRef = useRef(null);
   const mountedRef = useRef(true);
+  const themeSelectionTouchedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -63,6 +74,38 @@ export default function DiaryEditor({ date, diary = null }) {
       active = false;
     };
   }, [isEdit]);
+
+  useEffect(() => {
+    if (isEdit) return undefined;
+    let active = true;
+    setThemesLoading(true);
+    listDiaryThemes()
+      .then((items) => {
+        if (!active) return;
+        setThemes(items);
+        setSelectedThemeId((current) => {
+          if (themeSelectionTouchedRef.current) return current;
+          if (items.some((item) => item.id === profileThemeId)) return profileThemeId;
+          if (items.some((item) => item.id === current)) return current;
+          return items[0]?.id ?? null;
+        });
+        setThemesError(null);
+      })
+      .catch((error) => {
+        if (active) setThemesError(error?.message || '그림 테마를 불러오지 못했어요.');
+      })
+      .finally(() => {
+        if (active) setThemesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isEdit, profileThemeId]);
+
+  useEffect(() => {
+    if (isEdit || themeSelectionTouchedRef.current || profileThemeId == null) return;
+    if (themes.some((item) => item.id === profileThemeId)) setSelectedThemeId(profileThemeId);
+  }, [isEdit, profileThemeId, themes]);
 
   const hasUnsavedDraft = !isEdit && Boolean(title.trim() || content.trim() || imagePreviewId);
   useEffect(() => {
@@ -96,6 +139,13 @@ export default function DiaryEditor({ date, diary = null }) {
   async function handleGenerate() {
     if (generating || !validate()) return;
     if (!isEdit) {
+      if (!selectedThemeId) {
+        showAlert({
+          title: '그림 테마를 불러오지 못했어요',
+          message: themesError || '테마 설정을 확인한 뒤 다시 시도해 주세요.',
+        });
+        return;
+      }
       try {
         const usage = remainingGenerations === null ? await getDiaryImageUsage() : null;
         const remaining = usage?.remaining ?? remainingGenerations;
@@ -117,7 +167,7 @@ export default function DiaryEditor({ date, diary = null }) {
         if (mountedRef.current) setImageUrl(url);
       } else {
         const previousPreviewId = imagePreviewId;
-        const preview = await createDiaryImagePreview(content.trim());
+        const preview = await createDiaryImagePreview(content.trim(), selectedThemeId);
         if (mountedRef.current) {
           setImagePreviewId(preview.preview_id);
           setImageUrl(preview.image_data_uri || preview.image_url);
@@ -276,6 +326,35 @@ export default function DiaryEditor({ date, diary = null }) {
         <span id="diary-content-count" className="sr-only">
           최대 {CONTENT_MAX}자까지 쓸 수 있어요.
         </span>
+        {!isEdit && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <label htmlFor="diary-theme" className="text-[14px] font-semibold text-ink">
+              그림 테마
+            </label>
+            <select
+              id="diary-theme"
+              value={selectedThemeId ?? ''}
+              onChange={(event) => {
+                themeSelectionTouchedRef.current = true;
+                setSelectedThemeId(Number(event.target.value) || null);
+                if (imagePreviewId) {
+                  deleteDiaryImagePreview(imagePreviewId).catch(() => {});
+                  setImagePreviewId(null);
+                  setImageUrl(null);
+                }
+              }}
+              disabled={themesLoading || themes.length === 0 || generating || saving}
+              className="h-10 min-w-40 rounded-lg border border-line bg-white px-3 text-[14px] text-dark focus:border-brown focus:outline-none focus:ring-1 focus:ring-brown disabled:opacity-60"
+            >
+              {themes.length === 0 && <option value="">{themesLoading ? '불러오는 중…' : '테마 없음'}</option>}
+              {themes.map((theme) => (
+                <option key={theme.id} value={theme.id}>
+                  {theme.img_type}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </section>
 
       {!generated ? (

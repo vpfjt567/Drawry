@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 
 class DiaryImagePreviewRequest(BaseModel):
     content: str = Field(min_length=1, max_length=1000)
+    theme_id: int | None = Field(default=None, ge=1)
     previous_preview_id: str | None = None
 
 
@@ -73,7 +74,9 @@ def create_diary_image_preview(
     """저장 전 임시 이미지 생성. 일기·분석·이미지는 저장하지 않고 사용량만 기록한다."""
     if body.previous_preview_id:
         diary_draft_service.discard_image_draft(body.previous_preview_id, user.id)
-    return DiaryImagePreviewResponse(**diary_draft_service.create_image_preview(db, user, body.content))
+    return DiaryImagePreviewResponse(
+        **diary_draft_service.create_image_preview(db, user, body.content, body.theme_id)
+    )
 
 
 @router.delete("/image-preview/{preview_id}", status_code=status.HTTP_204_NO_CONTENT)
