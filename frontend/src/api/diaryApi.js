@@ -45,11 +45,12 @@ export async function getDiary(id) {
 }
 
 /** 새 일기 저장. 같은 날짜에 이미 일기가 있으면 409 (code: DIARY_ALREADY_EXISTS) */
-export async function createDiary({ date, title, content, imagePreviewId }) {
+export async function createDiary({ date, title, content, visibility, imagePreviewId }) {
   const { data } = await client.post('/diaries', {
     diary_date: date,
     title,
     content,
+    visibility, // true: 친구 공개, false: 비공개
     image_preview_id: imagePreviewId,
   });
   return fromApiDiary(data);
@@ -75,8 +76,8 @@ export async function getDiaryImageUsage() {
   return data;
 }
 
-/** 일기 수정 (제목·내용). 날짜는 바꿀 수 없다 */
-export async function updateDiary(id, { title, content }) {
-  const { data } = await client.patch(`/diaries/${id}`, { title, content });
+/** 일기 수정 (제목·내용·공개 범위). 날짜는 바꿀 수 없다 */
+export async function updateDiary(id, { title, content, visibility }) {
+  const { data } = await client.patch(`/diaries/${id}`, { title, content, visibility });
   return fromApiDiary(data);
 }
