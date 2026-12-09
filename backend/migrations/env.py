@@ -28,6 +28,11 @@ def include_object(obj, name, type_, reflected, compare_to):
     # 마이그레이션에서만 만드는 특수 인덱스 (모델로 표현하기 어려움)
     if type_ == "index" and name in ("uq_friendships_pair", "ix_diary_analyses_keywords"):
         return False
+    # diary_embedding(pgvector)은 아직 모델이 없다 (pgvector 패키지 필요). 모델이 생기기 전까지 비교에서 제외
+    if type_ == "table" and name == "diary_embedding":
+        return False
+    if type_ == "index" and name == "ix_diary_embedding_embedding_hnsw":
+        return False
     return True
 
 

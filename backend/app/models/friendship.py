@@ -1,4 +1,5 @@
 """friendships: 친구 요청/관계. requester가 addressee에게 요청 -> accepted면 친구.
+DB 컬럼 이름은 UML 기준 request_id / address_id (0007, 0011). 코드에서는 requester_id / addressee_id로 쓴다.
 같은 두 사람 사이에는 방향과 상관없이 한 행만 허용한다 (마이그레이션의 uq_friendships_pair 인덱스).
 """
 import uuid
@@ -14,9 +15,9 @@ from backend.app.core.database import Base
 class Friendship(Base):
     __tablename__ = "friendships"
     __table_args__ = (
-        CheckConstraint("request_id <> addressee_id", name="ck_friendships_not_self"),
+        CheckConstraint("request_id <> address_id", name="ck_friendships_not_self"),
         CheckConstraint("status IN ('pending', 'accepted')", name="ck_friendships_status"),
-        Index("ix_friendships_addressee", "addressee_id", "status"),
+        Index("ix_friendships_addressee", "address_id", "status"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column("friendship_id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -25,6 +26,7 @@ class Friendship(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     addressee_id: Mapped[uuid.UUID] = mapped_column(
+        "address_id",
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending", server_default="pending")
