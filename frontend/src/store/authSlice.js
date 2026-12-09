@@ -58,10 +58,13 @@ const authSlice = createSlice({
 export const { signedIn, signedOut } = authSlice.actions;
 export default authSlice.reducer;
 
-/** 화면에 보여 줄 닉네임: 백엔드 프로필 닉네임 → 소셜 계정 이름 → 기본값 */
+/**
+ * 화면에 보여 줄 내 이름: 드루어리 닉네임(site_name) → (닉네임을 아직 정하기 전이면) 소셜 로그인 이름 → 기본값
+ * 친구 찾기·친구 목록에서 다른 사람에게 보이는 이름도 site_name이다.
+ */
 export function selectDisplayName(state) {
   const { profile, accountName } = state.auth;
-  return profile?.nickname || accountName || '드루어리 사용자';
+  return profile?.site_name || profile?.nickname || accountName || '드루어리 사용자';
 }
 
 /** 가입한 이메일: 백엔드 프로필 이메일 → 로그인 세션 이메일. 없으면 null (화면에서 줄을 숨김) */
