@@ -2,23 +2,39 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    Boolean, CheckConstraint, DateTime, ForeignKey, Integer, SmallInteger, String, Text, UniqueConstraint, func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.database import Base
 
 USER_STATUSES = ("active", "suspended")
+GENDERS = ("male", "female")
+# 드루어리 닉네임: 한글 완성형 2~10자 (자음·모음만, 영문, 숫자, 공백 불가)
+SITE_NAME_PATTERN = r"^[가-힣]{2,10}$"
 
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("status IN ('active', 'suspended')", name="ck_users_status"),)
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'suspended')", name="ck_users_status"),
+        UniqueConstraint("site_name", name="uq_users_site_name"),
+        CheckConstraint(f"site_name ~ '{SITE_NAME_PATTERN}'", name="ck_users_site_name"),
+        CheckConstraint("birth_year BETWEEN 1900 AND 2100", name="ck_users_birth_year"),
+        CheckConstraint("gender IN ('male', 'female')", name="ck_users_gender"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)  # 카카오는 없을 수 있음
-    nickname: Mapped[str] = mapped_column(String(30), nullable=False)
-    # 친구 검색용 고유 코드 (영문 대문자+숫자 6자리). 닉네임은 중복될 수 있어서 따로 둔다
+    nickname: Mapped[str] = mapped_column(String(30), nullable=False)  # 소셜 로그인에서 받은 이름 (화면에는 안 씀)
+    # 드루어리 닉네임 (가입 화면에서 직접 정함, 중복 불가). 화면 표시·친구 검색에 쓴다. 정하기 전에는 NULL
+    site_name: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # 마이페이지에서만 보여 주는 정보. 가입 화면에서 입력하기 전에는 NULL
+    birth_year: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)  # 출생연도 (나이는 계산해서 쓴다)
+    gender: Mapped[str | None] = mapped_column(String(6), nullable=True)  # male / female
+    # 예전 친구 검색용 코드 (영문 대문자+숫자 6자리). 2026-12-09 회의로 친구 검색은 site_name으로 바뀜
     user_code: Mapped[str] = mapped_column(String(6), nullable=False, unique=True)
     profile_image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     # 기본으로 쓸 그림 테마. 테마가 지워지면 NULL

@@ -15,8 +15,7 @@ class FriendUser(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    nickname: str
-    user_code: str
+    site_name: str | None  # 드루어리 닉네임 (가입 설정 전이면 null일 수 있음)
     profile_image_url: str | None
 
 
@@ -25,7 +24,7 @@ class UserSearchResponse(FriendUser):
 
 
 class FriendRequestCreate(BaseModel):
-    user_code: str = Field(min_length=6, max_length=6, description="상대의 친구 코드 (영문 대문자+숫자 6자리)")
+    site_name: str = Field(min_length=1, max_length=20, description="상대의 드루어리 닉네임 (정확히 일치)")
 
 
 class FriendRequestResponse(BaseModel):

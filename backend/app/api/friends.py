@@ -1,5 +1,5 @@
 """친구 기능 API. 모두 로그인 필수.
-- 친구 찾기는 user_code(6자리) 정확히 일치로만 (닉네임 검색은 사용자 목록 노출 위험이 있어 MVP에서 제외)
+- 친구 찾기는 드루어리 닉네임(site_name) 정확히 일치로만 (2026-12-09 회의). 부분 검색은 사용자 목록 노출 위험이 있어 하지 않는다
 - 알림(notifications)은 MVP에서 제외: 받은 요청 목록(GET /friends/requests?type=received)으로 대신한다
 """
 import uuid
@@ -29,12 +29,12 @@ search_router = APIRouter(prefix="/users", tags=["friends"])
 # ---------------------------------------------------------------- 친구 찾기
 @search_router.get("/search", response_model=UserSearchResponse)
 def search_user(
-    code: str = Query(min_length=1, max_length=10, description="친구 코드 (대소문자 구분 없음)"),
+    site_name: str = Query(min_length=1, max_length=20, description="드루어리 닉네임 (정확히 일치)"),
     me: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> UserSearchResponse:
-    """친구 코드로 사용자 찾기. 없으면 404 USER_NOT_FOUND."""
-    return friend_service.search_by_code(db, me, code)
+    """닉네임으로 사용자 찾기. 없으면 404 USER_NOT_FOUND."""
+    return friend_service.search_by_site_name(db, me, site_name)
 
 
 # ---------------------------------------------------------------- 친구 요청
@@ -45,7 +45,7 @@ def send_friend_request(
     db: Session = Depends(get_db),
 ) -> FriendRequestResponse:
     """친구 요청 보내기. 400 CANNOT_FRIEND_SELF / 409 ALREADY_FRIENDS, REQUEST_ALREADY_SENT, REQUEST_ALREADY_RECEIVED."""
-    return friend_service.send_request(db, me, body.user_code)
+    return friend_service.send_request(db, me, body.site_name)
 
 
 @router.get("/requests", response_model=list[FriendRequestResponse])

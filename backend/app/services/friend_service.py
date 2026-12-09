@@ -14,6 +14,7 @@ from backend.app.core.errors import AppError
 from backend.app.models.diary import Diary
 from backend.app.models.friendship import Friendship
 from backend.app.models.user import User
+from backend.app.schemas.user import is_valid_site_name, normalize_site_name
 from backend.app.schemas.friends import (
     FriendRequestResponse,
     FriendResponse,
@@ -25,7 +26,7 @@ from backend.app.schemas.friends import (
 
 # ---------------------------------------------------------------- 공통
 def _user_not_found() -> AppError:
-    return AppError("USER_NOT_FOUND", "해당 코드의 사용자를 찾을 수 없습니다.", status_code=404)
+    return AppError("USER_NOT_FOUND", "해당 닉네임의 사용자를 찾을 수 없습니다.", status_code=404)
 
 
 def _friend_not_found() -> AppError:
@@ -33,15 +34,13 @@ def _friend_not_found() -> AppError:
     return AppError("FRIEND_NOT_FOUND", "친구를 찾을 수 없습니다.", status_code=404)
 
 
-def _normalize_code(code: str) -> str:
-    return code.strip().upper()
-
-
-def _find_active_user_by_code(db: Session, code: str) -> User:
-    code = _normalize_code(code)
-    if len(code) != 6 or not code.isalnum():
+def _find_active_user_by_site_name(db: Session, site_name: str) -> User:
+    """드루어리 닉네임 정확히 일치로만 찾는다 (부분 검색은 사용자 목록 노출 위험이 있어 하지 않음).
+    닉네임을 아직 정하지 않은 사용자(site_name NULL)는 검색되지 않는다."""
+    site_name = normalize_site_name(site_name)
+    if not is_valid_site_name(site_name):
         raise _user_not_found()
-    user = db.scalar(select(User).where(User.user_code == code, User.status == "active"))
+    user = db.scalar(select(User).where(User.site_name == site_name, User.status == "active"))
     if user is None:
         raise _user_not_found()
     return user
@@ -76,8 +75,8 @@ def _ensure_friends(db: Session, me_id: uuid.UUID, other_id: uuid.UUID) -> None:
 
 
 # ---------------------------------------------------------------- 검색
-def search_by_code(db: Session, me: User, code: str) -> UserSearchResponse:
-    target = _find_active_user_by_code(db, code)
+def search_by_site_name(db: Session, me: User, site_name: str) -> UserSearchResponse:
+    target = _find_active_user_by_site_name(db, site_name)
     fs = None if target.id == me.id else _pair(db, me.id, target.id)
     return UserSearchResponse(
         **FriendUser.model_validate(target).model_dump(),
@@ -86,8 +85,10 @@ def search_by_code(db: Session, me: User, code: str) -> UserSearchResponse:
 
 
 # ---------------------------------------------------------------- 요청
-def send_request(db: Session, me: User, code: str) -> FriendRequestResponse:
-    target = _find_active_user_by_code(db, code)
+def send_request(db: Session, me: User, site_name: str) -> FriendRequestResponse:
+    if not me.site_name:
+        raise AppError("SITE_NAME_REQUIRED", "닉네임을 먼저 정해 주세요.", status_code=400)
+    target = _find_active_user_by_site_name(db, site_name)
     if target.id == me.id:
         raise AppError("CANNOT_FRIEND_SELF", "나 자신에게는 친구 요청을 보낼 수 없습니다.", status_code=400)
 

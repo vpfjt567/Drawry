@@ -13,7 +13,13 @@ from backend.app.core.security import AuthUser
 from backend.app.models.font import Font
 from backend.app.models.theme import Theme
 from backend.app.models.user import User
-from backend.app.schemas.user import UserUpdateRequest
+from backend.app.schemas.user import (
+    SITE_NAME_RULE,
+    SiteNameCheckResponse,
+    UserUpdateRequest,
+    is_valid_site_name,
+    normalize_site_name,
+)
 
 DEFAULT_NICKNAME = "드루어리 사용자"
 NICKNAME_MAX_LENGTH = 30
@@ -76,11 +82,45 @@ def get_or_create_user(db: Session, auth_user: AuthUser) -> tuple[User, bool]:
     return user, True
 
 
+def _site_name_taken(db: Session, site_name: str, exclude_user_id: uuid.UUID | None = None) -> bool:
+    query = select(User.id).where(User.site_name == site_name)
+    if exclude_user_id is not None:
+        query = query.where(User.id != exclude_user_id)
+    return db.scalar(query) is not None
+
+
+def _site_name_taken_error() -> AppError:
+    return AppError("SITE_NAME_TAKEN", "이미 사용 중인 닉네임이에요.", status_code=409)
+
+
+def check_site_name(db: Session, user: User, name: str) -> SiteNameCheckResponse:
+    """가입·마이페이지 화면의 중복 확인. 지금 내가 쓰는 닉네임이면 사용 가능으로 본다."""
+    name = normalize_site_name(name)
+    if not is_valid_site_name(name):
+        return SiteNameCheckResponse(site_name=name, available=False, reason="INVALID_FORMAT", message=SITE_NAME_RULE)
+    if _site_name_taken(db, name, exclude_user_id=user.id):
+        return SiteNameCheckResponse(site_name=name, available=False, reason="TAKEN", message="이미 사용 중인 닉네임이에요.")
+    return SiteNameCheckResponse(site_name=name, available=True, message="사용할 수 있는 닉네임이에요.")
+
+
 def update_me(db: Session, user: User, body: UserUpdateRequest) -> User:
     """보낸 필드만 바꾼다."""
     if body.nickname is not None:
         user.nickname = body.nickname
+    if body.site_name is not None and body.site_name != user.site_name:
+        if _site_name_taken(db, body.site_name, exclude_user_id=user.id):
+            raise _site_name_taken_error()
+        user.site_name = body.site_name
+    if body.birth_year is not None:
+        user.birth_year = body.birth_year
+    if body.gender is not None:
+        user.gender = body.gender
     if body.onboarding_completed is not None:
+        # 가입 설정 완료는 닉네임·출생연도·성별이 모두 있어야 한다
+        if body.onboarding_completed and not (user.site_name and user.birth_year and user.gender):
+            raise AppError(
+                "ONBOARDING_INCOMPLETE", "닉네임, 출생연도, 성별을 모두 입력해 주세요.", status_code=400
+            )
         user.onboarding_completed = body.onboarding_completed
     if "theme_id" in body.model_fields_set:
         if body.theme_id is not None and db.get(Theme, body.theme_id) is None:
@@ -90,7 +130,12 @@ def update_me(db: Session, user: User, body: UserUpdateRequest) -> User:
         if body.font_id is not None and db.get(Font, body.font_id) is None:
             raise AppError("FONT_NOT_FOUND", "존재하지 않는 글꼴입니다.", status_code=400)
         user.font_id = body.font_id
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # 중복 확인과 저장 사이에 다른 사람이 같은 닉네임을 먼저 저장한 경우 (uq_users_site_name)
+        db.rollback()
+        raise _site_name_taken_error()
     db.refresh(user)
     return user
 
