@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getLatestChatHistory, sendChatMessage } from '../../api/chatApi.js';
 import { BotIcon } from '../icons.jsx';
 
 export default function ChatbotModal({ onClose }) {
+  const navigate = useNavigate();
   const [conversationId, setConversationId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -21,6 +23,7 @@ export default function ChatbotModal({ onClose }) {
           id: message_id,
           role,
           content,
+          actions: [],
         })));
       })
       .catch((loadError) => {
@@ -70,7 +73,7 @@ export default function ChatbotModal({ onClose }) {
       setConversationId(response.conversation_id);
       setMessages((current) => [
         ...current,
-        { id: `reply-${Date.now()}`, role: 'assistant', content: response.reply },
+        { id: `reply-${Date.now()}`, role: 'assistant', content: response.reply, actions: response.actions ?? [] },
       ]);
     } catch (sendError) {
       setMessages((current) => current.filter((message) => message.id !== userMessage.id));
@@ -78,6 +81,18 @@ export default function ChatbotModal({ onClose }) {
       setError(sendError.message);
     } finally {
       setSending(false);
+    }
+  }
+
+  function handleAction(action) {
+    onClose();
+    if (action.type === 'open_diary' && action.diary_id) {
+      navigate(`/diary/${action.diary_id}`);
+    } else if (action.type === 'write_diary') {
+      const targetDate = action.diary_date
+        ? `?date=${encodeURIComponent(action.diary_date)}`
+        : '';
+      navigate(`/diary/new${targetDate}`);
     }
   }
 
@@ -135,7 +150,23 @@ export default function ChatbotModal({ onClose }) {
               {messages.map((message) => (
                 <div className={`message-row ${message.role}`} key={message.id}>
                   {message.role === 'assistant' && <div className="message-avatar">D</div>}
-                  <div className="message-bubble">{message.content}</div>
+                  <div className="message-content">
+                    <div className="message-bubble">{message.content}</div>
+                    {message.actions?.length > 0 && (
+                      <div className="message-actions">
+                        {message.actions.map((action, index) => (
+                          <button
+                            type="button"
+                            className="message-action-button"
+                            key={`${action.type}-${action.diary_id ?? index}`}
+                            onClick={() => handleAction(action)}
+                          >
+                            {action.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
               {sending && (

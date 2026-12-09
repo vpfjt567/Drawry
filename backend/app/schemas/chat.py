@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -25,9 +25,17 @@ class ChatMessageResponse(BaseModel):
     created_at: datetime
 
 
+class ChatAction(BaseModel):
+    type: Literal["open_diary", "write_diary"]
+    label: str
+    diary_id: uuid.UUID | None = None
+    diary_date: date | None = None
+
+
 class ChatResponse(BaseModel):
     conversation_id: uuid.UUID
     reply: str
+    actions: list[ChatAction] = Field(default_factory=list)
 
 
 class ChatHistoryResponse(BaseModel):

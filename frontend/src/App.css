@@ -101,8 +101,12 @@ button, textarea { font: inherit; }
 .message-row { display: flex; align-items: flex-end; gap: 9px; }
 .message-row.user { justify-content: flex-end; }
 .message-avatar { width: 29px; height: 29px; flex: 0 0 29px; border-radius: 10px; font-size: 12px; }
-.message-bubble { max-width: min(78%, 540px); padding: 12px 15px; border-radius: 17px 17px 17px 5px; background: #f1f0e9; color: #37362f; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-content { max-width: min(78%, 540px); }
+.message-bubble { padding: 12px 15px; border-radius: 17px 17px 17px 5px; background: #f1f0e9; color: #37362f; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-row.user .message-bubble { color: #fff; background: #788b68; border-radius: 17px 17px 5px 17px; }
+.message-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.message-action-button { padding: 7px 11px; color: #566448; background: #fff; border: 1px solid #cfd7c7; border-radius: 999px; font-size: 12px; cursor: pointer; transition: background .15s, border-color .15s; }
+.message-action-button:hover { background: #f1f5ed; border-color: #aab99d; }
 .typing { display: flex; align-items: center; gap: 4px; min-width: 58px; }
 .typing i { width: 5px; height: 5px; background: #9a9a8d; border-radius: 50%; animation: pulse 1s infinite ease-in-out; }
 .typing i:nth-child(2) { animation-delay: .15s; }.typing i:nth-child(3) { animation-delay: .3s; }
@@ -128,5 +132,5 @@ button, textarea { font: inherit; }
   .connection-line { padding-inline: 17px; }
   .conversation { padding: 20px 16px; }
   .composer { margin-inline: 13px; }
-  .message-bubble { max-width: 84%; }
+  .message-content { max-width: 84%; }
 }

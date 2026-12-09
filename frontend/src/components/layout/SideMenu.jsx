@@ -3,7 +3,8 @@ import { useSelector } from 'react-redux';
 import { signOut } from '../../api/supabaseClient.js';
 import { selectDisplayName, selectEmail } from '../../store/authSlice.js';
 import { useAlert } from '../AlertDialog.jsx';
-import { LogoutIcon, SearchIcon, UserIcon } from '../icons.jsx';
+import FriendAddModal from '../friend/FriendAddModal.jsx';
+import { LogoutIcon, UserIcon, UserPlusIcon } from '../icons.jsx';
 
 // 모바일·태블릿(1024px 미만): 하단 고정 바의 탭(아이콘 위, 글자 아래) / 1024px 이상: 오른쪽 메뉴의 한 줄
 const itemClass =
@@ -15,6 +16,7 @@ export default function SideMenu() {
   const displayName = useSelector(selectDisplayName);
   const email = useSelector(selectEmail);
   const [signingOut, setSigningOut] = useState(false);
+  const [friendOpen, setFriendOpen] = useState(false);
 
   function notReady(name) {
     showAlert({ title: '준비 중이에요', message: `${name} 기능은 곧 만나볼 수 있어요.` });
@@ -57,9 +59,14 @@ export default function SideMenu() {
         </div>
         <ul className="grid grid-cols-3 gap-1 lg:flex lg:flex-col lg:gap-5">
           <li>
-            <button type="button" className={itemClass} onClick={() => notReady('친구 찾기')}>
-              <SearchIcon />
-              친구 찾기
+            <button
+              type="button"
+              className={itemClass}
+              aria-haspopup="dialog"
+              onClick={() => setFriendOpen(true)}
+            >
+              <UserPlusIcon />
+              친구 추가
             </button>
           </li>
           <li>
@@ -76,6 +83,7 @@ export default function SideMenu() {
           </li>
         </ul>
       </nav>
+      <FriendAddModal open={friendOpen} onClose={() => setFriendOpen(false)} />
     </aside>
   );
 }
