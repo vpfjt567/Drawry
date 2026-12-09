@@ -14,6 +14,7 @@ import { ChevronLeftIcon, PencilIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
 
 const TITLE_MAX = 30;
+
 const CONTENT_MAX = 1000;
 
 const fieldClass =
@@ -39,6 +40,8 @@ export default function DiaryEditor({ date, diary = null }) {
   const isEdit = Boolean(diary);
   const [title, setTitle] = useState(diary?.title ?? '');
   const [content, setContent] = useState(diary?.content ?? '');
+  // 공개 여부 (백엔드 visibility). 시안 기준 새 일기는 스위치 꺼짐 = 친구 공개로 시작
+  const [visibility, setVisibility] = useState(diary?.visibility ?? true);
   const [imageUrl, setImageUrl] = useState(diary?.imageUrl ?? null);
   const [imagePreviewId, setImagePreviewId] = useState(null);
   const [remainingGenerations, setRemainingGenerations] = useState(null);
@@ -200,6 +203,7 @@ export default function DiaryEditor({ date, diary = null }) {
           date,
           title: title.trim(),
           content: content.trim(),
+          visibility,
           imagePreviewId,
         }),
       ).unwrap();
@@ -279,9 +283,33 @@ export default function DiaryEditor({ date, diary = null }) {
 
       {/* 제목·내용 */}
       <section aria-label="일기 내용" className="rounded-[20px] border border-line bg-card px-5 py-7 sm:px-10 sm:py-9 lg:px-11 lg:py-10">
-        <label htmlFor="diary-title" className="block text-[15px] font-semibold text-ink">
-          제목
-        </label>
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="diary-title" className="block text-[15px] font-semibold text-ink">
+            제목
+          </label>
+          {/* 친구 비공개 스위치 (켜면 비공개 = visibility false, 끄면 친구 공개 = visibility true) */}
+          <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-ink-soft">
+            <span id="diary-private-label">친구 비공개</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!visibility}
+              aria-labelledby="diary-private-label"
+              onClick={() => setVisibility((current) => !current)}
+              disabled={saving}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60 ${
+                visibility ? 'bg-dash' : 'bg-brown'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow-[0_1px_3px_rgba(59,42,32,0.25)] transition-transform ${
+                  visibility ? 'translate-x-0' : 'translate-x-5'
+                }`}
+              />
+            </button>
+          </label>
+        </div>
         <input
           ref={titleRef}
           id="diary-title"
