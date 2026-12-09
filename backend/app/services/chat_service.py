@@ -1,6 +1,7 @@
 #채팅 서비스 및 챗봇 규칙 생성
+import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
@@ -11,16 +12,83 @@ from backend.app.core.errors import AppError
 from backend.app.models.chat import ChatLog, ChatMessage
 from backend.app.models.diary import Diary
 from backend.app.schemas.chat import (
+    ChatAction,
     ChatHistoryResponse,
     ChatMessageResponse,
     ChatRequest,
     ChatResponse,
 )
-from backend.app.services.diary_search_service import search_diaries
+from backend.app.services.diary_search_service import (
+    detect_emotion_search,
+    is_diary_lookup,
+    search_diaries,
+    search_diaries_by_emotion,
+)
 
 CONTEXT_MESSAGE_LIMIT = 30
 HISTORY_MESSAGE_LIMIT = 100
 KST = ZoneInfo("Asia/Seoul")
+DIARY_OFFER_PATTERN = re.compile(
+    r"(?:일기|기록).{0,24}(?:작성|쓰|적|남기).{0,24}(?:할래|해볼|해보|까요|볼까|볼래|원해|어때)"
+    r"|(?:써|적어|남겨).{0,16}(?:볼래|볼까요|보는 건 어때|보는 게 어때)"
+)
+DIARY_WRITE_REQUEST_PATTERN = re.compile(
+    r"(?:일기|기록).{0,16}(?:쓰고\s*싶|작성하고\s*싶|쓰려|작성하려|적고\s*싶|남기고\s*싶|써줘|작성해줘|적어줘|남겨줘|작성해볼래|써볼래|기록해줘)"
+)
+DIARY_DRAFT_PATTERN = re.compile(
+    r"(?:일기|기록).{0,32}(?:이렇게|초안|적어보|써보|작성해)|(?:이렇게|초안).{0,20}(?:일기|기록)"
+)
+AFFIRMATIVE_PATTERN = re.compile(
+    r"^(?:응|응응|어|ㅇㅇ|ㅇㅋ|ㅇㅋㅇㅋ|네|그래|좋아|좋지|그럴게|쓸게|작성할게|부탁해|해줘|해볼게)[.!?~\s]*$"
+)
+
+
+def _parse_event_date(value: str, today: date) -> date | None:
+    """Parse explicit Korean/ISO dates and common relative-day phrases."""
+    relative_days = (("그저께", 2), ("그제", 2), ("어제", 1), ("오늘", 0))
+    for phrase, days_ago in relative_days:
+        if phrase in value:
+            return today - timedelta(days=days_ago)
+
+    days_ago = re.search(r"(\d{1,3})일\s*전", value)
+    if days_ago:
+        return today - timedelta(days=int(days_ago.group(1)))
+
+    year_match = re.search(r"(?<!\d)(\d{4})\s*(?:년|[-/.])\s*(\d{1,2})\s*(?:월|[-/.])\s*(\d{1,2})\s*일?", value)
+    if year_match:
+        year, month, day = map(int, year_match.groups())
+        try:
+            return date(year, month, day)
+        except ValueError:
+            return None
+
+    month_day_match = re.search(r"(?<!\d)(\d{1,2})\s*월\s*(\d{1,2})\s*일", value)
+    if not month_day_match:
+        month_day_match = re.search(r"(?<!\d)(\d{1,2})[./](\d{1,2})(?!\d)", value)
+    if month_day_match:
+        month, day = map(int, month_day_match.groups())
+        try:
+            candidate = date(today.year, month, day)
+        except ValueError:
+            return None
+        # 이야기한 날짜가 올해 아직 오지 않았다면 가장 최근의 과거 날짜로 본다.
+        if candidate > today:
+            try:
+                candidate = date(today.year - 1, month, day)
+            except ValueError:
+                return None
+        return candidate
+    return None
+
+
+def _conversation_event_date(messages, today: date) -> date | None:
+    for message in reversed(messages):
+        if message.role != "user":
+            continue
+        parsed = _parse_event_date(message.content, today)
+        if parsed:
+            return parsed
+    return None
 
 
 def get_latest_chat_history(db: Session, user_id: uuid.UUID) -> ChatHistoryResponse:
@@ -57,6 +125,28 @@ def get_latest_chat_history(db: Session, user_id: uuid.UUID) -> ChatHistoryRespo
             for message in recent_messages
         ],
     )
+
+
+def _single_referenced_diary(reply: str, records: list[dict]) -> dict | None:
+    if len(records) == 1:
+        return records[0]
+
+    referenced = []
+    for record in records:
+        diary_date = record["diary_date"]
+        date_labels = {
+            diary_date.isoformat(),
+            f"{diary_date.year}년 {diary_date.month}월 {diary_date.day}일",
+            f"{diary_date.month}월 {diary_date.day}일",
+        }
+        title = (record.get("title") or "").strip()
+        if any(label in reply for label in date_labels) or (
+            len(title) >= 2 and title in reply
+        ):
+            referenced.append(record)
+
+    unique_records = {record["diary_id"]: record for record in referenced}
+    return next(iter(unique_records.values())) if len(unique_records) == 1 else None
 
 
 def create_chat_response(
@@ -96,8 +186,52 @@ def create_chat_response(
     )
     context_messages.reverse()
 
-    #챗봇 일기 검색 기능
-    diary_matches = search_diaries(db, user_id, content)
+    today_kst = datetime.now(KST).date()
+    previous_messages = context_messages[:-1]
+    prior_assistant = next(
+        (message for message in reversed(previous_messages) if message.role == "assistant"),
+        None,
+    )
+    affirmative_to_offer = bool(
+        prior_assistant
+        and DIARY_OFFER_PATTERN.search(prior_assistant.content)
+        and AFFIRMATIVE_PATTERN.match(content.lower())
+    )
+    direct_write_request = bool(DIARY_WRITE_REQUEST_PATTERN.search(content))
+    current_message_date = _parse_event_date(content, today_kst)
+    prior_diary_request_date = None
+    for message in reversed(previous_messages[-10:]):
+        if message.role == "user" and DIARY_WRITE_REQUEST_PATTERN.search(message.content):
+            prior_diary_request_date = _parse_event_date(message.content, today_kst)
+            if prior_diary_request_date:
+                break
+    refers_to_prior_event = any(
+        phrase in content for phrase in ("그날", "그 날짜", "이날", "저 날짜", "아까 말한", "방금 말한")
+    )
+    event_date = current_message_date or prior_diary_request_date
+    if event_date is None and (affirmative_to_offer or (direct_write_request and refers_to_prior_event)):
+        event_date = _conversation_event_date(context_messages[:-1], today_kst)
+    existing_event_diary = None
+    if event_date:
+        existing_event_diary = db.scalar(
+            select(Diary).where(
+                Diary.user_id == user_id,
+                Diary.diary_date == event_date,
+            )
+        )
+
+    # 감정 기반으로 날짜를 묻는 질문은 구조화된 감정/강도 컬럼으로 조회한다.
+    emotion_search = detect_emotion_search(content)
+    emotion_matches = []
+    if emotion_search:
+        emotion, strongest_only = emotion_search
+        emotion_matches = search_diaries_by_emotion(
+            db, user_id, emotion, strongest_only=strongest_only
+        )
+        diary_matches = []
+    else:
+        # 그 외 일기 검색은 요약/코멘트 임베딩으로 의미 검색한다.
+        diary_matches = search_diaries(db, user_id, content)
 
     # 날짜별 일기 작성 여부를 확인해, 사용자가 과거 일을 회상할 때
     # 해당 날짜에 기록이 없으면 일기 작성 의사를 물을 수 있게 전달한다.
@@ -110,14 +244,47 @@ def create_chat_response(
 
     system_content = (
         f"{SYSTEM_ROLE}\n\n"
-        f"오늘 날짜(한국 시간): {datetime.now(KST).date().isoformat()}\n"
+        f"오늘 날짜(한국 시간): {today_kst.isoformat()}\n"
         f"현재 사용자가 일기를 작성한 날짜: {diary_dates_text}\n"
         "사용자가 본인의 실제 과거 경험을 이야기하거나 chat_messages에 저장된 앞선 대화에서 "
         "특정 날짜의 일을 회상할 때, 날짜가 현재 날짜와 대화 맥락으로 분명하게 판단되면 위 일기 날짜 목록을 확인하세요. "
         "그 날짜가 목록에 없으면 먼저 사용자의 이야기에 자연스럽게 답한 뒤, 해당 날짜의 일기를 작성할지 물어보세요. "
         "그 날짜에 이미 일기가 있으면 중복 작성을 권하지 마세요. 날짜를 판단할 수 없거나 가정·창작·일반적인 이야기는 일기 작성을 권하지 마세요. "
-        "사용자가 작성하겠다고 해도 실제 페이지 이동이나 저장을 했다고 말하지 말고, 작성할지 묻는 데 그치세요."
+        "사용자가 작성하겠다고 해도 실제 페이지 이동이나 저장을 했다고 말하지 말고, 작성할지 묻는 데 그치세요. "
+        "일기 작성을 권할 때는 '그날의 일기를 작성해볼래?'처럼 작성 의사가 분명한 질문으로 말하세요. "
+        "감정별 검색 결과가 제공되면 그 결과의 날짜, 감정 강도, 요약만 근거로 답하세요. "
+        "특정 한 일기를 소개할 때는 버튼 연결을 위해 해당 일기의 날짜를 답변에 명시하세요. "
+        "감정만 물으면 해당 감정의 일기를 여러 건 함께 알려주고, 가장/제일 강했던 날을 물으면 최고 강도 일기만 알려주세요. "
+        "최고 강도가 같은 일기가 여러 건이면 동점인 날짜를 모두 알려주세요. 결과가 없으면 해당 감정으로 분석된 일기가 없다고 말하세요."
     )
+    if event_date:
+        system_content += (
+            f"\n\n현재 대화에서 확인한 이야기 날짜: {event_date.isoformat()}. "
+            + (
+                "이 날짜에는 이미 일기가 작성되어 있어요. 사용자가 그날 일기를 쓰려 하면 중복 작성 대신 이미 작성된 일기라고 말하고 확인을 안내하세요."
+                if existing_event_diary
+                else "이 날짜에는 아직 일기가 없어요. 사용자가 작성 의사를 보이면 이 날짜로 작성하도록 안내하세요."
+            )
+        )
+        if prior_diary_request_date or direct_write_request:
+            system_content += (
+                f" 사용자가 요청한 일기 날짜는 {event_date.isoformat()}이야. "
+                "초안을 작성할 때 다른 날짜로 바꾸지 말고 이 날짜를 그대로 사용하세요."
+            )
+    if emotion_search:
+        emotion, strongest_only = emotion_search
+        if emotion_matches:
+            emotion_context = "\n\n".join(
+                f"날짜: {record['diary_date']} / 감정: {record['emotion']} / 강도: {record['emotion_rate']}\n"
+                f"제목: {record.get('title') or '제목 없음'} / 요약: {record.get('ai_summaries') or '없음'}"
+                for record in emotion_matches
+            )
+        else:
+            emotion_context = "해당 감정에 맞는 일기 분석 결과가 없습니다."
+        system_content += (
+            f"\n\n감정 검색 의도: {emotion} / 최고 강도만 조회: {strongest_only}\n"
+            f"감정 검색 결과 ({len(emotion_matches)}건):\n{emotion_context}"
+        )
     if diary_matches:
         diary_context = "\n\n".join(
             (
@@ -156,6 +323,56 @@ def create_chat_response(
     if not reply:
         raise ValueError("챗봇 응답이 비어 있습니다.")
 
+    # 모델이 대화 문맥에서 날짜를 추론해 답변/작성 제안에 명시했으면 그 날짜도 액션에 사용한다.
+    if event_date is None and DIARY_OFFER_PATTERN.search(reply):
+        event_date = _parse_event_date(reply, today_kst)
+        if event_date:
+            existing_event_diary = db.scalar(
+                select(Diary).where(
+                    Diary.user_id == user_id,
+                    Diary.diary_date == event_date,
+                )
+            )
+
+    is_diary_draft = bool(DIARY_DRAFT_PATTERN.search(reply))
+    wants_diary_action = bool(
+        direct_write_request
+        or affirmative_to_offer
+        or DIARY_OFFER_PATTERN.search(reply)
+        or (is_diary_draft and prior_diary_request_date)
+    )
+    actions: list[ChatAction] = []
+    matching_diaries = emotion_matches if emotion_search else diary_matches
+    selected_diary = _single_referenced_diary(reply, matching_diaries)
+    if wants_diary_action and existing_event_diary:
+        if not re.search(r"이미.{0,12}(?:일기|작성)|(?:일기|작성).{0,12}이미", reply):
+            reply += (
+                f"\n\n{event_date.month}월 {event_date.day}일에는 이미 일기가 작성되어 있어. "
+                "아래 버튼으로 확인해봐."
+            )
+        actions.append(
+            ChatAction(
+                type="open_diary",
+                label="이미 작성된 일기 보기",
+                diary_id=existing_event_diary.id,
+            )
+        )
+    elif wants_diary_action:
+        actions.append(
+            ChatAction(
+                type="write_diary",
+                label="일기 작성하러 가기",
+                diary_date=event_date,
+            )
+        )
+    elif is_diary_lookup(content) and selected_diary:
+        actions.append(
+            ChatAction(
+                type="open_diary",
+                label="이 일기 자세히 보기",
+                diary_id=selected_diary["diary_id"],
+            )
+        )
     db.add(ChatMessage(conversation_id=conversation.id, role="assistant", content=reply))
     db.commit()
-    return ChatResponse(conversation_id=conversation.id, reply=reply)
+    return ChatResponse(conversation_id=conversation.id, reply=reply, actions=actions)
