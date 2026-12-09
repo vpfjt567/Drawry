@@ -19,7 +19,7 @@ if not api_key:
 
 @dataclass(frozen=True)
 class Model:
-    basic: str = "gpt-4o-mini-2024-07-18"
+    basic: str = "gpt-6-luna"
     advanced: str = "gpt-6-luna"
 
 model = Model()
@@ -27,8 +27,12 @@ model = Model()
 client = OpenAI(api_key=api_key or "OPENAI_API_KEY_NOT_SET", timeout=30, max_retries=1)
 
 def gpt_num_tokens(messages, model_name=model.basic) -> int:
-    """입력 메시지의 토큰 수 계산."""
-    encoding = tiktoken.encoding_for_model(model_name)
+    """입력 메시지의 토큰 수를 계산한다."""
+    try:
+        encoding = tiktoken.encoding_for_model(model_name)
+    except KeyError:
+        encoding = tiktoken.get_encoding("o200k_base")
+
     num_tokens = 0
 
     for item in messages:

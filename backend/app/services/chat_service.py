@@ -317,7 +317,7 @@ def create_chat_response(
     response = client.chat.completions.create(
         model=model.basic,
         messages=input_messages,
-        max_tokens=500,
+        max_completion_tokens=1000,
     )
     reply = response.choices[0].message.content
     if not reply:
