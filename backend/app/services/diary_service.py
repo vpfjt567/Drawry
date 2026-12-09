@@ -2,6 +2,7 @@
 일기 본문(content)은 로그에 남기지 않는다.
 """
 import uuid
+import logging
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import and_, func, or_, select, update
@@ -10,10 +11,14 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.errors import AppError
 from backend.app.models.diary import Diary
+from backend.app.models.diary_analysis import DiaryAnalysisResult
 from backend.app.schemas.diaries import DiaryCreate, DiaryUpdate
+from backend.app.services import image_pipeline
+from backend.app.services.embedding_service import save_diary_embedding
+from backend.app.services.diary_draft_service import save_analysis
 
 KST = timezone(timedelta(hours=9))
-
+logger = logging.getLogger(__name__)
 
 def _today_kst() -> date:
     return datetime.now(KST).date()
@@ -30,7 +35,7 @@ def get_my_diary(db: Session, user_id: uuid.UUID, diary_id: uuid.UUID) -> Diary:
         raise _not_found()
     return diary
 
-
+#일기 생성 및 임베딩 데이터 저장
 def create_diary(
     db: Session,
     user_id: uuid.UUID,
@@ -52,18 +57,30 @@ def create_diary(
         img_url=img_url,
     )
     db.add(diary)
-    from backend.app.services.diary_draft_service import save_analysis
 
     save_analysis(db, diary_id, image_draft)
+
     try:
         db.commit()
     except IntegrityError:
         # uq_diaries_user_date 위반 = 같은 날짜에 이미 일기가 있음
         db.rollback()
         raise AppError("DIARY_ALREADY_EXISTS", "이 날짜에는 이미 일기가 있습니다.", status_code=409)
+    #임베딩 처리 시도 추가
+    try:
+        save_diary_embedding(
+            db,
+            diary_id,
+            image_draft.analysis.ai_summaries,
+            image_draft.analysis.ai_review,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("일기 임베딩 저장 실패: diary_id=%s", diary_id)
+
     db.refresh(diary)
     return diary
-
 
 def list_my_diaries(
     db: Session,
@@ -91,11 +108,80 @@ def list_my_diaries(
 
 
 def update_diary(db: Session, diary: Diary, body: DiaryUpdate) -> Diary:
+    content_changed = (
+        "content" in body.model_fields_set
+        and body.content is not None
+        and body.content != diary.content
+    )
+
     for field in body.model_fields_set:
         value = getattr(body, field)
         if field in ("content", "visibility") and value is None:
             continue  # 필수 컬럼은 null로 바꾸지 않는다
         setattr(diary, field, value)
+
+    if content_changed:
+        try:
+            analysis, _ = image_pipeline._analyze(diary.content)
+        except image_pipeline.PipelineError as error:
+            db.rollback()
+            status_code = (
+                422 if error.code == image_pipeline.ERR_ANALYSIS_REJECTED else 502
+            )
+            raise AppError(
+                "DIARY_ANALYSIS_FAILED",
+                "수정한 일기를 분석하지 못했습니다. 내용을 확인하고 다시 시도해 주세요.",
+                status_code=status_code,
+            ) from error
+        except Exception as error:
+            db.rollback()
+            logger.exception("수정 일기 분석 실패: diary_id=%s", diary.id)
+            raise AppError(
+                "DIARY_ANALYSIS_FAILED",
+                "수정한 일기를 분석하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+                status_code=502,
+            ) from error
+
+        analysis_result = db.scalar(
+            select(DiaryAnalysisResult).where(DiaryAnalysisResult.diary_id == diary.id)
+        )
+        if analysis_result is None:
+            analysis_result = DiaryAnalysisResult(
+                diary_id=diary.id,
+                emotion=analysis.emotion.strip()[:20],
+                emotion_rate=analysis.emotion_rate,
+                keywords=analysis.keywords,
+                analyzed_data={},
+            )
+            db.add(analysis_result)
+        else:
+            analysis_result.emotion = analysis.emotion.strip()[:20]
+            analysis_result.emotion_rate = analysis.emotion_rate
+            analysis_result.keywords = analysis.keywords
+
+        analysis_result.analyzed_data = {
+            **(analysis_result.analyzed_data or {}),
+            "ai_summaries": analysis.ai_summaries,
+            "ai_review": analysis.ai_review,
+            "image_prompt": analysis.image_prompt,
+        }
+
+        try:
+            save_diary_embedding(
+                db,
+                diary.id,
+                analysis.ai_summaries,
+                analysis.ai_review,
+            )
+        except Exception as error:
+            db.rollback()
+            logger.exception("수정 일기 임베딩 저장 실패: diary_id=%s", diary.id)
+            raise AppError(
+                "DIARY_EMBEDDING_FAILED",
+                "일기 검색 정보를 갱신하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+                status_code=502,
+            ) from error
+
     # updated_at은 사용자가 일기를 고칠 때만 바꾼다 (그림 상태 변경과 구분하기 위해 모델에 onupdate 없음)
     diary.updated_at = func.now()
     db.commit()
