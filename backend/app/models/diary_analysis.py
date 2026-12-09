@@ -1,8 +1,4 @@
-"""diaries_ai_analysis: 일기 1개당 AI 분석 결과 1개.
-ORM 클래스명은 DiaryAnalysisResult (LLM 출력용 Pydantic DiaryAnalysis와 구분).
-- emotion, emotion_rate, keywords: 챗봇 검색에 쓰려고 컬럼으로 뺐다
-- analyzed_data: 저장이 필요한 추가 분석 결과 (ai_summaries, ai_review 등)
-"""
+#일기 내용 바탕 JSON추출
 import uuid
 from datetime import datetime
 
