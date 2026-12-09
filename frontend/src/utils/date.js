@@ -88,3 +88,35 @@ export function getCalendarDays(monthKey) {
 }
 
 export { WEEKDAYS };
+
+/** 그 날짜가 속한 주의 월요일 (주는 월~일) */
+export function startOfWeek(key) {
+  const day = fromDateKey(key).getDay(); // 0=일 ... 6=토
+  return addDays(key, day === 0 ? -6 : 1 - day);
+}
+
+const WEEK_ORDINALS = ['첫째', '둘째', '셋째', '넷째', '다섯째'];
+
+/**
+ * 몇 월 몇째 주인지. 목요일이 속한 달·주를 기준으로 센다.
+ * (그 주의 목요일이 그 달의 1~7일이면 첫째 주, 8~14일이면 둘째 주 …)
+ * 예: 2026-11-30(월)~12-06(일) → 목요일 12-03 → { month: 12, week: 1, label: '12월 첫째 주' }
+ */
+export function getWeekOfMonth(key) {
+  const thursday = fromDateKey(addDays(startOfWeek(key), 3));
+  const month = thursday.getMonth() + 1;
+  const week = Math.ceil(thursday.getDate() / 7);
+  return { year: thursday.getFullYear(), month, week, label: `${month}월 ${WEEK_ORDINALS[week - 1]} 주` };
+}
+
+/** 기간 표시: "2026.11.30 – 12.6" (해가 바뀌면 끝 날짜에도 연도) */
+export function formatDateRange(startKey, endKey) {
+  const start = fromDateKey(startKey);
+  const end = fromDateKey(endKey);
+  const head = `${start.getFullYear()}.${start.getMonth() + 1}.${start.getDate()}`;
+  const tail =
+    start.getFullYear() === end.getFullYear()
+      ? `${end.getMonth() + 1}.${end.getDate()}`
+      : `${end.getFullYear()}.${end.getMonth() + 1}.${end.getDate()}`;
+  return `${head} – ${tail}`;
+}

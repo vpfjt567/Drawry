@@ -1,4 +1,5 @@
 import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
 import { selectDiary } from '../../store/diarySlice.js';
 import { formatMonthDayWeekday, formatShortDate } from '../../utils/date.js';
 import { PencilIcon } from '../icons.jsx';
@@ -8,10 +9,12 @@ import Slider from './Slider.jsx';
  * 나의 일기 슬라이드. 달력과 같은 "선택된 일기(selectedDiaryId)"를 본다.
  * - 슬라이드를 넘기면 → 달력의 선택 날짜도 그 일기의 날짜로 이동
  * - 달력에서 일기 있는 날을 누르면 → 그 일기 상세 화면으로 이동 (슬라이드는 그대로)
+ * - 슬라이드의 일기를 누르면 → 그 일기 상세 화면으로 이동
  * - 선택한 날짜에 일기가 없으면 빈 화면을 보여 주고, 좌우 버튼은 앞뒤로 가장 가까운 일기로 이동
  */
 export default function DiarySlider({ onWrite, className = '' }) {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { diaries, selectedDiaryId, selectedDate } = useSelector((state) => state.diary);
 
   const index = diaries.findIndex((diary) => diary.id === selectedDiaryId);
@@ -31,27 +34,35 @@ export default function DiarySlider({ onWrite, className = '' }) {
       onPrev={() => go(prevDiary)}
       onNext={() => go(nextDiary)}
       onSelect={(i) => go(diaries[i])}
-      renderItem={(diary) => (
-        <figure className="relative h-full w-full">
-          {diary.imageUrl ? (
-            <img
-              src={diary.imageUrl}
-              alt={`${formatMonthDayWeekday(diary.date)} 일기 그림: ${diary.title}`}
-              className="h-full w-full object-cover"
-              draggable={false}
-            />
-          ) : (
-            // 그림이 아직 없는 일기 (백엔드에 그림 저장이 생기기 전까지)
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center">
-              <p className="font-serif text-[20px] text-ink">{diary.title || formatMonthDayWeekday(diary.date)}</p>
-              <p className="text-[15px] text-ink-soft">아직 그림이 없어요.</p>
-            </div>
-          )}
-          <figcaption className="absolute left-4 top-4 max-w-[calc(100%-32px)] truncate rounded-full bg-white/85 px-3 py-1 text-[14px] text-ink backdrop-blur-sm">
-            {/* 날짜만 표시. 일기 제목은 그림 대체 텍스트(alt)에만 남긴다 */}
-            <span className="font-semibold">{formatShortDate(diary.date)}</span>
-          </figcaption>
-        </figure>
+      renderItem={(diary, isCurrent) => (
+        <button
+          type="button"
+          tabIndex={isCurrent ? 0 : -1}
+          onClick={() => navigate(`/diary/${diary.id}`)}
+          aria-label={`${formatMonthDayWeekday(diary.date)} 일기 보기`}
+          className="block h-full w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brown"
+        >
+          <figure className="relative h-full w-full">
+            {diary.imageUrl ? (
+              <img
+                src={diary.imageUrl}
+                alt={`${formatMonthDayWeekday(diary.date)} 일기 그림: ${diary.title}`}
+                className="h-full w-full object-cover"
+                draggable={false}
+              />
+            ) : (
+              // 그림이 아직 없는 일기 (백엔드에 그림 저장이 생기기 전까지)
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center">
+                <p className="font-serif text-[20px] text-ink">{diary.title || formatMonthDayWeekday(diary.date)}</p>
+                <p className="text-[15px] text-ink-soft">아직 그림이 없어요.</p>
+              </div>
+            )}
+            <figcaption className="absolute left-4 top-4 max-w-[calc(100%-32px)] truncate rounded-full bg-white/85 px-3 py-1 text-[14px] text-ink backdrop-blur-sm">
+              {/* 날짜만 표시. 일기 제목은 그림 대체 텍스트(alt)에만 남긴다 */}
+              <span className="font-semibold">{formatShortDate(diary.date)}</span>
+            </figcaption>
+          </figure>
+        </button>
       )}
       emptyContent={
         <div className="text-center">

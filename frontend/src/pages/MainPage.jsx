@@ -104,27 +104,28 @@ export default function MainPage() {
 
         {/* 한주 만화 */}
         <section aria-labelledby="comic-title" className="flex flex-col">
-          <div className="mb-5 flex h-12 items-center">
+          <div className="mb-5 flex h-12 items-center justify-between">
             <h2 id="comic-title" className={sectionTitle}>
               한주 만화
             </h2>
+            {/* 한주 만화 전체 페이지가 생기면 그 페이지로 이동 */}
+            <button
+              type="button"
+              onClick={() => showAlert({ title: '준비 중이에요', message: '한주 만화 전체 보기는 곧 만나볼 수 있어요.' })}
+              className="rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
+            >
+              전체 보기
+            </button>
           </div>
           <ComicSlider className="aspect-[757/531]" />
         </section>
 
         {/* 친구의 일기 */}
         <section aria-labelledby="friend-title" className="flex flex-col">
-          <div className="mb-5 flex h-12 items-center justify-between">
+          <div className="mb-5 flex h-12 items-center">
             <h2 id="friend-title" className={sectionTitle}>
               친구의 일기
             </h2>
-            <button
-              type="button"
-              onClick={() => showAlert({ title: '준비 중이에요', message: '친구의 일기 전체 보기는 곧 만나볼 수 있어요.' })}
-              className="rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
-            >
-              전체 보기
-            </button>
           </div>
           <FriendDiaryList className="xl:flex-1" />
         </section>

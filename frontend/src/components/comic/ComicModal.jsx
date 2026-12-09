@@ -1,0 +1,120 @@
+import { useEffect, useRef } from 'react';
+import { formatDateRange, getWeekOfMonth } from '../../utils/date.js';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../icons.jsx';
+
+/**
+ * 한주 만화 팝업 (메인 "한주 만화" 슬라이드를 누르면 열림)
+ * 12월 첫째 주 만화                         [×]
+ * 2026.11.30 – 12.6
+ * [<]        [만화 그림]                   [>]   ← 메인 슬라이드와 같은 순서(최신 주가 처음, 오른쪽이 지난주)
+ * [심볼] 이번 주 이야기 / 요약
+ * 몇째 주인지는 목요일이 속한 주를 기준으로 센다 (getWeekOfMonth).
+ */
+export default function ComicModal({ comics, index, onIndexChange, onClose }) {
+  const dialogRef = useRef(null);
+  const open = index !== null && Boolean(comics[index]);
+  const comic = open ? comics[index] : null;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  const canPrev = open && index > 0;
+  const canNext = open && index < comics.length - 1;
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="comic-modal-title"
+      className="app-dialog m-auto w-[calc(100%-32px)] max-w-[852px] rounded-[20px] border border-line bg-card p-0 text-ink shadow-[0_12px_40px_rgba(59,42,32,0.18)]"
+      // Esc 등으로 닫힐 때. 닫자마자 다시 열면 늦게 도착한 close 이벤트가 새로 연 팝업을 비우지 않도록, 실제로 닫혀 있을 때만 처리
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose(); // 바깥(배경) 클릭
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft' && canPrev) onIndexChange(index - 1);
+        if (event.key === 'ArrowRight' && canNext) onIndexChange(index + 1);
+      }}
+    >
+      {comic && (
+        <div className="px-5 pb-6 pt-6 sm:px-8 sm:pb-8 sm:pt-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="comic-modal-title" className="font-serif text-[22px] font-bold sm:text-[26px]">
+                {getWeekOfMonth(comic.startDate).label} 만화
+              </h2>
+              <p className="mt-1.5 font-serif text-[15px] text-ink-soft sm:text-[16px]">
+                {formatDateRange(comic.startDate, comic.endDate)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown"
+            >
+              <CloseIcon className="h-6 w-6" />
+            </button>
+          </div>
+
+          {/* 만화 그림 + 이전·다음 주 */}
+          {/* 메인 한주 만화 슬라이드와 같은 비율(757:531)이라 여백 없이 꽉 참 */}
+          <div className="relative mt-6 aspect-[757/531] overflow-hidden rounded-xl bg-slide">
+            {comic.imageUrl ? (
+              <img
+                src={comic.imageUrl}
+                alt={`한주 만화: ${comic.title}`}
+                className="h-full w-full object-contain"
+                draggable={false}
+              />
+            ) : (
+              <p className="flex h-full items-center justify-center text-[16px] text-ink-soft">아직 만화가 없어요.</p>
+            )}
+            <NavButton side="left" label="이전 만화" disabled={!canPrev} onClick={() => onIndexChange(index - 1)} />
+            <NavButton side="right" label="다음 만화" disabled={!canNext} onClick={() => onIndexChange(index + 1)} />
+          </div>
+
+          {/* 이번 주 이야기 */}
+          <section aria-labelledby="comic-story-title" className="mt-6 flex gap-4 rounded-2xl bg-[#F6F0E8] px-5 py-5 sm:px-6">
+            <img
+              src="/img/drewary-symbol.png"
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-full border border-line bg-white object-contain p-1.5"
+            />
+            <div className="min-w-0">
+              <h3 id="comic-story-title" className="text-[15px] font-bold text-brown sm:text-[16px]">
+                이번 주 이야기
+              </h3>
+              <p className="mt-1.5 text-[15px] leading-[1.75] text-dark sm:text-[17px]">
+                {comic.story || '이번 주 이야기는 곧 만나볼 수 있어요.'}
+              </p>
+            </div>
+          </section>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+function NavButton({ side, label, disabled, onClick }) {
+  const Icon = side === 'left' ? ChevronLeftIcon : ChevronRightIcon;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`absolute top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-[0_2px_8px_rgba(59,42,32,0.12)] transition hover:bg-paper-strong focus-visible:outline-2 focus-visible:outline-brown disabled:cursor-default disabled:text-ink-soft/40 disabled:hover:bg-white ${
+        side === 'left' ? 'left-4' : 'right-4'
+      }`}
+    >
+      <Icon className="h-5 w-5" strokeWidth={2.2} />
+    </button>
+  );
+}

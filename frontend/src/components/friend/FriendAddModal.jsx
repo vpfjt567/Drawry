@@ -50,7 +50,10 @@ export default function FriendAddModal({ open, onClose }) {
       ref={dialogRef}
       aria-labelledby="friend-add-title"
       className="app-dialog m-auto w-[calc(100%-32px)] max-w-[640px] rounded-[20px] border border-line bg-card p-0 text-ink shadow-[0_12px_40px_rgba(59,42,32,0.18)]"
-      onClose={onClose} // Esc
+      // Esc 등으로 닫힐 때. 닫자마자 다시 열면 늦게 도착한 close 이벤트가 새로 연 팝업을 비우지 않도록, 실제로 닫혀 있을 때만 처리
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose();
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose(); // 바깥(배경) 클릭
       }}
@@ -58,7 +61,7 @@ export default function FriendAddModal({ open, onClose }) {
       {open && (
         <div className="px-5 pb-8 pt-7 sm:px-8 sm:pt-9">
           <div className="flex items-center justify-between">
-            <h2 id="friend-add-title" className="text-[24px] font-medium sm:text-[26px]">
+            <h2 id="friend-add-title" className="font-serif text-[22px] font-bold sm:text-[26px]">
               친구 추가
             </h2>
             <button

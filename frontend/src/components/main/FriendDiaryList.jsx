@@ -16,6 +16,7 @@ function formatTimeAgo(minutesAgo) {
  * 넓은 화면(xl, 1280px 이상)에서는 목록 상자 높이를 옆의 "한주 만화" 슬라이드와 똑같이 맞춘다.
  *  - 목록이 짧아도(예: 3개) 상자는 같은 높이를 유지하고,
  *  - 칸 높이는 상자 높이의 1/5 → 항상 5개가 꽉 차게 보이고, 6번째부터는 상자 안에서 스크롤된다.
+ * 좁은 화면(1280px 미만)에서는 칸 높이를 84px로 고정하고, 상자를 5칸 높이(440px)까지만 키운다 → 6번째부터 스크롤.
  * 그래서 상자 자체는 높이를 만들지 않고(absolute), 부모 행(row)의 높이를 따라간다.
  */
 export default function FriendDiaryList({ className = '' }) {
@@ -27,7 +28,8 @@ export default function FriendDiaryList({ className = '' }) {
 
   return (
     <div className={`relative rounded-[20px] border border-line bg-card ${className}`}>
-      <div className="thin-scrollbar overflow-y-auto px-3 py-2 xl:absolute xl:inset-0">
+      {/* 440px = 칸 84px × 5 + 구분선 1px × 4 + 위아래 여백 16px */}
+      <div className="thin-scrollbar max-h-[440px] overflow-y-auto px-3 py-2 xl:absolute xl:inset-0 xl:max-h-none">
         {friendDiaries.length === 0 ? (
           <p className="flex h-full min-h-[200px] items-center justify-center text-[15px] text-ink-soft">
             아직 친구의 새 일기가 없어요.
@@ -39,7 +41,7 @@ export default function FriendDiaryList({ className = '' }) {
                 <button
                   type="button"
                   onClick={notReady}
-                  className="flex w-full items-center gap-4 rounded-xl px-3 py-[18px] text-left xl:h-full xl:py-0 transition hover:bg-slide/50 focus-visible:outline-2 focus-visible:outline-brown"
+                  className="flex h-[84px] w-full items-center gap-4 rounded-xl px-3 text-left xl:h-full transition hover:bg-slide/50 focus-visible:outline-2 focus-visible:outline-brown"
                 >
                   <span
                     aria-hidden="true"
