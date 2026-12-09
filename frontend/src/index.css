@@ -62,3 +62,17 @@ dialog.app-dialog::backdrop {
   background-repeat: repeat;
   background-size: 1024px 1024px;
 }
+
+/* 공책 줄 (일기 상세 본문). --line = 한 줄 높이. 글자 줄마다 아래에 가는 선이 맞춰 그어진다 */
+.ruled-lines {
+  --line: 40px;
+  line-height: var(--line);
+  min-height: calc(var(--line) * 4); /* 내용이 짧아도 4줄은 보이게, 길면 내용만큼 늘어남 */
+  background-image: linear-gradient(to bottom, transparent calc(var(--line) - 1px), var(--color-line) calc(var(--line) - 1px));
+  background-size: 100% var(--line);
+}
+@media (min-width: 640px) {
+  .ruled-lines {
+    --line: 46px;
+  }
+}

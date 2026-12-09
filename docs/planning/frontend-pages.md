@@ -92,7 +92,7 @@ frontend/
         ├── LoginPage.jsx      # /login
         ├── MainPage.jsx       # / (메인)
         ├── DiaryWritePage.jsx # /diary/new (일기 쓰기), /diary/:id/edit (일기 수정)
-        └── DiaryDetailPage.jsx # /diary/:id (일기 상세, 현재 자리만)
+        └── DiaryDetailPage.jsx # /diary/:id (일기 상세)
 ```
 
 ### 1-4. 라우트
@@ -102,7 +102,7 @@ frontend/
 | `/login` | LoginPage | X | 이미 로그인했으면 `/`로 이동 |
 | `/` | MainPage | O | 메인 (나의 일기·달력·코멘트·한주 만화·친구의 일기) |
 | `/diary/new?date=YYYY-MM-DD` | DiaryWritePage | O | 일기 쓰기. 그 날짜에 일기가 있으면 수정 화면으로 이동 |
-| `/diary/:diaryId` | DiaryDetailPage | O | 일기 상세. **현재는 자리만** (날짜·제목, 메인으로·수정하기 버튼). 없는 일기면 `/`로 이동 |
+| `/diary/:diaryId` | DiaryDetailPage | O | 일기 상세 (제목·본문·그림·오늘의 코멘트, 수정하기·삭제하기). 없는 일기면 `/`로 이동 |
 | `/diary/:diaryId/edit` | DiaryEditPage | O | 일기 수정. 없는 일기면 `/`로 이동 |
 | 그 외 | - | - | `/`로 이동 |
 
@@ -353,7 +353,10 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - 챗봇 버튼
 - 로그아웃은 실제로 동작 (Supabase 로그아웃 → `/login`)
 
-### 3-8. 알림창 (`src/components/AlertDialog.jsx`)
+### 3-8. 알림창·확인창 (`src/components/AlertDialog.jsx`)
+
+- 알림: `useAlert()` → `showAlert({ title, message })` ([확인] 버튼 하나)
+- 확인: `useConfirm()` → `await confirm({ title, message, confirmLabel, cancelLabel, danger })` → [확인]이면 `true`, [취소]·Esc·바깥 클릭이면 `false`. `danger: true`면 확인 버튼이 붉은색(`accent`)
 
 - 브라우저 기본 `<dialog>`로 만든 디자인 알림창. Esc, 바깥 클릭, 확인 버튼으로 닫힘
 - 어디서든 `const showAlert = useAlert(); showAlert({ title, message })`로 사용
@@ -429,6 +432,31 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 
 ---
 
+## 4-5. 일기 상세 (`/diary/:diaryId`)
+
+파일: `src/pages/DiaryDetailPage.jsx`, 공책 줄 스타일은 `src/index.css`의 `.ruled-lines`
+
+```
+[<] 2026년 12월 3일 목요일                 [✎ 수정하기] [🗑 삭제하기]
+┌ 첫눈 오던 날                              (🔒 친구 비공개) ┐
+│ 본문 ─────────────────────────────────────────────────── │
+│      (공책 줄, 내용이 짧으면 4줄까지 빈 줄)               │
+│ [그림 (정사각형)]                                         │
+│ [심볼] 오늘의 코멘트 / AI 코멘트                          │
+└──────────────────────────────────────────────────────────┘
+                                                   [챗봇 버튼]
+```
+
+- 로고(`/img/logo-main.png`), 한지 배경(`/img/hanji-texture.png`), 오른쪽 메뉴·푸터는 `MainLayout`. 본문 최대 너비 768px
+- **친구 비공개 라벨**: `visibility === false`일 때만 제목 오른쪽에 자물쇠 + "친구 비공개"
+- **본문 공책 줄**: 줄 높이(640px 이상 46px, 미만 40px)마다 아래에 가는 선. 글자 줄과 선이 항상 맞고, 내용이 길면 선도 늘어남. 짧으면 4줄까지 빈 줄. 줄바꿈·빈 줄은 쓴 그대로 표시
+- 그림이 없으면 "아직 그림이 없어요."
+- **오늘의 코멘트**: `/img/drewary-symbol.png` 심볼 + 코멘트. 백엔드 일기 응답에 AI 코멘트가 아직 없어서 "AI 코멘트는 곧 만나볼 수 있어요."
+- **수정하기** → `/diary/:id/edit`
+- **삭제하기** → 확인 모달("일기를 삭제할까요?" / "삭제한 일기와 그림은 되돌릴 수 없어요." / [취소] [삭제하기]) → `DELETE /api/v1/diaries/{id}` → 메인으로. 취소·Esc·바깥 클릭이면 아무 일 없음. 모달이 열리면 실수 방지로 [취소]에 먼저 포커스. 실패하면 "삭제하지 못했어요" 알림창
+
+---
+
 ## 5. 남은 작업 / 요청 사항
 
 ### 프런트엔드
@@ -436,7 +464,7 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - [ ] 첫 로그인(`is_new_user: true`) 시 닉네임 설정 화면 (`PATCH /api/v1/users/me`)
 - [x] 홈 임시 화면을 메인(캘린더/일기) 화면으로 교체
 - [x] 일기 쓰기·수정 화면 (그림 생성은 mock)
-- [ ] 일기 상세 화면 (시안 필요, 지금은 자리만)
+- [x] 일기 상세 화면 (AI 코멘트는 백엔드 응답에 생기면 표시)
 - [ ] 친구 찾기, 마이페이지, 친구 일기 보기, 챗봇 화면
 - [x] 나의 일기 목록·조회·저장·수정 API 연결 (`/api/v1/diaries`)
 - [ ] 로그인한 상태에서 실제 백엔드로 일기 저장·수정 확인 (지금은 가짜 응답으로만 확인)

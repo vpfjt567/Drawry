@@ -81,3 +81,8 @@ export async function updateDiary(id, { title, content, visibility }) {
   const { data } = await client.patch(`/diaries/${id}`, { title, content, visibility });
   return fromApiDiary(data);
 }
+
+/** 일기 삭제 (되돌릴 수 없음) */
+export async function deleteDiary(id) {
+  await client.delete(`/diaries/${id}`);
+}

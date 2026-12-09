@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { createDiary, listMyDiaries, updateDiary } from '../api/diaryApi.js';
+import { createDiary, deleteDiary, listMyDiaries, updateDiary } from '../api/diaryApi.js';
 import { createMockComics, MOCK_FRIEND_DIARIES } from '../mocks/mainMock.js';
 import { todayKey } from '../utils/date.js';
 import { signedOut } from './authSlice.js';
@@ -44,6 +44,16 @@ export const saveDiary = createAsyncThunk(
   }
   },
 );
+
+/** 일기 삭제 (DELETE /api/v1/diaries/{id}). payload: 일기 id */
+export const removeDiary = createAsyncThunk('diary/removeDiary', async (id, { rejectWithValue }) => {
+  try {
+    await deleteDiary(id);
+    return id;
+  } catch (error) {
+    return rejectWithValue(toErrorPayload(error));
+  }
+});
 
 function createInitialState() {
   return {
@@ -103,6 +113,15 @@ const diarySlice = createSlice({
         else state.diaries = sortDiaries([...state.diaries, diary]);
         state.selectedDate = diary.date;
         state.selectedDiaryId = diary.id;
+      })
+      .addCase(removeDiary.fulfilled, (state, action) => {
+        state.diaries = state.diaries.filter((diary) => diary.id !== action.payload);
+        // 지운 일기를 보고 있었다면 가장 최근 일기로
+        if (state.selectedDiaryId === action.payload) {
+          const latest = state.diaries.at(-1);
+          state.selectedDiaryId = latest?.id ?? null;
+          state.selectedDate = latest?.date ?? todayKey();
+        }
       })
       // 로그아웃하면 이전 사용자의 일기를 지운다
       .addCase(signedOut, () => createInitialState());
