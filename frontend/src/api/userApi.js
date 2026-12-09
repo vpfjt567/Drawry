@@ -7,8 +7,21 @@ export async function getMe() {
   return data;
 }
 
-/** 닉네임 수정 (1~30자). */
-export async function updateMe({ nickname }) {
-  const { data } = await client.patch('/users/me', { nickname });
+/**
+ * 내 정보 수정. 보낸 필드만 바뀐다.
+ * fields: { site_name, birth_year, gender('female'|'male'), onboarding_completed, theme_id, font_id, nickname }
+ * 닉네임 중복이면 409 SITE_NAME_TAKEN, 가입 설정 필수값이 없으면 400 ONBOARDING_INCOMPLETE
+ */
+export async function updateMe(fields) {
+  const { data } = await client.patch('/users/me', fields);
+  return data;
+}
+
+/**
+ * 드루어리 닉네임 형식·중복 확인. 항상 200.
+ * 결과: { site_name, available, reason: 'INVALID_FORMAT' | 'TAKEN' | null, message }
+ */
+export async function checkSiteName(name) {
+  const { data } = await client.get('/users/site-name/check', { params: { name } });
   return data;
 }

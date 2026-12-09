@@ -8,6 +8,7 @@ import DiaryDetailPage from './pages/DiaryDetailPage.jsx';
 import DiaryWritePage, { DiaryEditPage } from './pages/DiaryWritePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MainPage from './pages/MainPage.jsx';
+import OnboardingPage from './pages/OnboardingPage.jsx';
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
 
         {/* 로그인한 사용자만 */}
         <Route element={<ProtectedRoute />}>
+          <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/" element={<MainPage />} />
           <Route path="/diary/new" element={<DiaryWritePage />} />
           <Route path="/diary/:diaryId" element={<DiaryDetailPage />} />

@@ -34,6 +34,11 @@ const authSlice = createSlice({
     signedOut() {
       return { ...initialState, sessionStatus: 'signedOut' };
     },
+    /** PATCH /users/me 응답으로 내 프로필을 바꾼다 (가입 설정, 마이페이지 수정 후) */
+    profileUpdated(state, action) {
+      const { is_new_user: _ignored, ...profile } = action.payload;
+      state.profile = profile;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -55,7 +60,7 @@ const authSlice = createSlice({
   },
 });
 
-export const { signedIn, signedOut } = authSlice.actions;
+export const { signedIn, signedOut, profileUpdated } = authSlice.actions;
 export default authSlice.reducer;
 
 /**

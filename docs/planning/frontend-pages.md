@@ -68,7 +68,7 @@ frontend/
     │   └── diarySlice.js      # 일기 목록, 선택한 날짜/일기 (달력 ↔ 슬라이드 연동)
     ├── components/
     │   ├── AuthListener.jsx   # Supabase 로그인 상태 → Redux 반영
-    │   ├── ProtectedRoute.jsx # 로그인 필요한 페이지 보호
+    │   ├── ProtectedRoute.jsx # 로그인 필요한 페이지 보호, 가입 설정 전이면 /onboarding 으로
     │   ├── LoadingScreen.jsx  # 로딩 화면
     │   ├── AlertDialog.jsx    # 알림창 (AlertProvider, useAlert)
     │   ├── icons.jsx          # 선 아이콘 모음
@@ -100,6 +100,7 @@ frontend/
 | 경로 | 페이지 | 로그인 필요 | 비고 |
 |---|---|---|---|
 | `/login` | LoginPage | X | 이미 로그인했으면 `/`로 이동 |
+| `/onboarding` | OnboardingPage | O | 가입 설정 (닉네임·태어난 해·성별·일기 글씨체·그림체). 소셜 로그인 후 처음 한 번 |
 | `/` | MainPage | O | 메인 (나의 일기·달력·코멘트·한주 만화·친구의 일기) |
 | `/diary/new?date=YYYY-MM-DD` | DiaryWritePage | O | 일기 쓰기. 그 날짜에 일기가 있으면 수정 화면으로 이동 |
 | `/diary/:diaryId` | DiaryDetailPage | O | 일기 상세 (제목·본문·그림·오늘의 코멘트, 수정하기·삭제하기). 없는 일기면 `/`로 이동 |
@@ -230,6 +231,39 @@ Tailwind v4 `@theme`으로 정의해 `text-ink`, `bg-card`, `font-serif`처럼 �
 - `/login?error=access_denied&...` 접속 → 취소 안내 문구가 나오고 주소가 `/login`으로 정리됨
 - 로그인하지 않은 상태로 `/` 접속 → `/login`으로 이동
 - **실제 카카오/네이버/구글 로그인은 아직 테스트하지 않음** (`.env.local` 값 필요)
+
+---
+
+## 2-1. 가입 설정 (`/onboarding`)
+
+파일: `src/pages/OnboardingPage.jsx`, API: `src/api/userApi.js` (`updateMe`, `checkSiteName`), `src/api/fontApi.js` (`listFonts`)
+
+```
+            [Drewary 로고]
+   반가워요! 나만의 일기장을 꾸며볼까요?
+ 몇 가지만 알려주시면 Drewary를 바로 시작할 수 있어요.
+┌ ① 기본 정보 ───────────────────────────────┐
+│ 닉네임 [홍길동                       3/10] │
+│ 태어난 해 [1999  년]  성별 [여성] [남성]   │
+│ ② 일기 글씨체  [고운바탕][프리텐다드][나눔펜][고운돋움] │
+│ ③ 그림체  [크레파스][수채화][파스텔][색연필][유화]      │
+│ [        Drewary 시작하기        ]          │
+│ 글씨체와 그림체는 마이페이지 › 테마 관리에서 … │
+└────────────────────────────────────────────┘
+```
+
+- **들어오는 때**: 로그인한 사용자의 프로필(`/users/me`)에서 `onboarding_completed`가 `false`면 어느 페이지로 가든 `/onboarding`으로 보냄 (`ProtectedRoute`). 프로필을 불러오는 동안은 로딩 화면, 프로필을 못 불러오면 막지 않음. 이미 마친 사용자가 `/onboarding`에 오면 메인으로
+- **닉네임** (`site_name`): 한글 2~10자, 입력칸 오른쪽에 `글자 수/10`
+  - 기본 안내 "닉네임은 2~10자로 입력해 주세요."
+  - 형식이 틀리면 바로 붉은 글씨 "한글 2~10자로 입력해 주세요. (띄어쓰기·영문·숫자는 쓸 수 없어요)"
+  - 형식이 맞으면 입력을 멈추고 0.4초 뒤 `GET /users/site-name/check?name=` → "사용할 수 있는 닉네임이에요."(초록) / 이미 사용 중이면 백엔드 메시지(붉은 글씨)
+- **태어난 해**: 숫자만 4자리, 1900~올해. 벗어나면 "1900~올해 사이로 입력해 주세요."
+- **성별**: 여성 `female` / 남성 `male`. 선택한 버튼은 진한 갈색
+- **일기 글씨체**: `GET /fonts` 목록(고운바탕·프리텐다드·나눔펜·고운돋움, 백엔드 0014에서 입력). 기본 선택은 첫 번째(고운바탕). 버튼 글자를 백엔드 `font_family` 글씨체로 보여 줌 (구글 폰트 Gowun Dodum, Nanum Pen Script 추가. `Pretendard`는 가변 글꼴 `Pretendard Variable`로 연결). 불러오지 못하면 "다시 시도"
+- **그림체**: `GET /themes` 목록. 기본 선택은 수채화(없으면 첫 번째). 불러오지 못하면 "다시 시도"
+- **Drewary 시작하기**: 닉네임 사용 가능 + 태어난 해 + 성별 + 글씨체 + 그림체가 모두 있어야 눌림
+  - `PATCH /users/me {site_name, birth_year, gender, theme_id, font_id, onboarding_completed: true}` 한 번에 저장 → 프로필 갱신 → 메인으로
+  - 실패하면 알림창. 닉네임이 그사이 사용 중이 되면(409 `SITE_NAME_TAKEN`) 닉네임 아래에도 표시
 
 ---
 
@@ -509,7 +543,10 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - [x] 일기 상세 화면 (AI 코멘트는 백엔드 응답에 생기면 표시)
 - [x] 친구 추가 팝업 (4-6)
 - [ ] 마이페이지, 친구 일기 보기, 챗봇 화면
-- [ ] 처음 로그인 시 드루어리 닉네임(`site_name`) 정하는 화면 (시안 필요). 백엔드 준비됨: 중복 확인 `GET /users/site-name/check?name=`, 저장 `PATCH /users/me {site_name, birth_year, gender, onboarding_completed}`
+- [x] 가입 설정 화면 (2-1)
+- [x] 가입 설정에서 글씨체(`font_id`) 저장 (백엔드 `GET /fonts` 추가됨)
+- [ ] 선택한 글씨체를 일기 쓰기·상세 화면 본문에 적용 (`profile.font_id`)
+- [ ] 마이페이지 › 테마 관리에서 글씨체·그림체 변경
 - [x] 화면의 내 이름 표시(오른쪽 메뉴 "OO님")를 `site_name`으로. 아직 정하기 전이면 소셜 이름(`nickname`) → 로그인 계정 이름 → "드루어리 사용자"
 - [x] 나의 일기 목록·조회·저장·수정 API 연결 (`/api/v1/diaries`)
 - [ ] 로그인한 상태에서 실제 백엔드로 일기 저장·수정 확인 (지금은 가짜 응답으로만 확인)
