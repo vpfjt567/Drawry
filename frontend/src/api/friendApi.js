@@ -66,3 +66,9 @@ export async function acceptFriendRequest(friendshipId) {
 export async function deleteFriendRequest(friendshipId) {
   await client.delete(`/friends/requests/${friendshipId}`);
 }
+
+/** 내 친구 목록 → [{ user, since }] (since: 친구가 된 시각) */
+export async function listFriends() {
+  const { data } = await client.get('/friends');
+  return data.map((raw) => ({ user: fromApiUser(raw.user), since: raw.since ?? null }));
+}

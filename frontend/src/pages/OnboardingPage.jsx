@@ -312,7 +312,7 @@ export default function OnboardingPage() {
             {submitting ? '저장하는 중…' : 'Drewary 시작하기'}
           </button>
           <p className="mt-6 text-center text-[14px] text-ink-soft sm:text-[16px]">
-            글씨체와 그림체는 마이페이지 › 테마 관리에서 언제든 바꿀 수 있어요.
+            글씨체와 그림체는 마이페이지 › 계정 설정에서 언제든 바꿀 수 있어요.
           </p>
         </form>
       </main>

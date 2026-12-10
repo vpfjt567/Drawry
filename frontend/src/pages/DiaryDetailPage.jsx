@@ -7,6 +7,7 @@ import { ChevronLeftIcon, LockIcon, PencilIcon, TrashIcon } from '../components/
 import MainLayout from '../components/layout/MainLayout.jsx';
 import ChatbotButton from '../components/main/ChatbotButton.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
+import useReturnTo from '../hooks/useReturnTo.js';
 import { removeDiary } from '../store/diarySlice.js';
 import { formatFullDate, fromDateKey, WEEKDAYS } from '../utils/date.js';
 
@@ -27,6 +28,7 @@ export default function DiaryDetailPage() {
   const { diaryId } = useParams();
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const back = useReturnTo(); // 연 화면(메인·마이페이지)으로 돌아가기
   const showAlert = useAlert();
   const confirm = useConfirm();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
@@ -40,8 +42,8 @@ export default function DiaryDetailPage() {
       </MainLayout>
     );
   }
-  // 삭제 직후에는 메인으로 이동 중이므로 다시 이동하지 않는다
-  if (!diary) return deleting ? null : <Navigate to="/" replace />;
+  // 삭제 직후에는 이전 화면으로 이동 중이므로 다시 이동하지 않는다
+  if (!diary) return deleting ? null : <Navigate to={back.returnTo} replace />;
 
   async function handleDelete() {
     if (deleting) return;
@@ -55,7 +57,7 @@ export default function DiaryDetailPage() {
     setDeleting(true);
     try {
       await dispatch(removeDiary(diary.id)).unwrap();
-      navigate('/', { replace: true });
+      navigate(back.returnTo, { replace: true });
     } catch (deleteError) {
       console.error('[Drewary] 일기 삭제 실패', deleteError);
       showAlert({ title: '삭제하지 못했어요', message: deleteError?.message || '잠시 후 다시 시도해 주세요.' });
@@ -73,8 +75,8 @@ export default function DiaryDetailPage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:mb-8">
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
-              to="/"
-              aria-label="메인으로 돌아가기"
+              to={back.returnTo}
+              aria-label={back.label}
               className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown"
             >
               <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
@@ -84,7 +86,7 @@ export default function DiaryDetailPage() {
             </p>
           </div>
           <div className="ml-auto flex gap-2.5">
-            <Link to={`/diary/${diary.id}/edit`} className={`${pillClass} text-ink hover:border-ink-soft`}>
+            <Link to={`/diary/${diary.id}/edit`} state={back.state} className={`${pillClass} text-ink hover:border-ink-soft`}>
               <PencilIcon className="h-[18px] w-[18px]" />
               수정하기
             </Link>
