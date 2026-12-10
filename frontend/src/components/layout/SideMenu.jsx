@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
+import { NavLink } from 'react-router-dom';
 import { signOut } from '../../api/supabaseClient.js';
 import { selectDisplayName, selectEmail } from '../../store/authSlice.js';
 import { useAlert } from '../AlertDialog.jsx';
@@ -17,10 +18,6 @@ export default function SideMenu() {
   const email = useSelector(selectEmail);
   const [signingOut, setSigningOut] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
-
-  function notReady(name) {
-    showAlert({ title: '준비 중이에요', message: `${name} 기능은 곧 만나볼 수 있어요.` });
-  }
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -70,10 +67,14 @@ export default function SideMenu() {
             </button>
           </li>
           <li>
-            <button type="button" className={itemClass} onClick={() => notReady('마이페이지')}>
+            {/* 지금 마이페이지면 배경색으로 선택 표시 */}
+            <NavLink
+              to="/mypage"
+              className={({ isActive }) => `${itemClass} ${isActive ? 'bg-slide font-bold hover:bg-slide' : ''}`}
+            >
               <UserIcon />
               마이페이지
-            </button>
+            </NavLink>
           </li>
           <li>
             <button type="button" className={itemClass} onClick={handleSignOut} disabled={signingOut}>

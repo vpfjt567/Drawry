@@ -7,6 +7,7 @@ import {
   getDiaryImageUsage,
   listDiaryThemes,
 } from '../../api/diaryApi.js';
+import useReturnTo from '../../hooks/useReturnTo.js';
 import { mockGenerateDiaryImage } from '../../mocks/mainMock.js';
 import { IMAGE_QUOTA_ALERT, saveDiary } from '../../store/diarySlice.js';
 import { useAlert } from '../AlertDialog.jsx';
@@ -33,6 +34,7 @@ const primaryClass =
 export default function DiaryEditor({ date, diary = null, initialContent = '' }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const back = useReturnTo(); // 연 화면(메인·마이페이지)으로 돌아가기
   const showAlert = useAlert();
   const diaries = useSelector((state) => state.diary.diaries);
   const profileThemeId = useSelector((state) => state.auth.profile?.theme_id ?? null);
@@ -207,7 +209,7 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
           imagePreviewId,
         }),
       ).unwrap();
-      navigate('/'); // 메인에서 방금 저장한 일기가 선택된 채로 보인다
+      navigate(back.returnTo); // 연 화면으로 (메인이면 방금 저장한 일기가 선택된 채로 보인다)
     } catch (error) {
       console.error('[Drewary] 일기 저장 실패', error);
       if (!isEdit) {
@@ -227,14 +229,14 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
   function handleCancel() {
     if (hasUnsavedDraft && !window.confirm('작성 중인 내용과 생성한 그림이 사라져요. 작성을 종료할까요?')) return;
     if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
-    navigate('/');
+    navigate(back.returnTo);
   }
 
   /** 날짜 변경: 일기 있는 날 → 수정, 없는 날 → 쓰기 */
   function handleDateChange(key) {
     const existing = diaries.find((item) => item.date === key);
     if (existing && isEdit) {
-      navigate(`/diary/${existing.id}/edit`);
+      navigate(`/diary/${existing.id}/edit`, { state: back.state });
       return;
     }
     if (existing) {
@@ -242,7 +244,7 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
       return;
     }
     // 쓰기 중이었다면 입력한 내용은 그대로 두고 날짜만 바꾼다
-    navigate(`/diary/new?date=${key}`, { replace: !isEdit });
+    navigate(`/diary/new?date=${key}`, { replace: !isEdit, state: back.state });
   }
 
   const actions = (label) => (
@@ -262,7 +264,7 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
           <button
             type="button"
             onClick={handleCancel}
-            aria-label="메인으로 돌아가기"
+            aria-label={back.label}
             className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown"
           >
             <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />

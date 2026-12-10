@@ -8,6 +8,7 @@ import DiaryDetailPage from './pages/DiaryDetailPage.jsx';
 import DiaryWritePage, { DiaryEditPage } from './pages/DiaryWritePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MainPage from './pages/MainPage.jsx';
+import MyPage from './pages/MyPage.jsx';
 import OnboardingPage from './pages/OnboardingPage.jsx';
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/" element={<MainPage />} />
+          <Route path="/mypage" element={<MyPage />} />
           <Route path="/diary/new" element={<DiaryWritePage />} />
           <Route path="/diary/:diaryId" element={<DiaryDetailPage />} />
           <Route path="/diary/:diaryId/edit" element={<DiaryEditPage />} />

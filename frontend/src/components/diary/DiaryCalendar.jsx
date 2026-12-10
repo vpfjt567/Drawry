@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { listDiaryCalendar } from '../../api/diaryApi.js';
+import { useCurrentPath } from '../../hooks/useReturnTo.js';
 import { groupDiariesByDate } from '../../store/diarySlice.js';
 import {
   addMonths,
@@ -20,9 +21,15 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../icons.jsx';
  * - 일기가 있는 날: 그 일기 상세 화면으로 이동 (/diary/:id)
  * - 오늘·지난날(일기 없음): 일기 쓰기 화면으로 이동
  * - 오늘 이후: "아직 쓸 수 없어요" 알림창
+ *
+ * size
+ * - 'main' (기본): 메인 화면. xl에서 부모 높이를 채우고, 선택한 일기 날짜에 테두리 표시
+ * - 'large': 마이페이지. 디자인은 같고 날짜 칸만 크게(최대 116px). 높이는 내용만큼
  */
-export default function DiaryCalendar({ onWrite, headingId }) {
+export default function DiaryCalendar({ onWrite, headingId, size = 'main' }) {
+  const fill = size === 'main'; // 메인: xl에서 부모 높이 채우기
   const navigate = useNavigate();
+  const currentPath = useCurrentPath(); // 상세 화면에서 "뒤로"를 누르면 이 화면(메인·마이페이지)으로 돌아옴
   const showAlert = useAlert();
   const { diaries, selectedDate } = useSelector((state) => state.diary);
   const [calendarDiaries, setCalendarDiaries] = useState([]);
@@ -74,14 +81,14 @@ export default function DiaryCalendar({ onWrite, headingId }) {
       return;
     }
     const diary = diariesByDate[key]?.[0];
-    if (diary) navigate(`/diary/${diary.id}`);
+    if (diary) navigate(`/diary/${diary.id}`, { state: { from: currentPath } });
     else onWrite(key);
   }
 
   // xl(2열): 달력이 부모 높이(= 왼쪽 정사각형 일기 그림에 맞춘 높이)를 채운다.
   // 주(week) 줄이 남는 높이를 나눠 갖고, 날짜 칸 높이는 24~64px 안에서 늘고 줄어든다.
   return (
-    <div className="flex h-full flex-col">
+    <div className={`flex flex-col ${fill ? 'h-full' : ''}`}>
       <div className="mb-5 flex h-12 items-center justify-between">
         <h2 id={headingId} className="font-serif text-[22px] font-bold text-ink lg:text-[24px]" aria-live="polite">
           {year}년 {month}월
@@ -100,24 +107,39 @@ export default function DiaryCalendar({ onWrite, headingId }) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col rounded-[20px] border border-line bg-card px-3 py-5 sm:px-5 xl:py-4">
+      <div
+        className={`flex flex-1 flex-col rounded-[20px] border border-line bg-card px-3 py-5 ${
+          fill ? 'sm:px-5 xl:py-4' : 'sm:px-6 sm:py-7'
+        }`}
+      >
         <div role="grid" aria-labelledby={headingId} className="flex flex-1 flex-col">
-          <div role="row" className="grid grid-cols-7 gap-x-1.5 sm:gap-x-2">
+          <div role="row" className={`grid grid-cols-7 ${fill ? 'gap-x-1.5 sm:gap-x-2' : 'gap-x-1.5 sm:gap-x-2.5'}`}>
             {WEEKDAYS.map((weekday) => (
-              <div key={weekday} role="columnheader" className="pb-2 text-center text-[14px] text-ink xl:pb-1">
+              <div
+                key={weekday}
+                role="columnheader"
+                className={`pb-2 text-center text-ink ${fill ? 'text-[14px] xl:pb-1' : 'text-[14px] sm:text-[15px]'}`}
+              >
                 {weekday}
               </div>
             ))}
           </div>
 
           {chunk(days, 7).map((week) => (
-            <div key={week[0].key} role="row" className="mt-1.5 grid grid-cols-7 gap-x-1.5 sm:gap-x-2 xl:mt-1 xl:min-h-0 xl:flex-1">
+            <div
+              key={week[0].key}
+              role="row"
+              className={`grid grid-cols-7 ${
+                fill ? 'mt-1.5 gap-x-1.5 sm:gap-x-2 xl:mt-1 xl:min-h-0 xl:flex-1' : 'mt-2 gap-x-1.5 sm:mt-4 sm:gap-x-2.5'
+              }`}
+            >
               {week.map((day) => (
                 <DayCell
                   key={day.key}
                   day={day}
                   today={today}
-                  selected={day.key === selectedDate}
+                  selected={fill && day.key === selectedDate}
+                  fill={fill}
                   diaries={diariesByDate[day.key]}
                   onClick={() => handleDayClick(day.key)}
                 />
@@ -130,7 +152,7 @@ export default function DiaryCalendar({ onWrite, headingId }) {
   );
 }
 
-function DayCell({ day, today, selected, diaries, onClick }) {
+function DayCell({ day, today, selected, diaries, onClick, fill }) {
   const isToday = day.key === today;
 
   // 다른 달 날짜: 숫자만 흐리게
@@ -154,7 +176,7 @@ function DayCell({ day, today, selected, diaries, onClick }) {
   else if (future) boxClass = 'border border-dashed border-dash/70 cursor-not-allowed';
 
   return (
-    <div role="gridcell" className="flex flex-col items-center xl:min-h-0 xl:justify-center">
+    <div role="gridcell" className={`flex flex-col items-center ${fill ? 'xl:min-h-0 xl:justify-center' : ''}`}>
       <span
         className={`flex h-7 w-7 items-center justify-center rounded-full text-[14px] ${
           isToday ? 'bg-brown font-bold text-white' : future ? 'text-ink-soft/70' : 'text-ink'
@@ -167,7 +189,9 @@ function DayCell({ day, today, selected, diaries, onClick }) {
         onClick={onClick}
         aria-label={label}
         aria-disabled={future || undefined}
-        className={`group relative mt-1.5 flex aspect-square w-full max-w-[64px] xl:mt-1 xl:aspect-auto xl:min-h-[24px] xl:max-h-[64px] xl:flex-1 items-center justify-center rounded-[10px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown ${boxClass} ${
+        className={`group relative mt-1.5 flex aspect-square w-full items-center justify-center rounded-[10px] transition ${
+          fill ? 'max-w-[64px] xl:mt-1 xl:aspect-auto xl:min-h-[24px] xl:max-h-[64px] xl:flex-1' : 'max-w-[116px] sm:mt-2'
+        } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown ${boxClass} ${
           selected ? 'ring-2 ring-brown ring-offset-2 ring-offset-card' : ''
         }`}
       >
