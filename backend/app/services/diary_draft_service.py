@@ -95,6 +95,8 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
             analysis.image_prompt,
             theme.img_type,
             theme.type_style,
+            age=(datetime.now().year - user.birth_year) if user.birth_year is not None else None,
+            gender=user.gender,
         )
     except ValueError as error:
         raise AppError("IMAGE_PROMPT_TOO_LONG", str(error), status_code=422) from error
