@@ -38,6 +38,19 @@ export async function listMyDiaries() {
   return items.map(fromApiDiary);
 }
 
+/** 달력에 표시할 기간의 최소 정보만 조회한다. */
+export async function listDiaryCalendar(dateFrom, dateTo) {
+  const { data } = await client.get('/diaries/calendar', {
+    params: { from: dateFrom, to: dateTo },
+  });
+  return data.items.map((item) => ({
+    id: item.id,
+    date: item.diary_date,
+    title: item.title ?? '',
+    imageUrl: item.image_url ?? null,
+  }));
+}
+
 /** 일기 한 개 */
 export async function getDiary(id) {
   const { data } = await client.get(`/diaries/${id}`);

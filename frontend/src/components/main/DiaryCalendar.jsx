@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { listDiaryCalendar } from '../../api/diaryApi.js';
 import { groupDiariesByDate } from '../../store/diarySlice.js';
 import {
   addMonths,
@@ -24,11 +25,30 @@ export default function DiaryCalendar({ onWrite, headingId }) {
   const navigate = useNavigate();
   const showAlert = useAlert();
   const { diaries, selectedDate } = useSelector((state) => state.diary);
-  const diariesByDate = useMemo(() => groupDiariesByDate(diaries), [diaries]);
+  const [calendarDiaries, setCalendarDiaries] = useState([]);
 
   const today = todayKey();
   const currentMonth = toMonthKey(today);
   const [viewMonth, setViewMonth] = useState(toMonthKey(selectedDate));
+
+  useEffect(() => {
+    let active = true;
+    const [year, month] = viewMonth.split('-').map(Number);
+    const dateFrom = `${viewMonth}-01`;
+    const dateTo = `${viewMonth}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+
+    listDiaryCalendar(dateFrom, dateTo)
+      .then((items) => {
+        if (active) setCalendarDiaries(items);
+      })
+      .catch((error) => {
+        if (active) console.error('[Drewary] 달력 일기 조회 실패', error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [viewMonth]);
 
   // 슬라이드를 넘겨 다른 달의 일기가 선택되면 달력도 그 달로 이동
   useEffect(() => {
@@ -37,6 +57,13 @@ export default function DiaryCalendar({ onWrite, headingId }) {
 
   const days = useMemo(() => getCalendarDays(viewMonth), [viewMonth]);
   const [year, month] = viewMonth.split('-').map(Number);
+  const diariesByDate = useMemo(() => {
+    const monthPrefix = `${viewMonth}-`;
+    const monthDiaries = diaries.filter((diary) => diary.date.startsWith(monthPrefix));
+    const itemsById = new Map(monthDiaries.map((diary) => [diary.id, diary]));
+    calendarDiaries.forEach((diary) => itemsById.set(diary.id, diary));
+    return groupDiariesByDate([...itemsById.values()]);
+  }, [calendarDiaries, diaries, viewMonth]);
 
   function handleDayClick(key) {
     if (isFuture(key)) {

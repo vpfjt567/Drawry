@@ -107,6 +107,24 @@ def list_my_diaries(
     return list(items), total
 
 
+def list_my_diary_calendar(
+    db: Session,
+    user_id: uuid.UUID,
+    date_from: date,
+    date_to: date,
+):
+    """달력에 표시할 기간의 최소 필드만 날짜순으로 조회한다."""
+    return db.execute(
+        select(Diary.id, Diary.diary_date, Diary.title, Diary.img_url)
+        .where(
+            Diary.user_id == user_id,
+            Diary.diary_date >= date_from,
+            Diary.diary_date <= date_to,
+        )
+        .order_by(Diary.diary_date.asc())
+    ).all()
+
+
 def update_diary(db: Session, diary: Diary, body: DiaryUpdate) -> Diary:
     content_changed = (
         "content" in body.model_fields_set

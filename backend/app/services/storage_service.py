@@ -139,11 +139,70 @@ def _signed_url(supabase_url: str, bucket: str, path: str, service_key: str) -> 
         signed = payload.get("signedURL") or payload.get("signedUrl")
     if not isinstance(signed, str) or not signed:
         raise StorageUploadError("Supabase Storage가 서명 URL을 반환하지 않았습니다.")
+    return _absolute_signed_url(supabase_url, signed)
+
+
+def _absolute_signed_url(supabase_url: str, signed: str) -> str:
     if signed.startswith(("https://", "http://")):
         return signed
     if signed.startswith("/storage/v1/"):
         return urljoin(f"{supabase_url}/", signed.lstrip("/"))
     return urljoin(f"{supabase_url}/storage/v1/", signed.lstrip("/"))
+
+
+def create_signed_image_urls(storage_paths: list[str | None]) -> dict[str, str | None]:
+    """여러 비공개 이미지 경로의 URL을 Storage 일괄 API로 한 번에 발급한다."""
+    result: dict[str, str | None] = {}
+    paths_to_sign: list[str] = []
+    for path in storage_paths:
+        if not path:
+            continue
+        if path.startswith(("https://", "http://")):
+            result[path] = path
+        elif path not in result:
+            result[path] = None
+            paths_to_sign.append(path)
+
+    if not paths_to_sign:
+        return result
+
+    supabase_url, service_key, bucket = _storage_settings()
+    endpoint = f"{supabase_url}/storage/v1/object/sign/{quote(bucket, safe='')}"
+    headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
+    try:
+        response = requests.post(
+            endpoint,
+            headers=headers,
+            json={
+                "expiresIn": max(60, settings.supabase_signed_url_ttl_seconds),
+                "paths": paths_to_sign,
+            },
+            timeout=20,
+        )
+    except requests.Timeout:
+        raise StorageUploadError("이미지 접근 URL 발급 시간이 초과되었습니다.") from None
+    except requests.RequestException:
+        raise StorageUploadError("이미지 접근 URL을 발급하지 못했습니다.") from None
+
+    if not response.ok:
+        raise _request_error(response, "서명 URL 일괄 발급")
+    try:
+        payload = response.json()
+    except (ValueError, requests.RequestException):
+        raise StorageUploadError("Supabase Storage가 올바른 서명 URL을 반환하지 않았습니다.") from None
+    if not isinstance(payload, list):
+        raise StorageUploadError("Supabase Storage가 올바른 서명 URL 목록을 반환하지 않았습니다.")
+
+    for index, item in enumerate(payload):
+        if not isinstance(item, dict):
+            continue
+        path = item.get("path")
+        if path not in result and index < len(paths_to_sign):
+            path = paths_to_sign[index]
+        signed = item.get("signedURL") or item.get("signedUrl")
+        if path in result and isinstance(signed, str) and signed:
+            result[path] = _absolute_signed_url(supabase_url, signed)
+    return result
 
 
 def create_signed_image_url(storage_path: str) -> str:

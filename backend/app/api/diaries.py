@@ -15,6 +15,8 @@ from backend.app.core.database import get_db
 from backend.app.models.user import User
 from backend.app.schemas.diaries import (
     DiaryCreate,
+    DiaryCalendarItemResponse,
+    DiaryCalendarResponse,
     DiaryImageStatusResponse,
     DiaryListResponse,
     DiaryResponse,
@@ -26,6 +28,7 @@ from backend.app.services import diary_draft_service, diary_service
 from backend.app.services.storage_service import (
     StorageError,
     create_signed_image_url,
+    create_signed_image_urls,
     delete_storage_object,
     upload_image_data_uri,
 )
@@ -52,9 +55,10 @@ def _diary_response(
     diary,
     image_url: str | None = None,
     ai_review: str | None = None,
+    image_url_resolved: bool = False,
 ) -> DiaryResponse:
     response = DiaryResponse.model_validate(diary)
-    if image_url is None and diary.img_url:
+    if image_url is None and diary.img_url and not image_url_resolved:
         try:
             image_url = create_signed_image_url(diary.img_url)
         except StorageError:
@@ -179,10 +183,26 @@ def list_diaries(
         for analysis in analyses
     }
 
+    image_sign_started = time.perf_counter()
+    try:
+        image_urls_by_path = create_signed_image_urls([diary.img_url for diary in items])
+    except StorageError as error:
+        logger.warning("일기 이미지 URL 일괄 발급 실패: %s", type(error).__name__)
+        image_urls_by_path = {}
+    image_sign_ms = (time.perf_counter() - image_sign_started) * 1000
+
     # 응답 객체 생성 및 이미지 서명 URL 처리
     response_started = time.perf_counter()
     response = DiaryListResponse(
-        items=[_diary_response(d, ai_review=reviews_by_diary_id.get(d.id)) for d in items],
+        items=[
+            _diary_response(
+                diary,
+                image_url=image_urls_by_path.get(diary.img_url),
+                ai_review=reviews_by_diary_id.get(diary.id),
+                image_url_resolved=True,
+            )
+            for diary in items
+        ],
         page=page,
         size=size,
         total=total,
@@ -191,17 +211,63 @@ def list_diaries(
 
     logger.info(
         "diary_list_timing page=%s size=%s count=%s "
-        "diary_query_ms=%.1f analysis_query_ms=%.1f "
+        "diary_query_ms=%.1f analysis_query_ms=%.1f image_sign_ms=%.1f "
         "response_build_ms=%.1f endpoint_ms=%.1f",
         page,
         size,
         len(items),
         diary_query_ms,
         analysis_query_ms,
+        image_sign_ms,
         response_build_ms,
         (time.perf_counter() - request_started) * 1000,
     )
     return response
+
+
+@router.get("/calendar", response_model=DiaryCalendarResponse)
+def list_diary_calendar(
+    date_from: date = Query(..., alias="from", description="조회 시작 날짜 (포함)"),
+    date_to: date = Query(..., alias="to", description="조회 종료 날짜 (포함)"),
+    user: User = Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+) -> DiaryCalendarResponse:
+    """달력 표시용: 지정 기간의 날짜·제목·이미지 주소만 조회한다."""
+    if date_from > date_to:
+        raise AppError("INVALID_DATE_RANGE", "조회 시작일은 종료일보다 늦을 수 없습니다.", 422)
+
+    query_started = time.perf_counter()
+    rows = diary_service.list_my_diary_calendar(db, user.id, date_from, date_to)
+    query_ms = (time.perf_counter() - query_started) * 1000
+    image_sign_started = time.perf_counter()
+    try:
+        image_urls_by_path = create_signed_image_urls([row.img_url for row in rows])
+    except StorageError as error:
+        logger.warning("달력 이미지 URL 일괄 발급 실패: %s", type(error).__name__)
+        image_urls_by_path = {}
+    image_sign_ms = (time.perf_counter() - image_sign_started) * 1000
+
+    logger.info(
+        "diary_calendar_timing from=%s to=%s count=%s db_query_ms=%.1f image_sign_ms=%.1f",
+        date_from,
+        date_to,
+        len(rows),
+        query_ms,
+        image_sign_ms,
+    )
+
+    return DiaryCalendarResponse(
+        items=[
+            DiaryCalendarItemResponse(
+                id=row.id,
+                diary_date=row.diary_date,
+                title=row.title,
+                image_url=image_urls_by_path.get(row.img_url),
+            )
+            for row in rows
+        ]
+    )
+
 
 @router.get("/{diary_id}", response_model=DiaryResponse)
 def read_diary(

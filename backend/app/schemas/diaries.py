@@ -76,6 +76,17 @@ class DiaryListResponse(BaseModel):
     total: int
 
 
+class DiaryCalendarItemResponse(BaseModel):
+    id: uuid.UUID
+    diary_date: date
+    title: str | None
+    image_url: str | None = None
+
+
+class DiaryCalendarResponse(BaseModel):
+    items: list[DiaryCalendarItemResponse]
+
+
 # ---------------------------------------------------------------- 그림 상태 (폴링)
 class HelpContact(BaseModel):
     name: str
