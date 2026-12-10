@@ -23,6 +23,18 @@ function fromApiJob(raw) {
     status: raw.status,
     stage: raw.stage,
     updatedAt: raw.updated_at,
+    errorMessage: raw.error_message ?? null,
+    storagePath: raw.storage_path ?? null,
+    imageUrl: raw.image_url ?? null,
+    generationAttempts: raw.generation_attempts ?? 0,
+    apiRetries: raw.api_retries ?? 0,
+    qualityChecked: raw.quality_checked ?? false,
+    qualityPassed: raw.quality_passed ?? null,
+    qualityScore: raw.quality_score ?? null,
+    qualityReport: raw.quality_report ?? null,
+    sceneJson: raw.scene_json ?? null,
+    finalPrompt: raw.final_prompt ?? null,
+    finalWarning: raw.final_warning ?? null,
   };
 }
 

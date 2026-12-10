@@ -32,7 +32,7 @@ export default function ComicGrid({
               onClick={() => setModalIndex(index)}
               aria-haspopup="dialog"
               aria-label={`${getWeekOfMonth(comic.startDate).label} 만화 (${formatDateRange(comic.startDate, comic.endDate)}) 크게 보기`}
-              className="block aspect-square w-full cursor-zoom-in overflow-hidden bg-slide transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
+              className="block aspect-[10/7] w-full cursor-zoom-in overflow-hidden bg-slide transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
             >
               {comic.imageUrl ? (
                 <img src={comic.imageUrl} alt="" className="h-full w-full object-contain" draggable={false} />

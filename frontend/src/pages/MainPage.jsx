@@ -76,7 +76,7 @@ export default function MainPage() {
               전체 보기
             </button>
           </div>
-          <ComicSlider className="aspect-[757/531]" />
+          <ComicSlider className="aspect-[10/7]" />
         </section>
 
         {/* 친구의 일기 */}

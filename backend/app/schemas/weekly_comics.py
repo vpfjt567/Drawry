@@ -7,13 +7,54 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class WeeklyComicAnalysisPanel(BaseModel):
+    panel_number: int = Field(ge=1, le=4)
     event_date: date
-    scene: str = Field(min_length=1, max_length=700)
+    emotion: str = Field(min_length=1, max_length=120)
+    emotion_intensity: int = Field(ge=1, le=5)
+    keywords: list[str] = Field(default_factory=list)
+    characters: list[str] = Field(default_factory=list)
+    location: str = Field(default="unspecified", max_length=120)
+    action: str = Field(min_length=1, max_length=220)
+    mood: str = Field(min_length=1, max_length=120)
 
 
 class WeeklyComicAnalysis(BaseModel):
     summary: str = Field(min_length=1, max_length=300)
     panels: list[WeeklyComicAnalysisPanel] = Field(min_length=4, max_length=4)
+    protagonist_description: str = Field(min_length=1, max_length=160)
+
+
+class WeeklyComicQualityReview(BaseModel):
+    ratio_10_7: bool
+    exactly_four_panels: bool
+    layout_2x2: bool
+    equal_panel_sizes: bool
+    clear_panel_borders: bool
+    theme_consistent: bool
+    protagonist_consistent: bool
+    emotion_and_keywords_match: bool
+    visible_text_or_dates: bool
+    speech_bubbles: bool
+    unsupported_elements: bool
+    score: int = Field(ge=0, le=100)
+    issues: list[str] = Field(default_factory=list, max_length=8)
+
+    @property
+    def passed(self) -> bool:
+        return (
+            self.ratio_10_7
+            and self.exactly_four_panels
+            and self.layout_2x2
+            and self.equal_panel_sizes
+            and self.clear_panel_borders
+            and self.theme_consistent
+            and self.protagonist_consistent
+            and self.emotion_and_keywords_match
+            and not self.visible_text_or_dates
+            and not self.speech_bubbles
+            and not self.unsupported_elements
+            and self.score >= 70
+        )
 
 
 class WeeklyComicRequest(BaseModel):
@@ -45,6 +86,18 @@ class WeeklyComicJobResponse(BaseModel):
     status: str
     stage: str
     updated_at: datetime
+    error_message: str | None = None
+    storage_path: str | None = None
+    image_url: str | None = None
+    generation_attempts: int = 0
+    api_retries: int = 0
+    quality_checked: bool = False
+    quality_passed: bool | None = None
+    quality_score: int | None = None
+    quality_report: dict | None = None
+    scene_json: WeeklyComicAnalysis | None = None
+    final_prompt: str | None = None
+    final_warning: str | None = None
 
 
 class WeeklyComicWeekResponse(BaseModel):

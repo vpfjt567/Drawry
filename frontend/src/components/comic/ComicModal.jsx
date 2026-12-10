@@ -65,7 +65,7 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
 
           {/* 만화 그림 + 이전·다음 주 */}
           {/* 생성된 2×2 한주만화 전체가 잘리지 않도록 정사각형으로 표시한다. */}
-          <div className="relative mt-6 aspect-square overflow-hidden rounded-xl bg-slide">
+          <div className="relative mt-6 aspect-[10/7] overflow-hidden rounded-xl bg-slide">
             {comic.imageUrl ? (
               <img
                 src={comic.imageUrl}

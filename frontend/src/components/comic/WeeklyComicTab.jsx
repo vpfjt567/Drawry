@@ -15,6 +15,8 @@ const STAGE_LABELS = {
   analyzing: '일기 분석 중',
   composing: '장면 구성 중',
   generating: '만화 생성 중',
+  validating: '그림 품질 확인 중',
+  retrying: '품질 개선을 위해 다시 생성 중',
   saving: '저장 중',
   completed: '완료',
 };
@@ -75,7 +77,7 @@ export default function WeeklyComicTab() {
           if (active) setWeek(next);
         } else if (updated.status === 'failed') {
           setWeek((current) => current ? { ...current, job: updated } : current);
-          setError('만화 생성이 완료되지 않았어요. 설정과 연결 상태를 확인한 뒤 다시 시도해 주세요.');
+          setError(updated.errorMessage || '만화 생성이 완료되지 않았어요. 설정과 연결 상태를 확인한 뒤 다시 시도해 주세요.');
         } else {
           setWeek((current) => current ? { ...current, job: updated } : current);
         }

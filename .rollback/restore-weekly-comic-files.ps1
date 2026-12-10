@@ -11,6 +11,8 @@ try {
         'backend/app/main.py',
         'backend/app/models/__init__.py',
         'backend/app/models/weekly_comic.py',
+        'backend/app/services/theme_image_generator.py',
+        'requirements.txt',
         'frontend/src/pages/MyPage.jsx',
         'frontend/src/components/comic/ComicGrid.jsx',
         'frontend/src/components/comic/ComicModal.jsx'
@@ -26,6 +28,9 @@ try {
         'backend/app/api/weekly_comics.py',
         'backend/app/schemas/weekly_comics.py',
         'backend/app/services/weekly_comic_analyzer.py',
+        'backend/app/services/weekly_comic_image.py',
+        'backend/app/services/weekly_comic_image_composer.py',
+        'backend/app/services/weekly_comic_quality.py',
         'backend/app/services/weekly_comic_prompt.py',
         'backend/app/services/weekly_comic_service.py',
         'backend/migrations/versions/20261210_0015_create_weekly_comic_jobs.py',

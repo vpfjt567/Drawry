@@ -2,6 +2,8 @@
 
 import base64
 import os
+import time
+from dataclasses import dataclass
 
 import requests
 from dotenv import load_dotenv
@@ -15,6 +17,25 @@ IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 
 class ThemeGenerationError(RuntimeError):
     """Cloudflare 이미지 생성 오류."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool = False,
+        retry_after: float | None = None,
+        api_retries: int = 0,
+    ):
+        super().__init__(message)
+        self.retryable = retryable
+        self.retry_after = retry_after
+        self.api_retries = api_retries
+
+
+@dataclass(frozen=True)
+class GeneratedImage:
+    image_data_uri: str
+    api_retries: int
 
 
 def _credentials() -> tuple[str, str]:
@@ -38,27 +59,81 @@ def _post_model(model: str, payload: dict, timeout: float) -> dict:
         response.raise_for_status()
         result = response.json()
     except requests.Timeout as error:
-        raise ThemeGenerationError("Cloudflare 요청 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.") from error
+        raise ThemeGenerationError(
+            "Cloudflare 요청 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.",
+            retryable=True,
+        ) from error
     except requests.RequestException as error:
         status = error.response.status_code if error.response is not None else None
         detail = "Cloudflare에 연결하지 못했습니다. 네트워크와 API 설정을 확인해 주세요."
         if status:
             detail = f"Cloudflare API 요청이 실패했습니다 (HTTP {status})."
-        raise ThemeGenerationError(detail) from error
+        retryable = status is None or status in (408, 425) or status >= 500
+        if status == 429:
+            # Rate limit은 재시도할 수 있지만 계정 크레딧/사용량 소진은 반복하지 않는다.
+            try:
+                error_body = error.response.json() if error.response is not None else {}
+                error_text = str(error_body).lower()
+            except (ValueError, TypeError):
+                error_text = ""
+            quota_markers = ("quota", "usage exceeded", "credit", "billing", "payment required")
+            retryable = not any(marker in error_text for marker in quota_markers)
+        retry_after = None
+        if error.response is not None:
+            try:
+                retry_after = float(error.response.headers.get("Retry-After", "")) or None
+            except (TypeError, ValueError):
+                retry_after = None
+        raise ThemeGenerationError(detail, retryable=retryable, retry_after=retry_after) from error
     except (ValueError, TypeError) as error:
-        raise ThemeGenerationError("Cloudflare 응답을 JSON으로 읽지 못했습니다.") from error
+        raise ThemeGenerationError("Cloudflare 응답을 JSON으로 읽지 못했습니다.", retryable=True) from error
 
     if not isinstance(result, dict) or result.get("success") is False:
         raise ThemeGenerationError("Cloudflare가 요청을 처리하지 못했습니다. 계정 권한과 모델 설정을 확인해 주세요.")
     return result
 
 
-def generate_image(prompt: str) -> str:
+def generate_image_with_retries(prompt: str, max_retries: int = 2) -> GeneratedImage:
     if not prompt.strip():
         raise ValueError("이미지 생성 프롬프트가 비어 있습니다.")
     if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
         raise ValueError(f"이미지 프롬프트는 {MAX_IMAGE_PROMPT_LENGTH}자를 넘을 수 없습니다.")
 
+    api_retries = 0
+    for attempt in range(max_retries + 1):
+        try:
+            payload = _post_model(IMAGE_MODEL, {"prompt": prompt, "steps": 4}, timeout=120.0)
+            result = payload.get("result")
+            image = result.get("image") if isinstance(result, dict) else None
+            if not isinstance(image, str) or not image:
+                raise ThemeGenerationError("Cloudflare 이미지 응답에 그림 데이터가 없습니다.", retryable=True)
+            try:
+                base64.b64decode(image, validate=True)
+            except (ValueError, TypeError) as error:
+                raise ThemeGenerationError(
+                    "Cloudflare 이미지 응답의 데이터 형식이 올바르지 않습니다.", retryable=True
+                ) from error
+            return GeneratedImage(f"data:image/jpeg;base64,{image}", api_retries)
+        except ThemeGenerationError as error:
+            if not error.retryable or attempt >= max_retries:
+                raise ThemeGenerationError(
+                    str(error),
+                    retryable=error.retryable,
+                    retry_after=error.retry_after,
+                    api_retries=api_retries,
+                ) from error
+            delay = error.retry_after if error.retry_after is not None else min(2 ** attempt, 8)
+            time.sleep(max(0.0, min(delay, 20.0)))
+            api_retries += 1
+    raise ThemeGenerationError("Cloudflare 이미지 생성 재시도를 완료하지 못했습니다.")
+
+
+def generate_image(prompt: str) -> str:
+    """기존 이미지 생성 호출부는 이전과 같이 단일 요청을 사용한다."""
+    if not prompt.strip():
+        raise ValueError("이미지 생성 프롬프트가 비어 있습니다.")
+    if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
+        raise ValueError(f"이미지 프롬프트는 {MAX_IMAGE_PROMPT_LENGTH}자를 넘을 수 없습니다.")
     payload = _post_model(IMAGE_MODEL, {"prompt": prompt, "steps": 4}, timeout=120.0)
     result = payload.get("result")
     image = result.get("image") if isinstance(result, dict) else None
