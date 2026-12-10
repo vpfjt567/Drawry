@@ -29,23 +29,24 @@ CONTEXT_MESSAGE_LIMIT = 30
 HISTORY_MESSAGE_LIMIT = 100
 KST = ZoneInfo("Asia/Seoul")
 DIARY_OFFER_PATTERN = re.compile(
-    r"(?:일기|기록).{0,24}(?:작성|쓰|적|남기).{0,24}(?:할래|해볼|해보|까요|볼까|볼래|원해|어때)"
-    r"|(?:써|적어|남겨).{0,16}(?:볼래|볼까요|보는 건 어때|보는 게 어때)"
+    r"(?:일기|기록).{0,24}(?:작성|쓰|써|적|남기|남겨).{0,24}(?:할래|해볼|해보|까요|볼까|볼래|원해|어때)"
+    r"|(?:써|적어|남겨).{0,16}(?:볼까|볼래|볼까요|보는 건 어때|보는 게 어때)"
 )
 DIARY_WRITE_REQUEST_PATTERN = re.compile(
-    r"(?:일기|기록).{0,16}(?:쓰고\s*싶|작성하고\s*싶|쓰려|작성하려|적고\s*싶|남기고\s*싶|써줘|작성해줘|적어줘|남겨줘|작성해볼래|써볼래|기록해줘)"
+    r"(?:일기|기록).{0,16}(?:쓰고\s*싶|작성하고\s*싶|쓰려|작성하려|적고\s*싶|남기고\s*싶|써줘|작성해줘|적어줘|남겨줘|작성해볼래|써볼래|기록해줘|(?:써|쓰|작성|적|남기).{0,8}(?:보고\s*싶|보려|볼래|볼까|해볼래|해볼까|할래|할까|가능|수\s*있))"
 )
-DIARY_DRAFT_PATTERN = re.compile(
-    r"(?:일기|기록).{0,32}(?:이렇게|초안|적어보|써보|작성해)|(?:이렇게|초안).{0,20}(?:일기|기록)"
-)
+FUTURE_DATE_PATTERN = re.compile(r"내일|모레|다음\s*(?:주|달)|미래(?:의)?\s*(?:일기|기록)")
+DIARY_DRAFT_BLOCK_PATTERN = re.compile(r"(?ms)^\s*---+\s*\n(.*?)^\s*---+\s*$")
+MIN_DIARY_DRAFT_CHARS = 100
+MIN_DIARY_DRAFT_SENTENCES = 3
 AFFIRMATIVE_PATTERN = re.compile(
     r"^(?:응|응응|어|ㅇㅇ|ㅇㅋ|ㅇㅋㅇㅋ|네|그래|좋아|좋지|그럴게|쓸게|작성할게|부탁해|해줘|해볼게)[.!?~\s]*$"
 )
 
 
-def _parse_event_date(value: str, today: date) -> date | None:
+def _parse_event_date(value: str, today: date, *, prefer_future: bool = False) -> date | None:
     """Parse explicit Korean/ISO dates and common relative-day phrases."""
-    relative_days = (("그저께", 2), ("그제", 2), ("어제", 1), ("오늘", 0))
+    relative_days = (("내일모레", -2), ("모레", -2), ("내일", -1), ("그저께", 2), ("그제", 2), ("어제", 1), ("오늘", 0))
     for phrase, days_ago in relative_days:
         if phrase in value:
             return today - timedelta(days=days_ago)
@@ -71,8 +72,9 @@ def _parse_event_date(value: str, today: date) -> date | None:
             candidate = date(today.year, month, day)
         except ValueError:
             return None
-        # 이야기한 날짜가 올해 아직 오지 않았다면 가장 최근의 과거 날짜로 본다.
-        if candidate > today:
+        # Ambiguous month/day references usually mean the most recent past date.
+        # For an explicit diary-writing request, preserve an upcoming date so it can be rejected.
+        if candidate > today and not prefer_future:
             try:
                 candidate = date(today.year - 1, month, day)
             except ValueError:
@@ -85,10 +87,27 @@ def _conversation_event_date(messages, today: date) -> date | None:
     for message in reversed(messages):
         if message.role != "user":
             continue
-        parsed = _parse_event_date(message.content, today)
+        parsed = _parse_event_date(message.content, today, prefer_future=True)
         if parsed:
             return parsed
     return None
+
+
+def _has_diary_draft(reply: str) -> bool:
+    match = DIARY_DRAFT_BLOCK_PATTERN.search(reply)
+    if not match:
+        return False
+
+    draft_content = re.sub(
+        r"(?m)^\s*(?:\*\*|__)?\s*\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*(?:\*\*|__)?\s*$",
+        "",
+        match.group(1),
+    ).strip()
+    sentence_count = len(re.findall(r"[.!?。！？]", draft_content))
+    return (
+        len(draft_content) >= MIN_DIARY_DRAFT_CHARS
+        and sentence_count >= MIN_DIARY_DRAFT_SENTENCES
+    )
 
 
 def get_latest_chat_history(db: Session, user_id: uuid.UUID) -> ChatHistoryResponse:
@@ -198,11 +217,17 @@ def create_chat_response(
         and AFFIRMATIVE_PATTERN.match(content.lower())
     )
     direct_write_request = bool(DIARY_WRITE_REQUEST_PATTERN.search(content))
-    current_message_date = _parse_event_date(content, today_kst)
+    current_message_date = _parse_event_date(
+        content,
+        today_kst,
+        prefer_future=bool(direct_write_request or DIARY_OFFER_PATTERN.search(content)),
+    )
     prior_diary_request_date = None
     for message in reversed(previous_messages[-10:]):
         if message.role == "user" and DIARY_WRITE_REQUEST_PATTERN.search(message.content):
-            prior_diary_request_date = _parse_event_date(message.content, today_kst)
+            prior_diary_request_date = _parse_event_date(
+                message.content, today_kst, prefer_future=True
+            )
             if prior_diary_request_date:
                 break
     refers_to_prior_event = any(
@@ -211,6 +236,29 @@ def create_chat_response(
     event_date = current_message_date or prior_diary_request_date
     if event_date is None and (affirmative_to_offer or (direct_write_request and refers_to_prior_event)):
         event_date = _conversation_event_date(context_messages[:-1], today_kst)
+
+    requests_future_diary = bool(
+        direct_write_request
+        or affirmative_to_offer
+        or DIARY_OFFER_PATTERN.search(content)
+    ) and bool(
+        (event_date and event_date > today_kst)
+        or FUTURE_DATE_PATTERN.search(content)
+    )
+    if requests_future_diary:
+        target_date = (
+            f"{event_date.year}년 {event_date.month}월 {event_date.day}일"
+            if event_date
+            else "그 날짜"
+        )
+        reply = (
+            f"{target_date}은 아직 지나지 않은 날이라 일기를 미리 작성할 수 없어. "
+            "그날이 지난 뒤 실제 있었던 일을 들려주면 함께 일기로 정리해줄게."
+        )
+        db.add(ChatMessage(conversation_id=conversation.id, role="assistant", content=reply))
+        db.commit()
+        return ChatResponse(conversation_id=conversation.id, reply=reply, actions=[])
+
     existing_event_diary = None
     if event_date:
         existing_event_diary = db.scalar(
@@ -248,7 +296,14 @@ def create_chat_response(
         f"현재 사용자가 일기를 작성한 날짜: {diary_dates_text}\n"
         "사용자가 본인의 실제 과거 경험을 이야기하거나 chat_messages에 저장된 앞선 대화에서 "
         "특정 날짜의 일을 회상할 때, 날짜가 현재 날짜와 대화 맥락으로 분명하게 판단되면 위 일기 날짜 목록을 확인하세요. "
-        "그 날짜가 목록에 없으면 먼저 사용자의 이야기에 자연스럽게 답한 뒤, 해당 날짜의 일기를 작성할지 물어보세요. "
+        "그 날짜가 목록에 없으면 사용자가 공유한 구체적인 경험이 충분한지 판단하세요. "
+        "충분하면 사용자가 말한 사실만으로 1인칭 일기 초안을 먼저 작성하고, 바로 그 답변에서 작성 의사를 물어보세요. "
+        "사건 한 가지나 '하루 종일 교육을 들어 피곤했다' 같은 한 문장만 들은 상태는 초안을 쓰기에 충분하지 않습니다. "
+        "일기의 내용이 되려면 구체적으로 무슨 일이 있었는지, 그중 기억에 남는 장면이나 이유, 사용자가 직접 말한 생각·감정이 드러나야 합니다. "
+        "이 중 빠진 정보가 있으면 한 번에 한 가지를 묻는 후속 질문으로 대화를 이어가고, 답을 들은 뒤 필요한 정보가 모였는지 다시 판단하세요. 감정이나 사건을 추측해 채우지 마세요. "
+        "충분한 정보가 모인 초안은 최소 3문장, 100자 이상으로 작성하세요. 단, 분량을 채우려고 사실을 지어내지 마세요. "
+        "초안은 반드시 다음 형식으로 작성하세요: 구분선(---) 한 줄, 다음 줄에 **YYYY년 M월 D일**, 그 아래 일기 본문, 마지막에 구분선(---) 한 줄. "
+        "구체적인 내용이 부족하거나 사실을 지어내야만 초안을 쓸 수 있다면 작성 제안이나 초안을 만들지 말고, 경험을 더 알 수 있는 질문을 이어가세요. "
         "그 날짜에 이미 일기가 있으면 중복 작성을 권하지 마세요. 날짜를 판단할 수 없거나 가정·창작·일반적인 이야기는 일기 작성을 권하지 마세요. "
         "사용자가 작성하겠다고 해도 실제 페이지 이동이나 저장을 했다고 말하지 말고, 작성할지 묻는 데 그치세요. "
         "일기 작성을 권할 때는 '그날의 일기를 작성해볼래?'처럼 작성 의사가 분명한 질문으로 말하세요. "
@@ -325,7 +380,7 @@ def create_chat_response(
 
     # 모델이 대화 문맥에서 날짜를 추론해 답변/작성 제안에 명시했으면 그 날짜도 액션에 사용한다.
     if event_date is None and DIARY_OFFER_PATTERN.search(reply):
-        event_date = _parse_event_date(reply, today_kst)
+        event_date = _parse_event_date(reply, today_kst, prefer_future=True)
         if event_date:
             existing_event_diary = db.scalar(
                 select(Diary).where(
@@ -334,12 +389,26 @@ def create_chat_response(
                 )
             )
 
-    is_diary_draft = bool(DIARY_DRAFT_PATTERN.search(reply))
+    has_draft_block = bool(DIARY_DRAFT_BLOCK_PATTERN.search(reply))
+    is_diary_draft = _has_diary_draft(reply)
+    if (
+        not existing_event_diary
+        and not is_diary_draft
+        and (has_draft_block or DIARY_OFFER_PATTERN.search(reply))
+    ):
+        reply = (
+            "그날의 모습을 일기에 잘 담고 싶어서 조금 더 물어볼게. "
+            "그날 있었던 일 중 가장 기억에 남는 순간은 뭐였어?"
+        )
+
     wants_diary_action = bool(
-        direct_write_request
-        or affirmative_to_offer
-        or DIARY_OFFER_PATTERN.search(reply)
-        or (is_diary_draft and prior_diary_request_date)
+        is_diary_draft
+        and (
+            direct_write_request
+            or affirmative_to_offer
+            or DIARY_OFFER_PATTERN.search(reply)
+            or prior_diary_request_date
+        )
     )
     actions: list[ChatAction] = []
     matching_diaries = emotion_matches if emotion_search else diary_matches

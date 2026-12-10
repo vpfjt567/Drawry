@@ -30,7 +30,7 @@ const primaryClass =
  * - 수정(diary 있음): 그림이 생성된 뒤의 화면 그대로 시작
  * - 오른쪽 위 날짜 선택: 일기 있는 날 → 그 일기 수정 / 없는 날 → 일기 쓰기
  */
-export default function DiaryEditor({ date, diary = null }) {
+export default function DiaryEditor({ date, diary = null, initialContent = '' }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const showAlert = useAlert();
@@ -39,7 +39,7 @@ export default function DiaryEditor({ date, diary = null }) {
 
   const isEdit = Boolean(diary);
   const [title, setTitle] = useState(diary?.title ?? '');
-  const [content, setContent] = useState(diary?.content ?? '');
+  const [content, setContent] = useState(diary?.content ?? initialContent);
   // 공개 여부 (백엔드 visibility). 시안 기준 새 일기는 스위치 꺼짐 = 친구 공개로 시작
   const [visibility, setVisibility] = useState(diary?.visibility ?? true);
   const [imageUrl, setImageUrl] = useState(diary?.imageUrl ?? null);

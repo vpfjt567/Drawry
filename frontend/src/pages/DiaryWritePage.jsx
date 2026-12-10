@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getDiaryImageUsage } from '../api/diaryApi.js';
 import { useAlert } from '../components/AlertDialog.jsx';
 import DiaryEditor from '../components/diary/DiaryEditor.jsx';
@@ -16,6 +16,7 @@ import { addDays, isFuture, isValidDateKey, todayKey } from '../utils/date.js';
  */
 export default function DiaryWritePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const showAlert = useAlert();
   const [searchParams] = useSearchParams();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
@@ -98,7 +99,7 @@ export default function DiaryWritePage() {
   return (
     <MainLayout>
       {/* key 고정: 쓰기 중 날짜만 바꾸면 입력한 내용이 유지된다 */}
-      <DiaryEditor key="new" date={requested} />
+      <DiaryEditor key="new" date={requested} initialContent={location.state?.draftContent ?? ''} />
     </MainLayout>
   );
 }

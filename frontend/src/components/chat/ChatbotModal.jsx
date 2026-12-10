@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getLatestChatHistory, sendChatMessage } from '../../api/chatApi.js';
+import { todayKey } from '../../utils/date.js';
 import { BotIcon } from '../icons.jsx';
+
+function extractDiaryDraft(reply) {
+  const draftBlock = reply.match(/(?:^|\n)\s*---+\s*\n([\s\S]*?)\n\s*---+\s*(?:\n|$)/);
+  if (!draftBlock) return '';
+
+  return draftBlock[1]
+    .split('\n')
+    .filter((line) => !/^\s*(?:\*\*|__)?\s*\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*(?:\*\*|__)?\s*$/.test(line))
+    .join('\n')
+    .trim();
+}
 
 export default function ChatbotModal({ onClose }) {
   const navigate = useNavigate();
@@ -84,15 +96,16 @@ export default function ChatbotModal({ onClose }) {
     }
   }
 
-  function handleAction(action) {
+  function handleAction(action, reply = '') {
     onClose();
     if (action.type === 'open_diary' && action.diary_id) {
       navigate(`/diary/${action.diary_id}`);
     } else if (action.type === 'write_diary') {
-      const targetDate = action.diary_date
-        ? `?date=${encodeURIComponent(action.diary_date)}`
-        : '';
-      navigate(`/diary/new${targetDate}`);
+      const targetDate = `?date=${encodeURIComponent(action.diary_date || todayKey())}`;
+      const draftContent = extractDiaryDraft(reply);
+      navigate(`/diary/new${targetDate}`, {
+        state: draftContent ? { draftContent } : undefined,
+      });
     }
   }
 
@@ -159,7 +172,7 @@ export default function ChatbotModal({ onClose }) {
                             type="button"
                             className="message-action-button"
                             key={`${action.type}-${action.diary_id ?? index}`}
-                            onClick={() => handleAction(action)}
+                            onClick={() => handleAction(action, message.content)}
                           >
                             {action.label}
                           </button>
