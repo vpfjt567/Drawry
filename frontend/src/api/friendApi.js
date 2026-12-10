@@ -92,3 +92,8 @@ export async function getFriendDiary(friendId, diaryId) {
   const { data } = await client.get(`/friends/${friendId}/diaries/${diaryId}`);
   return fromApiDiary(data);
 }
+
+/** 친구 끊기 (204). 친구가 아니면 404 FRIEND_NOT_FOUND */
+export async function removeFriend(userId) {
+  await client.delete(`/friends/${userId}`);
+}

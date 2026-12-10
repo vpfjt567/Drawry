@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getDiaryImageUsage } from '../api/diaryApi.js';
 import { listFriends } from '../api/friendApi.js';
-import { useAlert } from '../components/AlertDialog.jsx';
 import WeeklyComicTab from '../components/comic/WeeklyComicTab.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { SettingsIcon } from '../components/icons.jsx';
@@ -29,7 +28,7 @@ const TABS = [
  * 친구 마이페이지도 ProfileCard·ProfileTabs·DiaryCalendar·ComicGrid를 같이 쓴다.
  */
 export default function MyPage() {
-  const showAlert = useAlert();
+  const navigate = useNavigate();
   const name = useSelector(selectDisplayName);
   const { diaries, status, error, loaded, retry } = useMyDiaries();
   const { write } = useWriteDiary(diaries);
@@ -51,8 +50,6 @@ export default function MyPage() {
     };
   }, []);
 
-  const notReady = (message) => showAlert({ title: '준비 중이에요', message });
-
   return (
     <MainLayout>
       <div className="mx-auto max-w-[920px]">
@@ -68,8 +65,8 @@ export default function MyPage() {
             </Link>
           }
           stats={[
-            // 친구 목록 화면은 시안이 따로 있어 아직 "준비 중"
-            { label: '친구', value: friendCount ?? '–', onClick: () => notReady('친구 목록은 곧 만나볼 수 있어요.') },
+            // 누르면 친구 목록 (/mypage/friends)
+            { label: '친구', value: friendCount ?? '–', onClick: () => navigate('/mypage/friends') },
             { label: '토큰', value: tokens ?? '–' },
           ]}
         />

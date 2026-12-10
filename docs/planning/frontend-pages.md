@@ -112,6 +112,7 @@ frontend/
         ├── MainPage.jsx       # / (메인)
         ├── MyPage.jsx         # /mypage (나의 마이페이지)
         ├── AccountSettingsPage.jsx # /mypage/settings (계정 설정)
+        ├── FriendListPage.jsx # /mypage/friends (친구 목록)
         ├── DiaryWritePage.jsx # /diary/new (일기 쓰기), /diary/:id/edit (일기 수정)
         └── DiaryDetailPage.jsx # /diary/:id (일기 상세)
 ```
@@ -128,6 +129,7 @@ frontend/
 | `/diary/:diaryId/edit` | DiaryEditPage | O | 일기 수정. 없는 일기면 `/`로 이동 |
 | `/mypage` | MyPage | O | 나의 마이페이지 (`?tab=comics`: 주간 만화 탭) |
 | `/mypage/settings` | AccountSettingsPage | O | 계정 설정 (기본 정보·테마 수정) |
+| `/mypage/friends` | FriendListPage | O | 친구 목록 (친구 삭제) |
 | 그 외 | - | - | `/`로 이동 |
 
 ### 1-5. 디자인 토큰 (`src/index.css`)
@@ -423,7 +425,7 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 
 ### 3-7. 준비 중 기능 (누르면 "준비 중이에요" 알림창)
 
-- 마이페이지의 친구 수(→ 친구 목록) (4-7)
+- 친구 목록에서 친구 닉네임 (→ 친구 마이페이지, 4-9)
 - 친구의 일기 항목, 한주 만화 전체 보기 (친구의 일기 전체 보기는 갈 페이지가 없어 삭제)
 - 챗봇 버튼
 - 로그아웃은 실제로 동작 (Supabase 로그아웃 → `/login`)
@@ -585,7 +587,7 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 
 - 오른쪽 메뉴 "마이페이지"를 누르면 이동. 마이페이지에 있을 때 메뉴에 선택 표시(배경색)
 - 이름: `selectDisplayName` (site_name 우선)
-- 친구 수: `GET /friends` 개수. 누르면 친구 목록 → 시안이 따로 있어 지금은 "준비 중" 알림창
+- 친구 수: `GET /friends` 개수. 누르면 친구 목록(`/mypage/friends`, 4-9)
 - 토큰: 오늘 남은 그림 생성 횟수 (`GET /diaries/image-usage`의 `remaining`). 불러오기 전·실패 시 `–`
 - 계정 설정: 누르면 `/mypage/settings` (4-8)
 - 달력: `DiaryCalendar size="large"`. 메인 달력과 동작이 같음 (일기 있는 날 → 상세, 오늘·지난날 → 일기 쓰기, 미래 → 알림창). 메인과 달리 선택 테두리는 없음
@@ -625,6 +627,23 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - 회원 탈퇴: 확인창("정말 탈퇴할까요?", [취소] [탈퇴하기]) → `DELETE /users/me` → 이 브라우저 로그아웃(`signOut({ scope: 'local' })`) → 로그인 화면 + "탈퇴했어요" 알림창. 실패하면 "탈퇴하지 못했어요"
   - 계정·프로필·일기가 모두 영구 삭제됨. 백엔드 TODO: 그림 파일(Storage) 삭제는 그림 기능이 생기면 추가 예정
 
+## 4-9. 친구 목록 (`/mypage/friends`)
+
+```
+ < 친구 목록 5
+ ┌──────────────────────────────────┐
+ │ 서연                     친구 삭제 │
+ │ 민준                     친구 삭제 │  ← 마우스를 올리면 배경색 + 밑줄
+ └──────────────────────────────────┘
+```
+
+- 마이페이지의 친구 수를 누르면 이동, 왼쪽 위 `<`는 마이페이지로
+- 목록: `GET /friends`. 제목 옆 숫자 = 친구 수
+- 이름은 **드루어리 닉네임(site_name)만** 표시 (시안의 `#qwmzbtrpla` 같은 코드는 표시하지 않음). 닉네임을 정하기 전이면 "닉네임 설정 전"
+- 친구 삭제: 확인창("친구를 삭제할까요? / OO님과 더 이상 서로의 일기를 볼 수 없어요.", [취소] [삭제하기]) → `DELETE /friends/{user_id}` → 목록에서 빼고 숫자도 줄어듦. 실패하면 "삭제하지 못했어요"
+- 닉네임을 누르면 친구 마이페이지로 갈 예정 → 아직 없어서 "준비 중" 알림창
+- 친구가 없으면 "아직 친구가 없어요. 오른쪽 메뉴의 친구 추가에서 닉네임으로 친구를 찾아보세요."
+
 ## 5. 남은 작업 / 요청 사항
 
 ### 프런트엔드
@@ -636,7 +655,7 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - [x] 친구 추가 팝업 (4-6)
 - [x] 나의 마이페이지 (4-7)
 - [x] 계정 설정 화면 (4-8)
-- [ ] 친구 목록 화면 (시안 따로 있음)
+- [x] 친구 목록 화면 (4-9)
 - [x] 회원 탈퇴 (4-8)
 - [ ] 친구 마이페이지 (`/friends/:id`, 4-7의 공용 부품 재사용), 챗봇 화면
 - [x] 가입 설정 화면 (2-1)
