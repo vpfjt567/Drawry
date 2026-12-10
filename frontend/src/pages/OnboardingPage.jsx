@@ -103,7 +103,7 @@ export default function OnboardingPage() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="mt-10 w-full max-w-[1010px] rounded-[24px] border border-line bg-card px-5 py-9 shadow-[0_8px_30px_rgba(91,62,46,0.08)] sm:px-[64px] sm:py-[60px]"
+          className="mt-10 w-full max-w-[820px] rounded-[24px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11"
         >
           {/* 1 기본 정보 */}
           <Section step={1} title="기본 정보">

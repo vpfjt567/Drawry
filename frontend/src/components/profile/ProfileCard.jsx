@@ -4,19 +4,24 @@
  *                                        친구   토큰
  * - action: 이름 옆에 둘 버튼 (나: 계정 설정, 친구: 없음)
  * - stats: [{ label, value, onClick? }] — onClick이 있으면 버튼으로 (예: 친구 → 친구 목록)
+ * - trailing: 오른쪽 끝에 둘 요소 (친구 마이페이지: "✓ 친구" 표시)
  */
-export default function ProfileCard({ name, action = null, stats = [] }) {
+export default function ProfileCard({ name, action = null, stats = [], trailing = null }) {
   return (
     <section
       aria-label="프로필"
-      className="flex flex-col gap-5 rounded-[20px] border border-line bg-card px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-10 sm:py-8"
+      // trailing만 있으면(친구 마이페이지) 모바일에서도 이름과 한 줄
+      className={`flex gap-5 rounded-[20px] border border-line bg-card px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-10 sm:py-8 ${
+        trailing && stats.length === 0 ? 'flex-row items-center justify-between' : 'flex-col'
+      }`}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
         <h1 className="min-w-0 break-all font-serif text-[28px] font-bold text-ink sm:text-[32px]">{name}</h1>
         {action}
       </div>
+      {trailing}
       {stats.length > 0 && (
-        <ul className="flex shrink-0 items-center divide-x divide-line">
+        <ul className="flex shrink-0 items-center self-end divide-x divide-line sm:self-auto">
           {stats.map((stat) => (
             <Stat key={stat.label} {...stat} />
           ))}

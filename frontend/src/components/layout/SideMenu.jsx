@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useMatch } from 'react-router-dom';
 import { signOut } from '../../api/supabaseClient.js';
 import { selectDisplayName, selectEmail } from '../../store/authSlice.js';
 import { useAlert } from '../AlertDialog.jsx';
@@ -16,6 +16,7 @@ export default function SideMenu() {
   const showAlert = useAlert();
   const displayName = useSelector(selectDisplayName);
   const email = useSelector(selectEmail);
+  const onFriendPage = Boolean(useMatch('/friends/:friendId'));
   const [signingOut, setSigningOut] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
 
@@ -70,7 +71,10 @@ export default function SideMenu() {
             {/* 지금 마이페이지면 배경색으로 선택 표시 */}
             <NavLink
               to="/mypage"
-              className={({ isActive }) => `${itemClass} ${isActive ? 'bg-slide font-bold hover:bg-slide' : ''}`}
+              // 친구 마이페이지(/friends/:id)도 마이페이지 › 친구 목록에서 들어가므로 같이 표시
+              className={({ isActive }) =>
+                `${itemClass} ${isActive || onFriendPage ? 'bg-slide font-bold hover:bg-slide' : ''}`
+              }
             >
               <UserIcon />
               마이페이지
