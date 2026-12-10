@@ -72,7 +72,11 @@ function AlertDialog({ dialog, onClose }) {
       className="app-dialog m-auto w-[calc(100%-32px)] max-w-[360px] rounded-[20px] border border-line bg-card p-0 text-ink shadow-[0_12px_40px_rgba(59,42,32,0.18)]"
       aria-labelledby="alert-title"
       aria-describedby="alert-message"
-      onClose={() => onClose(false)} // Esc로 닫힌 경우
+      // Esc로 닫힌 경우. 확인창을 닫자마자 다른 알림창을 띄우면(예: 탈퇴하기 → "탈퇴했어요")
+      // 늦게 도착한 close 이벤트가 새 알림창을 닫지 않도록, 실제로 닫혀 있을 때만 처리
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose(false);
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose(false); // 바깥(배경) 클릭
       }}

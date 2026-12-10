@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getDiaryImageUsage } from '../api/diaryApi.js';
 import { listFriends } from '../api/friendApi.js';
 import { useAlert } from '../components/AlertDialog.jsx';
@@ -59,14 +59,13 @@ export default function MyPage() {
         <ProfileCard
           name={name}
           action={
-            <button
-              type="button"
-              onClick={() => notReady('계정 설정은 곧 만나볼 수 있어요.')}
+            <Link
+              to="/mypage/settings"
               className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-[15px] text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown"
             >
               <SettingsIcon className="h-[18px] w-[18px]" />
               계정 설정
-            </button>
+            </Link>
           }
           stats={[
             // 친구 목록 화면은 시안이 따로 있어 아직 "준비 중"

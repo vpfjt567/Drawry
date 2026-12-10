@@ -59,6 +59,8 @@ frontend/
     │   ├── friendApi.js       # 친구: 찾기·요청·목록
     │   └── diaryApi.js        # 일기: /diaries (나의 일기 목록·조회·저장·수정)
     ├── hooks/
+    │   ├── useSiteNameCheck.js # 닉네임 형식·중복 확인 (가입 설정·계정 설정)
+    │   ├── useStyleOptions.js # 글씨체·그림체 목록
     │   ├── useMyDiaries.js    # 나의 일기 목록 (처음 쓰는 화면에서 한 번 불러옴)
     │   ├── useWriteDiary.js   # 일기 쓰기로 이동 (미래 날짜·이미 쓴 날·그림 생성 횟수 확인)
     │   └── useReturnTo.js     # 일기 화면에서 돌아갈 곳 (메인·마이페이지)
@@ -72,6 +74,7 @@ frontend/
     │   └── diarySlice.js      # 일기 목록, 선택한 날짜/일기 (달력 ↔ 슬라이드 연동)
     ├── components/
     │   ├── AuthListener.jsx   # Supabase 로그인 상태 → Redux 반영
+    │   ├── ScrollToTop.jsx    # 다른 화면으로 이동하면 맨 위로 (뒤로 가기는 제외)
     │   ├── ProtectedRoute.jsx # 로그인 필요한 페이지 보호, 가입 설정 전이면 /onboarding 으로
     │   ├── LoadingScreen.jsx  # 로딩 화면
     │   ├── AlertDialog.jsx    # 알림창 (AlertProvider, useAlert)
@@ -89,6 +92,8 @@ frontend/
     │   ├── comic/
     │   │   ├── ComicModal.jsx  # 한주 만화 팝업 (메인·마이페이지 공용)
     │   │   └── ComicGrid.jsx   # 한주 만화 모아 보기 (마이페이지 주간 만화 탭)
+    │   ├── account/
+    │   │   └── AccountFields.jsx # 닉네임·태어난 해·성별·글씨체·그림체 입력 (가입 설정·계정 설정 공용)
     │   ├── profile/
     │   │   ├── ProfileCard.jsx # 마이페이지 프로필 카드 (나·친구 공용)
     │   │   └── ProfileTabs.jsx # 마이페이지 탭
@@ -106,6 +111,7 @@ frontend/
         ├── OnboardingPage.jsx # /onboarding (가입 설정)
         ├── MainPage.jsx       # / (메인)
         ├── MyPage.jsx         # /mypage (나의 마이페이지)
+        ├── AccountSettingsPage.jsx # /mypage/settings (계정 설정)
         ├── DiaryWritePage.jsx # /diary/new (일기 쓰기), /diary/:id/edit (일기 수정)
         └── DiaryDetailPage.jsx # /diary/:id (일기 상세)
 ```
@@ -121,6 +127,7 @@ frontend/
 | `/diary/:diaryId` | DiaryDetailPage | O | 일기 상세 (제목·본문·그림·오늘의 코멘트, 수정하기·삭제하기). 없는 일기면 `/`로 이동 |
 | `/diary/:diaryId/edit` | DiaryEditPage | O | 일기 수정. 없는 일기면 `/`로 이동 |
 | `/mypage` | MyPage | O | 나의 마이페이지 (`?tab=comics`: 주간 만화 탭) |
+| `/mypage/settings` | AccountSettingsPage | O | 계정 설정 (기본 정보·테마 수정) |
 | 그 외 | - | - | `/`로 이동 |
 
 ### 1-5. 디자인 토큰 (`src/index.css`)
@@ -416,7 +423,7 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 
 ### 3-7. 준비 중 기능 (누르면 "준비 중이에요" 알림창)
 
-- 마이페이지의 계정 설정, 친구 수(→ 친구 목록) (4-7)
+- 마이페이지의 친구 수(→ 친구 목록) (4-7)
 - 친구의 일기 항목, 한주 만화 전체 보기 (친구의 일기 전체 보기는 갈 페이지가 없어 삭제)
 - 챗봇 버튼
 - 로그아웃은 실제로 동작 (Supabase 로그아웃 → `/login`)
@@ -580,7 +587,7 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - 이름: `selectDisplayName` (site_name 우선)
 - 친구 수: `GET /friends` 개수. 누르면 친구 목록 → 시안이 따로 있어 지금은 "준비 중" 알림창
 - 토큰: 오늘 남은 그림 생성 횟수 (`GET /diaries/image-usage`의 `remaining`). 불러오기 전·실패 시 `–`
-- 계정 설정: 시안이 따로 있어 지금은 "준비 중" 알림창
+- 계정 설정: 누르면 `/mypage/settings` (4-8)
 - 달력: `DiaryCalendar size="large"`. 메인 달력과 동작이 같음 (일기 있는 날 → 상세, 오늘·지난날 → 일기 쓰기, 미래 → 알림창). 메인과 달리 선택 테두리는 없음
 - 일기 쓰기 확인(미래 날짜·이미 쓴 날·그림 생성 횟수)은 메인과 같이 `useWriteDiary` 훅을 씀
 - 마이페이지 달력에서 연 일기 상세·쓰기·수정 화면은 **뒤로·취소·저장·삭제 후 마이페이지로 돌아옴** (메인에서 열면 메인으로). 열 때 `navigate(..., { state: { from } })`로 돌아갈 주소를 넘기고, `useReturnTo` 훅이 읽음. 상세 → 수정으로 넘어가도 유지
@@ -589,6 +596,34 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - **친구 마이페이지와 공용 부품**: `ProfileCard`(이름·옆 버튼·숫자들), `ProfileTabs`, `DiaryCalendar`, `ComicGrid`
   - 친구 쪽 차이(시안): 위에 "< 친구 목록", 계정 설정·토큰 없음, 탭 이름 "일기", 오늘 칸 "+" 없음, 빈 칸은 연한 실선
   - 친구 API: `GET /friends/{id}/diaries`, `GET /friends/{id}/diaries/{diary_id}` (있음). 친구 한 명의 프로필만 주는 API는 없음 → 친구 목록에서 찾거나 백엔드에 요청
+
+## 4-8. 계정 설정 (`/mypage/settings`)
+
+```
+ < 계정 설정
+ ┌ 계정 정보 (보기만) ──────────────┐
+ │ 로그인 방식 / 이메일 / 가입일        │
+ ├ 기본 정보 (수정) ────────────────┤
+ │ 닉네임 (n/10)  태어난 해  성별       │
+ ├ 테마 (수정) ─────────────────────┤
+ │ 일기 글씨체 4개 / 그림체 5개          │
+ │                    [변경 사항 저장] │
+ └──────────────────────────────────┘
+                              회원 탈퇴
+```
+
+- 마이페이지 [계정 설정] 버튼으로 이동, 왼쪽 위 `<`는 마이페이지로. 오른쪽 메뉴는 마이페이지가 선택된 채로
+- 계정 정보 (보기만)
+  - 아이디: 시안에는 있지만 **뺌** (소셜 로그인이라 사용자가 만든 아이디가 없음)
+  - 로그인 방식: `providers[0]` → 카카오(K, 노랑)·네이버(N, 초록)·Google(G)
+  - 이메일: `selectEmail`
+  - 가입일: 백엔드 응답에 없어서 **로그인 세션(Supabase 사용자 생성 시각)**에서 가져옴. 백엔드 `users.created_at`이 응답에 생기면 그 값으로 바꾸는 게 정확함
+- 기본 정보·테마: 가입 설정과 같은 입력 칸·버튼 (`src/components/account/AccountFields.jsx`, `useSiteNameCheck`, `useStyleOptions` 공용)
+  - 닉네임: 지금 내 닉네임과 같으면 확인 없이 통과, 바꾸면 중복 확인
+  - 글씨체를 아직 고르지 않은 사용자(`font_id` 없음)는 아무것도 선택 안 된 채로 보임
+- [변경 사항 저장]: 바뀐 값이 있고 모두 올바를 때만 누를 수 있음. `PATCH /users/me`에 **바뀐 값만** 보냄 → 프로필 갱신 후 **마이페이지로 이동**하고 "저장했어요" 알림창. 실패하면 계정 설정에 그대로 남아 다시 저장할 수 있음. 닉네임이 그사이 사용 중이 되면(`SITE_NAME_TAKEN`) 닉네임 아래에 표시
+- 회원 탈퇴: 확인창("정말 탈퇴할까요?", [취소] [탈퇴하기]) → `DELETE /users/me` → 이 브라우저 로그아웃(`signOut({ scope: 'local' })`) → 로그인 화면 + "탈퇴했어요" 알림창. 실패하면 "탈퇴하지 못했어요"
+  - 계정·프로필·일기가 모두 영구 삭제됨. 백엔드 TODO: 그림 파일(Storage) 삭제는 그림 기능이 생기면 추가 예정
 
 ## 5. 남은 작업 / 요청 사항
 
@@ -600,12 +635,14 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - [x] 일기 상세 화면 (AI 코멘트는 백엔드 응답에 생기면 표시)
 - [x] 친구 추가 팝업 (4-6)
 - [x] 나의 마이페이지 (4-7)
-- [ ] 계정 설정 화면, 친구 목록 화면 (시안 따로 있음)
+- [x] 계정 설정 화면 (4-8)
+- [ ] 친구 목록 화면 (시안 따로 있음)
+- [x] 회원 탈퇴 (4-8)
 - [ ] 친구 마이페이지 (`/friends/:id`, 4-7의 공용 부품 재사용), 챗봇 화면
 - [x] 가입 설정 화면 (2-1)
 - [x] 가입 설정에서 글씨체(`font_id`) 저장 (백엔드 `GET /fonts` 추가됨)
 - [ ] 선택한 글씨체를 일기 쓰기·상세 화면 본문에 적용 (`profile.font_id`)
-- [ ] 마이페이지 › 계정 설정에서 글씨체·그림체 변경
+- [x] 마이페이지 › 계정 설정에서 글씨체·그림체 변경
 - [x] 화면의 내 이름 표시(오른쪽 메뉴 "OO님")를 `site_name`으로. 아직 정하기 전이면 소셜 이름(`nickname`) → 로그인 계정 이름 → "드루어리 사용자"
 - [x] 나의 일기 목록·조회·저장·수정 API 연결 (`/api/v1/diaries`)
 - [ ] 로그인한 상태에서 실제 백엔드로 일기 저장·수정 확인 (지금은 가짜 응답으로만 확인)

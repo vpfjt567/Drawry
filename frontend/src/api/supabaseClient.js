@@ -48,8 +48,9 @@ export async function signInWithProvider(provider) {
   if (error) throw error;
 }
 
-export async function signOut() {
+/** 로그아웃. scope 'local': 이 브라우저의 세션만 지운다 (회원 탈퇴 직후처럼 서버에 계정이 없을 때) */
+export async function signOut({ scope = 'global' } = {}) {
   if (!supabase) return;
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope });
   if (error) throw error;
 }
