@@ -11,6 +11,7 @@ import DiaryWritePage, { DiaryEditPage } from './pages/DiaryWritePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
 import FriendListPage from './pages/FriendListPage.jsx';
+import FriendProfilePage from './pages/FriendProfilePage.jsx';
 import MainPage from './pages/MainPage.jsx';
 import MyPage from './pages/MyPage.jsx';
 import OnboardingPage from './pages/OnboardingPage.jsx';
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/mypage/settings" element={<AccountSettingsPage />} />
           <Route path="/mypage/friends" element={<FriendListPage />} />
           <Route path="/diary/new" element={<DiaryWritePage />} />
+          <Route path="/friends/:friendId" element={<FriendProfilePage />} />
           <Route path="/friends/:friendId/diaries/:diaryId" element={<FriendDiaryDetailPage />} />
           <Route path="/diary/:diaryId" element={<DiaryDetailPage />} />
           <Route path="/diary/:diaryId/edit" element={<DiaryEditPage />} />

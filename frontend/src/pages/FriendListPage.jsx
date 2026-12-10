@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { listFriends, removeFriend } from '../api/friendApi.js';
 import { useAlert, useConfirm } from '../components/AlertDialog.jsx';
 import { ChevronLeftIcon } from '../components/icons.jsx';
@@ -11,9 +11,10 @@ import ChatbotButton from '../components/main/ChatbotButton.jsx';
  * < 친구 목록 N
  * [닉네임 ................ 친구 삭제]  ← 닉네임(site_name)만 보여 준다
  * - 친구 삭제: 확인창 → DELETE /friends/{id} → 목록에서 뺌
- * - 닉네임: 친구 마이페이지가 생기면 그리로 이동 (지금은 "준비 중")
+ * - 닉네임: 친구 마이페이지(/friends/:friendId)로 이동
  */
 export default function FriendListPage() {
+  const navigate = useNavigate();
   const showAlert = useAlert();
   const confirm = useConfirm();
   const [state, setState] = useState({ status: 'loading', friends: [] }); // loading | done | error
@@ -51,9 +52,6 @@ export default function FriendListPage() {
       setRemovingId(null);
     }
   }
-
-  const openFriend = () =>
-    showAlert({ title: '준비 중이에요', message: '친구의 마이페이지는 곧 만나볼 수 있어요.' });
 
   return (
     <MainLayout>
@@ -101,7 +99,7 @@ export default function FriendListPage() {
                 <li key={friend.user.id} className="flex items-center gap-3 py-2.5">
                   <button
                     type="button"
-                    onClick={openFriend}
+                    onClick={() => navigate(`/friends/${friend.user.id}`)}
                     className="group min-w-0 flex-1 rounded-xl px-3 py-3 text-left transition hover:bg-slide/60 focus-visible:outline-2 focus-visible:outline-brown sm:px-4"
                   >
                     <span

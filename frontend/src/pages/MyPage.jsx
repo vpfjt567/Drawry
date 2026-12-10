@@ -52,7 +52,7 @@ export default function MyPage() {
 
   return (
     <MainLayout>
-      <div className="mx-auto max-w-[920px]">
+      <div className="mx-auto max-w-[820px]">
         <ProfileCard
           name={name}
           action={

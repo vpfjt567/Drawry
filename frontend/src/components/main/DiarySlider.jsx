@@ -1,7 +1,7 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { selectDiary } from '../../store/diarySlice.js';
-import { formatMonthDayWeekday, formatShortDate } from '../../utils/date.js';
+import { formatMonthDayWeekday } from '../../utils/date.js';
 import { PencilIcon } from '../icons.jsx';
 import Slider from './Slider.jsx';
 
@@ -57,10 +57,6 @@ export default function DiarySlider({ onWrite, className = '' }) {
                 <p className="text-[15px] text-ink-soft">아직 그림이 없어요.</p>
               </div>
             )}
-            <figcaption className="absolute left-4 top-4 max-w-[calc(100%-32px)] truncate rounded-full bg-white/85 px-3 py-1 text-[14px] text-ink backdrop-blur-sm">
-              {/* 날짜만 표시. 일기 제목은 그림 대체 텍스트(alt)에만 남긴다 */}
-              <span className="font-semibold">{formatShortDate(diary.date)}</span>
-            </figcaption>
           </figure>
         </button>
       )}
