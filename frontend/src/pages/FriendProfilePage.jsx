@@ -1,0 +1,119 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { listFriends } from '../api/friendApi.js';
+import FriendComicTab from '../components/comic/FriendComicTab.jsx';
+import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
+import { CheckIcon, ChevronLeftIcon } from '../components/icons.jsx';
+import MainLayout from '../components/layout/MainLayout.jsx';
+import ChatbotButton from '../components/main/ChatbotButton.jsx';
+import ProfileCard from '../components/profile/ProfileCard.jsx';
+import ProfileTabs, { ProfileTabPanel } from '../components/profile/ProfileTabs.jsx';
+
+const TABS = [
+  { id: 'diary', label: '일기' },
+  { id: 'comics', label: '주간 만화' },
+];
+
+/**
+ * 친구 마이페이지 (/friends/:friendId, 주간 만화 탭은 ?tab=comics)
+ * < 친구 목록
+ * [닉네임                     ✓ 친구]
+ * [일기 | 주간 만화]
+ * 일기: 친구의 공개 일기 달력 (보기 전용). 일기를 누르면 친구 일기 상세로
+ * 주간 만화: 친구가 공개한 주간 만화 (GET /friends/{id}/weekly-comics), 누르면 한주 만화 팝업
+ * 친구 이름은 GET /friends 목록에서 찾는다 (친구가 아니면 "친구가 아니에요")
+ */
+export default function FriendProfilePage() {
+  const { friendId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'comics' ? 'comics' : 'diary';
+  const [state, setState] = useState({ status: 'loading', friend: null }); // loading | done | notFound | error
+
+  const load = useCallback(() => {
+    setState({ status: 'loading', friend: null });
+    listFriends()
+      .then((friends) => {
+        const friend = friends.find((item) => item.user.id === friendId);
+        setState(friend ? { status: 'done', friend } : { status: 'notFound', friend: null });
+      })
+      .catch((error) => {
+        console.error('[Drewary] 친구 정보 실패', error);
+        setState({ status: 'error', friend: null });
+      });
+  }, [friendId]);
+  useEffect(load, [load]);
+
+  return (
+    <MainLayout>
+      <div className="mx-auto max-w-[820px]">
+        <Link
+          to="/mypage/friends"
+          className="-ml-2 mb-5 inline-flex h-10 items-center gap-2 rounded-full px-2 text-[16px] text-ink-soft transition hover:text-ink focus-visible:outline-2 focus-visible:outline-brown lg:mb-6 lg:text-[17px]"
+        >
+          <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
+          친구 목록
+        </Link>
+
+        {state.status === 'done' ? (
+          <>
+            <ProfileCard
+              name={state.friend.user.siteName || '닉네임 설정 전'}
+              trailing={
+                <span className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-slide px-4 text-[15px] font-semibold text-ink sm:text-[16px]">
+                  <CheckIcon className="h-4 w-4" strokeWidth={2.2} />
+                  친구
+                </span>
+              }
+            />
+
+            <div className="mt-10">
+              <ProfileTabs
+                tabs={TABS}
+                value={tab}
+                idPrefix="friend"
+                onChange={(id) => setSearchParams(id === 'diary' ? {} : { tab: id }, { replace: true })}
+              />
+              {tab === 'diary' ? (
+                <ProfileTabPanel id="diary" idPrefix="friend">
+                  <DiaryCalendar size="large" friendId={friendId} headingId="friend-calendar-title" />
+                </ProfileTabPanel>
+              ) : (
+                <ProfileTabPanel id="comics" idPrefix="friend">
+                  <FriendComicTab friendId={friendId} />
+                </ProfileTabPanel>
+              )}
+            </div>
+          </>
+        ) : (
+          <div
+            role={state.status === 'loading' ? 'status' : 'alert'}
+            className="flex flex-col items-center gap-4 rounded-[20px] border border-line bg-card px-6 py-16 text-center"
+          >
+            {state.status === 'loading' && <p className="text-[16px] text-ink-soft">친구 정보를 불러오는 중…</p>}
+            {state.status === 'notFound' && (
+              <>
+                <p className="text-[16px] text-ink">친구가 아니거나 찾을 수 없는 사용자예요.</p>
+                <Link to="/mypage/friends" className="text-[15px] text-ink underline underline-offset-4">
+                  친구 목록으로 돌아가기
+                </Link>
+              </>
+            )}
+            {state.status === 'error' && (
+              <>
+                <p className="text-[16px] text-accent">친구 정보를 불러오지 못했어요.</p>
+                <button
+                  type="button"
+                  onClick={load}
+                  className="h-10 rounded-full border border-line bg-white px-4 text-[15px] text-ink hover:border-ink-soft"
+                >
+                  다시 시도
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      <ChatbotButton />
+    </MainLayout>
+  );
+}

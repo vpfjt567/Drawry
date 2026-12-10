@@ -92,3 +92,24 @@ export async function getFriendDiary(friendId, diaryId) {
   const { data } = await client.get(`/friends/${friendId}/diaries/${diaryId}`);
   return fromApiDiary(data);
 }
+
+/** 친구 끊기 (204). 친구가 아니면 404 FRIEND_NOT_FOUND */
+export async function removeFriend(userId) {
+  await client.delete(`/friends/${userId}`);
+}
+
+/**
+ * 친구의 공개 일기 목록 (from~to 날짜, 'YYYY-MM-DD'). 한 번에 최대 100개라 끝까지 이어서 받는다.
+ * 친구가 아니면 404 FRIEND_NOT_FOUND
+ */
+export async function listFriendDiaries(friendId, dateFrom, dateTo) {
+  const items = [];
+  for (let page = 1; ; page += 1) {
+    const { data } = await client.get(`/friends/${friendId}/diaries`, {
+      params: { from: dateFrom, to: dateTo, page, size: 100 },
+    });
+    items.push(...data.items);
+    if (items.length >= data.total || data.items.length === 0) break;
+  }
+  return items.map(fromApiDiary);
+}

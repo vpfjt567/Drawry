@@ -1,3 +1,4 @@
+import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { PencilIcon } from '../components/icons.jsx';
@@ -10,7 +11,7 @@ import FriendDiaryList from '../components/main/FriendDiaryList.jsx';
 import TodayComment from '../components/main/TodayComment.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
 import useWriteDiary from '../hooks/useWriteDiary.js';
-import { todayKey } from '../utils/date.js';
+import { formatMonthDayWeekday, todayKey } from '../utils/date.js';
 
 const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
 
@@ -24,6 +25,7 @@ const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
 export default function MainPage() {
   const navigate = useNavigate();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
+  const selectedDate = useSelector((state) => state.diary.selectedDate);
 
   // 일기 쓰기 (미래 날짜·이미 쓴 날·그림 생성 횟수 확인 후 이동)
   const { write: handleWrite, checking: checkingQuota } = useWriteDiary(diaries);
@@ -35,15 +37,19 @@ export default function MainPage() {
       <div className="grid gap-x-11 gap-y-12 xl:grid-cols-[minmax(0,1.43fr)_minmax(0,1fr)] xl:gap-y-14">
         {/* 나의 일기 */}
         <section aria-labelledby="my-diary-title" className="flex flex-col">
-          <div className="mb-5 flex h-12 items-center justify-between gap-3">
-            <h2 id="my-diary-title" className={sectionTitle}>
+          <div className="mb-5 flex h-12 items-center gap-3">
+            <h2 id="my-diary-title" className={`shrink-0 ${sectionTitle}`}>
               나의 일기
             </h2>
+            {/* 달력·슬라이드에서 고른 날짜 (오늘의 코멘트도 이 날짜의 코멘트) */}
+            <p className="mr-auto min-w-0 truncate font-serif text-[15px] text-ink sm:ml-2 sm:text-[16px] lg:text-[17px]">
+              {formatMonthDayWeekday(selectedDate)}
+            </p>
             <button
               type="button"
               onClick={() => handleWrite(todayKey())}
               disabled={checkingQuota}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-brown px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(59,42,32,0.2)] transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
+              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-brown px-5 text-[16px] font-semibold text-white shadow-[0_4px_12px_rgba(59,42,32,0.2)] transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
             >
               <PencilIcon className="h-[18px] w-[18px]" />
               {checkingQuota ? '확인 중…' : '일기 쓰기'}
@@ -54,7 +60,7 @@ export default function MainPage() {
         </section>
 
         {/* 달력 + 오늘의 코멘트 */}
-        <div className="flex flex-col gap-7">
+        <div className="flex flex-col gap-7 xl:gap-5">
           {/* xl: 달력이 남는 높이를 채워 → 오늘의 코멘트 아래 끝 = 왼쪽 정사각형 그림 아래 끝 */}
           <section aria-label="달력" className="xl:flex-1">
             <DiaryCalendar onWrite={handleWrite} headingId="calendar-title" />

@@ -10,7 +10,9 @@ import { useLocation } from 'react-router-dom';
 export default function useReturnTo() {
   const from = useLocation().state?.from;
   const returnTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/';
-  const label = returnTo.startsWith('/mypage') ? '마이페이지로 돌아가기' : '메인으로 돌아가기';
+  let label = '메인으로 돌아가기';
+  if (returnTo.startsWith('/mypage')) label = '마이페이지로 돌아가기';
+  else if (returnTo.startsWith('/friends/')) label = '친구 마이페이지로 돌아가기';
   return { returnTo, label, state: { from: returnTo } };
 }
 

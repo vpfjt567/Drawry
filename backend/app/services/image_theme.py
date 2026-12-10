@@ -54,6 +54,8 @@ def build_diary_image_prompt(
     scene_prompt: str,
     theme_name: str,
     theme_style: str,
+    age: int | None = None,
+    gender: str | None = None,
 ) -> str:
     """일기 요약·대표 장면·DB 테마 설명을 결합한 일기용 이미지 프롬프트."""
     summary = summary.strip()
@@ -67,18 +69,48 @@ def build_diary_image_prompt(
     style_parts = [theme_style]
     # if theme_name in MATERIAL_PROMPTS:
     #     style_parts.append(MATERIAL_PROMPTS[theme_name].strip())
-    prompt = "\n\n".join(
-        (
-            f"SELECTED THEME: {theme_name}\nTHEME STYLE:\n" + "\n".join(style_parts),
-            "DIARY SUMMARY:\n" + summary,
-            "VISUAL SCENE:\n" + scene_prompt,
-            "COMPOSITION RULES:\n" + DEFAULT_COMPOSITION,
+    sections = []
+    if age is not None or gender is not None:
+        character = (
+            "WRITER PROFILE (appearance only): Keep the diary's full scene, actions, and key objects. "
+            "The central diary writer must visibly match"
         )
-    )
+        if age is not None:
+            character += f" an approximately {age}-year-old"
+        if gender == "male":
+            character += " male"
+        elif gender == "female":
+            character += " female"
+        character += ". Apply this profile only to the writer's appearance; do not replace or omit the diary scene."
+        sections.append(character)
+    theme_section = f"SELECTED THEME: {theme_name}\nTHEME STYLE:\n" + "\n".join(style_parts)
+    summary_section = "DIARY SUMMARY:\n" + summary
+    scene_section = "VISUAL SCENE:\n" + scene_prompt
+    sections.extend((theme_section, summary_section, scene_section))
+    sections.append("COMPOSITION RULES:\n" + DEFAULT_COMPOSITION)
+    prompt = "\n\n".join(sections)
+    # Keep the actual scene intact wherever possible. If needed, shorten the
+    # theme description and summary before shortening the analyzed scene.
+    if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
+        parts = [
+            (theme_section, len("THEME STYLE:\n"), 120),
+            (summary_section, len("DIARY SUMMARY:\n"), 120),
+            (scene_section, len("VISUAL SCENE:\n"), 180),
+        ]
+        for original, prefix_length, minimum_text_length in parts:
+            excess = len(prompt) - MAX_IMAGE_PROMPT_LENGTH
+            if excess <= 0:
+                break
+            text_length = len(original) - prefix_length
+            shorten_by = min(excess, max(0, text_length - minimum_text_length))
+            if shorten_by:
+                shortened = original[: len(original) - shorten_by - 1].rstrip() + "…"
+                sections[sections.index(original)] = shortened
+                prompt = "\n\n".join(sections)
     if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
         raise ValueError(
-            f"요약·장면·테마를 합친 이미지 프롬프트가 {MAX_IMAGE_PROMPT_LENGTH}자를 초과했습니다. "
-            "일기 내용을 간결하게 줄여 주세요."
+            f"이미지 프롬프트가 {MAX_IMAGE_PROMPT_LENGTH}자를 초과했습니다. "
+            "테마 설명이나 그림 지침을 줄여 주세요."
         )
     return prompt
 

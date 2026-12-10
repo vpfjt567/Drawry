@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { listDiaryCalendar } from '../../api/diaryApi.js';
+import { listFriendDiaries } from '../../api/friendApi.js';
 import { useCurrentPath } from '../../hooks/useReturnTo.js';
 import { groupDiariesByDate } from '../../store/diarySlice.js';
 import {
@@ -14,7 +15,7 @@ import {
   WEEKDAYS,
 } from '../../utils/date.js';
 import { useAlert } from '../AlertDialog.jsx';
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../icons.jsx';
+import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '../icons.jsx';
 
 /**
  * 달력. 날짜 칸을 누르면
@@ -25,18 +26,25 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../icons.jsx';
  * size
  * - 'main' (기본): 메인 화면. xl에서 부모 높이를 채우고, 선택한 일기 날짜에 테두리 표시
  * - 'large': 마이페이지. 디자인은 같고 날짜 칸만 크게(최대 116px). 높이는 내용만큼
+ *
+ * friendId가 있으면 친구 마이페이지 달력 (보기 전용)
+ * - 친구의 공개 일기만 표시 (GET /friends/{id}/diaries)
+ * - 일기가 있는 날: 친구 일기 상세(/friends/:friendId/diaries/:diaryId)로 이동
+ * - 일기가 없는 날: 누를 수 없음 (점선·+ 없이 빈 칸). 그림이 없는 일기는 그림 아이콘
  */
-export default function DiaryCalendar({ onWrite, headingId, size = 'main' }) {
+export default function DiaryCalendar({ onWrite, headingId, size = 'main', friendId = null }) {
   const fill = size === 'main'; // 메인: xl에서 부모 높이 채우기
+  const readOnly = Boolean(friendId);
   const navigate = useNavigate();
   const currentPath = useCurrentPath(); // 상세 화면에서 "뒤로"를 누르면 이 화면(메인·마이페이지)으로 돌아옴
   const showAlert = useAlert();
-  const { diaries, selectedDate } = useSelector((state) => state.diary);
+  const { diaries: myDiaries, selectedDate } = useSelector((state) => state.diary);
+  const diaries = readOnly ? EMPTY : myDiaries; // 친구 달력에는 내 일기를 섞지 않음
   const [calendarDiaries, setCalendarDiaries] = useState([]);
 
   const today = todayKey();
   const currentMonth = toMonthKey(today);
-  const [viewMonth, setViewMonth] = useState(toMonthKey(selectedDate));
+  const [viewMonth, setViewMonth] = useState(toMonthKey(readOnly ? today : selectedDate));
 
   useEffect(() => {
     let active = true;
@@ -44,7 +52,8 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main' }) {
     const dateFrom = `${viewMonth}-01`;
     const dateTo = `${viewMonth}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
 
-    listDiaryCalendar(dateFrom, dateTo)
+    setCalendarDiaries([]);
+    (readOnly ? listFriendDiaries(friendId, dateFrom, dateTo) : listDiaryCalendar(dateFrom, dateTo))
       .then((items) => {
         if (active) setCalendarDiaries(items);
       })
@@ -55,12 +64,12 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main' }) {
     return () => {
       active = false;
     };
-  }, [viewMonth]);
+  }, [viewMonth, readOnly, friendId]);
 
-  // 슬라이드를 넘겨 다른 달의 일기가 선택되면 달력도 그 달로 이동
+  // 슬라이드를 넘겨 다른 달의 일기가 선택되면 달력도 그 달로 이동 (친구 달력은 제외)
   useEffect(() => {
-    setViewMonth(toMonthKey(selectedDate));
-  }, [selectedDate]);
+    if (!readOnly) setViewMonth(toMonthKey(selectedDate));
+  }, [selectedDate, readOnly]);
 
   const days = useMemo(() => getCalendarDays(viewMonth), [viewMonth]);
   const [year, month] = viewMonth.split('-').map(Number);
@@ -73,6 +82,11 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main' }) {
   }, [calendarDiaries, diaries, viewMonth]);
 
   function handleDayClick(key) {
+    if (readOnly) {
+      const friendDiary = diariesByDate[key]?.[0];
+      if (friendDiary) navigate(`/friends/${friendId}/diaries/${friendDiary.id}`, { state: { from: currentPath } });
+      return;
+    }
     if (isFuture(key)) {
       showAlert({
         title: '아직 일기를 쓸 수 없어요',
@@ -109,7 +123,7 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main' }) {
 
       <div
         className={`flex flex-1 flex-col rounded-[20px] border border-line bg-card px-3 py-5 ${
-          fill ? 'sm:px-5 xl:py-4' : 'sm:px-6 sm:py-7'
+          fill ? 'sm:px-5 xl:py-3' : 'sm:px-6 sm:py-7'
         }`}
       >
         <div role="grid" aria-labelledby={headingId} className="flex flex-1 flex-col">
@@ -141,6 +155,7 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main' }) {
                   selected={fill && day.key === selectedDate}
                   fill={fill}
                   diaries={diariesByDate[day.key]}
+                  readOnly={readOnly}
                   onClick={() => handleDayClick(day.key)}
                 />
               ))}
@@ -152,22 +167,46 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main' }) {
   );
 }
 
-function DayCell({ day, today, selected, diaries, onClick, fill }) {
+function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
   const isToday = day.key === today;
 
   // 다른 달 날짜: 숫자만 흐리게
   if (!day.inMonth) {
     return (
       <div role="gridcell" className="flex flex-col items-center">
-        <span className="flex h-7 items-center text-[14px] text-[#C9BBA8]">{day.day}</span>
+        <span className={`flex h-7 items-center text-[14px] text-[#C9BBA8] ${fill ? 'xl:h-6 xl:text-[13px]' : ''}`}>
+          {day.day}
+        </span>
       </div>
     );
   }
 
   const future = isFuture(day.key);
   const diary = diaries?.[0]; // 날짜당 1개
+  const sizeClass = fill
+    ? 'max-w-[64px] xl:mt-1 xl:aspect-auto xl:min-h-[24px] xl:max-h-[64px] xl:flex-1'
+    : 'max-w-[116px] sm:mt-2';
+  const dayNumber = (
+    <span
+      className={`flex h-7 w-7 items-center justify-center rounded-full text-[14px] ${fill ? 'xl:h-6 xl:w-6 xl:text-[13px]' : ''} ${
+        isToday ? 'bg-brown font-bold text-white' : future ? 'text-ink-soft/70' : 'text-ink'
+      }`}
+    >
+      {day.day}
+    </span>
+  );
+
+  // 친구 달력에서 일기가 없는 날: 누를 수 없는 빈 칸
+  if (readOnly && !diary) {
+    return (
+      <div role="gridcell" aria-label={`${formatMonthDayWeekday(day.key)}${isToday ? ' (오늘)' : ''}, 일기 없음`} className="flex flex-col items-center">
+        {dayNumber}
+        <div className={`mt-1.5 aspect-square w-full rounded-[10px] border border-line ${sizeClass}`} />
+      </div>
+    );
+  }
   const label = `${formatMonthDayWeekday(day.key)}${isToday ? ' (오늘)' : ''}${selected ? ' (선택됨)' : ''}, ${
-    diary ? `일기: ${diary.title}, 자세히 보기` : future ? '아직 쓸 수 없는 날' : '일기 없음, 일기 쓰기'
+    diary ? `일기: ${diary.title || '제목 없음'}, 자세히 보기` : future ? '아직 쓸 수 없는 날' : '일기 없음, 일기 쓰기'
   }`;
 
   let boxClass = 'border border-dashed border-dash hover:border-ink-soft'; // 지난날(일기 없음)
@@ -177,27 +216,20 @@ function DayCell({ day, today, selected, diaries, onClick, fill }) {
 
   return (
     <div role="gridcell" className={`flex flex-col items-center ${fill ? 'xl:min-h-0 xl:justify-center' : ''}`}>
-      <span
-        className={`flex h-7 w-7 items-center justify-center rounded-full text-[14px] ${
-          isToday ? 'bg-brown font-bold text-white' : future ? 'text-ink-soft/70' : 'text-ink'
-        }`}
-      >
-        {day.day}
-      </span>
+      {dayNumber}
       <button
         type="button"
         onClick={onClick}
         aria-label={label}
         aria-disabled={future || undefined}
-        className={`group relative mt-1.5 flex aspect-square w-full items-center justify-center rounded-[10px] transition ${
-          fill ? 'max-w-[64px] xl:mt-1 xl:aspect-auto xl:min-h-[24px] xl:max-h-[64px] xl:flex-1' : 'max-w-[116px] sm:mt-2'
-        } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown ${boxClass} ${
+        className={`group relative mt-1.5 flex aspect-square w-full items-center justify-center rounded-[10px] transition ${sizeClass} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown ${boxClass} ${
           selected ? 'ring-2 ring-brown ring-offset-2 ring-offset-card' : ''
         }`}
       >
         {diary?.imageUrl && <img src={diary.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />}
-        {/* 그림이 없는 일기는 썸네일 대신 점으로 표시 */}
-        {diary && !diary.imageUrl && <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden="true" />}
+        {/* 그림이 없는 일기는 썸네일 대신 점(내 달력)·그림 아이콘(친구 달력)으로 표시 */}
+        {diary && !diary.imageUrl && !readOnly && <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden="true" />}
+        {diary && !diary.imageUrl && readOnly && <ImageIcon className="h-5 w-5 text-ink-soft" strokeWidth={1.6} />}
         {!diary && isToday && <PlusIcon className="h-4 w-4 text-ink" strokeWidth={2.2} />}
         {!diary && !isToday && !future && (
           <PlusIcon className="h-4 w-4 text-ink-soft opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100" />
@@ -220,6 +252,8 @@ function MonthButton({ label, onClick, disabled = false, children }) {
     </button>
   );
 }
+
+const EMPTY = [];
 
 function chunk(list, size) {
   return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
