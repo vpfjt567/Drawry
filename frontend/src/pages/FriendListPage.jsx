@@ -96,11 +96,11 @@ export default function FriendListPage() {
           ) : (
             <ul className="divide-y divide-line">
               {state.friends.map((friend) => (
-                <li key={friend.user.id} className="flex items-center gap-3 py-2.5">
+                <li key={friend.user.id} className="flex items-center gap-3 py-1">
                   <button
                     type="button"
                     onClick={() => navigate(`/friends/${friend.user.id}`)}
-                    className="group min-w-0 flex-1 rounded-xl px-3 py-3 text-left transition hover:bg-slide/60 focus-visible:outline-2 focus-visible:outline-brown sm:px-4"
+                    className="group min-w-0 flex-1 rounded-xl px-3 py-2.5 text-left transition hover:bg-slide/60 focus-visible:outline-2 focus-visible:outline-brown sm:px-4"
                   >
                     <span
                       className={`block truncate text-[17px] font-semibold group-hover:underline group-hover:underline-offset-4 sm:text-[18px] ${
