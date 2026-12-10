@@ -1,8 +1,10 @@
-import { useSelector } from 'react-redux';
-import { useAlert } from '../AlertDialog.jsx';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { listFriendDiaryFeed } from '../../api/friendApi.js';
 
-/** 30 → '30분 전', 60 → '1시간 전', 1440 → '어제', 2880 → '2일 전' */
-function formatTimeAgo(minutesAgo) {
+/** ISO timestamp → '30분 전', '1시간 전', '어제' */
+function formatTimeAgo(createdAt) {
+  const minutesAgo = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000));
   if (minutesAgo < 1) return '방금 전';
   if (minutesAgo < 60) return `${minutesAgo}분 전`;
   const hours = Math.floor(minutesAgo / 60);
@@ -20,19 +22,54 @@ function formatTimeAgo(minutesAgo) {
  * 그래서 상자 자체는 높이를 만들지 않고(absolute), 부모 행(row)의 높이를 따라간다.
  */
 export default function FriendDiaryList({ className = '' }) {
-  const friendDiaries = useSelector((state) => state.diary.friendDiaries);
-  const showAlert = useAlert();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [friendDiaries, setFriendDiaries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [retryKey, setRetryKey] = useState(0);
 
-  const notReady = () =>
-    showAlert({ title: '준비 중이에요', message: '친구의 일기 보기는 곧 만나볼 수 있어요.' });
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    listFriendDiaryFeed()
+      .then((items) => {
+        if (active) setFriendDiaries(items);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError?.message || '친구의 일기를 불러오지 못했어요.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [retryKey]);
 
   return (
     <div className={`relative rounded-[20px] border border-line bg-card ${className}`}>
       {/* 440px = 칸 84px × 5 + 구분선 1px × 4 + 위아래 여백 16px */}
       <div className="thin-scrollbar max-h-[440px] overflow-y-auto px-3 py-2 xl:absolute xl:inset-0 xl:max-h-none">
-        {friendDiaries.length === 0 ? (
+        {loading ? (
+          <p role="status" className="flex h-full min-h-[200px] items-center justify-center text-[15px] text-ink-soft">
+            친구의 일기를 불러오는 중이에요…
+          </p>
+        ) : error ? (
+          <div role="alert" className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-4 text-center">
+            <p className="text-[15px] text-ink-soft">{error}</p>
+            <button
+              type="button"
+              onClick={() => setRetryKey((key) => key + 1)}
+              className="rounded-full border border-line px-4 py-2 text-[14px] text-ink hover:bg-slide"
+            >
+              다시 시도
+            </button>
+          </div>
+        ) : friendDiaries.length === 0 ? (
           <p className="flex h-full min-h-[200px] items-center justify-center text-[15px] text-ink-soft">
-            아직 친구의 새 일기가 없어요.
+            아직 친구의 공개 일기가 없어요.
           </p>
         ) : (
           <ul className="divide-y divide-line xl:grid xl:h-full xl:auto-rows-[20%]">
@@ -40,18 +77,28 @@ export default function FriendDiaryList({ className = '' }) {
               <li key={item.id} className="xl:min-h-0">
                 <button
                   type="button"
-                  onClick={notReady}
-                  className="flex h-[84px] w-full items-center gap-4 rounded-xl px-3 text-left xl:h-full transition hover:bg-slide/50 focus-visible:outline-2 focus-visible:outline-brown"
+                  onClick={() => navigate(`/friends/${item.authorId}/diaries/${item.id}`, {
+                    state: { from: location.pathname + location.search },
+                  })}
+                  className="flex h-[84px] w-full items-center gap-4 rounded-xl px-3 text-left transition hover:bg-slide/50 focus-visible:outline-2 focus-visible:outline-brown xl:h-full"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slide text-[17px] font-semibold text-ink-soft"
-                  >
-                    {item.name.slice(0, 1)}
-                  </span>
+                  {item.profileImageUrl ? (
+                    <img
+                      src={item.profileImageUrl}
+                      alt=""
+                      className="h-12 w-12 shrink-0 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slide text-[17px] font-semibold text-ink-soft"
+                    >
+                      {item.name.slice(0, 1)}
+                    </span>
+                  )}
                   <span className="min-w-0">
                     <span className="block text-[14px] text-ink-soft">
-                      {item.name} · {formatTimeAgo(item.minutesAgo)}
+                      {item.name} · {formatTimeAgo(item.createdAt)}
                     </span>
                     <span className="mt-0.5 block truncate text-[17px] font-normal text-dark">{item.title}</span>
                   </span>

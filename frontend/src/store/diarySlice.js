@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { createDiary, deleteDiary, listMyDiaries, updateDiary } from '../api/diaryApi.js';
-import { createMockComics, MOCK_FRIEND_DIARIES } from '../mocks/mainMock.js';
+import { createMockComics } from '../mocks/mainMock.js';
 import { todayKey } from '../utils/date.js';
 import { signedOut } from './authSlice.js';
 
@@ -61,7 +61,6 @@ function createInitialState() {
     status: 'idle', // 'idle' | 'loading' | 'succeeded' | 'failed'
     error: null,
     comics: createMockComics(), // 한주 만화 (아직 API 없음 → mock)
-    friendDiaries: MOCK_FRIEND_DIARIES, // 친구의 일기 (아직 API 없음 → mock)
     // 달력과 슬라이드가 함께 보는 "선택된 일기/날짜". 목록을 처음 받으면 가장 최근 일기를 보여 준다.
     selectedDate: todayKey(),
     selectedDiaryId: null,

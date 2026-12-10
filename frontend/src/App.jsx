@@ -5,6 +5,7 @@ import { AlertProvider } from './components/AlertDialog.jsx';
 import AuthListener from './components/AuthListener.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import DiaryDetailPage from './pages/DiaryDetailPage.jsx';
+import FriendDiaryDetailPage from './pages/FriendDiaryDetailPage.jsx';
 import DiaryWritePage, { DiaryEditPage } from './pages/DiaryWritePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MainPage from './pages/MainPage.jsx';
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/" element={<MainPage />} />
           <Route path="/mypage" element={<MyPage />} />
           <Route path="/diary/new" element={<DiaryWritePage />} />
+          <Route path="/friends/:friendId/diaries/:diaryId" element={<FriendDiaryDetailPage />} />
           <Route path="/diary/:diaryId" element={<DiaryDetailPage />} />
           <Route path="/diary/:diaryId/edit" element={<DiaryEditPage />} />
         </Route>

@@ -15,6 +15,7 @@ from backend.app.core.database import get_db
 from backend.app.models.user import User
 from backend.app.schemas.diaries import DiaryListResponse, DiaryResponse
 from backend.app.schemas.friends import (
+    FriendDiaryFeedItem,
     FriendRequestCreate,
     FriendRequestResponse,
     FriendResponse,
@@ -99,6 +100,26 @@ def unfriend(
 
 
 # ---------------------------------------------------------------- 친구의 공개 일기
+@router.get("/diaries", response_model=list[FriendDiaryFeedItem])
+def list_friend_diary_feed(
+    size: int = Query(default=20, ge=1, le=100),
+    me: User = Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+) -> list[FriendDiaryFeedItem]:
+    """수락된 친구들의 공개 일기 피드. 비공개 일기는 DB 조건에서 제외한다."""
+    rows = friend_service.list_friend_diary_feed(db, me, size)
+    return [
+        FriendDiaryFeedItem(
+            id=diary.id,
+            diary_date=diary.diary_date,
+            title=diary.title,
+            created_at=diary.created_at,
+            author=user,
+        )
+        for diary, user in rows
+    ]
+
+
 @router.get("/{user_id}/diaries", response_model=DiaryListResponse)
 def list_friend_diaries(
     user_id: uuid.UUID,

@@ -1,6 +1,6 @@
 """친구 기능 요청·응답 형식."""
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,3 +37,11 @@ class FriendRequestResponse(BaseModel):
 class FriendResponse(BaseModel):
     user: FriendUser
     since: datetime | None  # 친구가 된(수락된) 시각
+
+
+class FriendDiaryFeedItem(BaseModel):
+    id: uuid.UUID
+    diary_date: date
+    title: str | None
+    created_at: datetime
+    author: FriendUser

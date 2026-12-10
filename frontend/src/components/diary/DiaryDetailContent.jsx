@@ -1,0 +1,95 @@
+import { Link } from 'react-router-dom';
+import { ChevronLeftIcon, LockIcon } from '../icons.jsx';
+import { formatFullDate, fromDateKey, WEEKDAYS } from '../../utils/date.js';
+
+export const detailPillClass =
+  'inline-flex h-11 items-center gap-2 rounded-full border border-line bg-card px-4 text-[15px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown sm:px-5 sm:text-[16px]';
+
+export default function DiaryDetailContent({
+  diary,
+  backTo = '/',
+  backLabel = '메인으로 돌아가기',
+  headerActions = null,
+  showPrivateStatus = true,
+  showAiReview = true,
+}) {
+  const weekday = WEEKDAYS[fromDateKey(diary.date).getDay()];
+  const isPrivate = diary.visibility === false;
+
+  return (
+    <div className="mx-auto w-full max-w-[768px]">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:mb-8">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            to={backTo}
+            aria-label={backLabel}
+            className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown"
+          >
+            <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
+          </Link>
+          <p className="text-[16px] text-ink-soft sm:text-[18px]">
+            {formatFullDate(diary.date)} {weekday}요일
+          </p>
+        </div>
+        {headerActions && <div className="ml-auto flex gap-2.5">{headerActions}</div>}
+      </div>
+
+      <article
+        aria-labelledby="detail-title"
+        className="rounded-[20px] border border-line bg-card px-5 py-8 sm:px-10 sm:py-10 lg:px-[52px] lg:py-[52px]"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <h1 id="detail-title" className="min-w-0 break-keep font-serif text-[28px] font-bold leading-snug text-ink sm:text-[34px]">
+            {diary.title || formatFullDate(diary.date)}
+          </h1>
+          {showPrivateStatus && isPrivate && (
+            <span className="mt-1.5 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-slide px-3.5 py-1.5 text-[14px] text-ink-soft sm:mt-2.5 sm:text-[15px]">
+              <LockIcon className="h-4 w-4" />
+              친구 비공개
+            </span>
+          )}
+        </div>
+
+        <p className="ruled-lines mt-6 whitespace-pre-wrap break-words font-serif text-[17px] text-dark sm:mt-8 sm:text-[19px]">
+          {diary.content}
+        </p>
+
+        <div className="mt-8 aspect-square overflow-hidden rounded-xl bg-slide">
+          {diary.imageUrl ? (
+            <img
+              src={diary.imageUrl}
+              alt={`${diary.title || '일기'} 그림`}
+              className="h-full w-full object-cover"
+              draggable={false}
+            />
+          ) : (
+            <p className="flex h-full items-center justify-center px-6 text-center text-[16px] text-ink-soft">
+              아직 그림이 없어요.
+            </p>
+          )}
+        </div>
+
+        {showAiReview && (
+          <section
+            aria-labelledby="detail-comment-title"
+            className="mt-9 flex gap-4 rounded-2xl bg-[#F6F0E8] px-5 py-6 sm:px-6"
+          >
+            <img
+              src="/img/drewary-symbol.png"
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-full border border-line bg-white object-contain p-1.5"
+            />
+            <div className="min-w-0">
+              <h2 id="detail-comment-title" className="text-[15px] font-bold text-brown sm:text-[16px]">
+                오늘의 코멘트
+              </h2>
+              <p className="mt-1.5 text-[15px] leading-[1.75] text-dark sm:text-[16px]">
+                {diary.comment || 'AI 코멘트는 곧 만나볼 수 있어요.'}
+              </p>
+            </div>
+          </section>
+        )}
+      </article>
+    </div>
+  );
+}

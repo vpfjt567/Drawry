@@ -1,4 +1,5 @@
 import client from './client.js';
+import { fromApiDiary } from './diaryApi.js';
 
 // 친구 API (/api/v1/friends, /api/v1/users/search). 모두 로그인 필요 — 토큰은 client 인터셉터가 붙인다.
 // 친구 찾기·요청은 드루어리 닉네임(site_name, 한글 2~10자, 중복 불가)으로 한다. (2026-12-09 회의)
@@ -71,4 +72,23 @@ export async function deleteFriendRequest(friendshipId) {
 export async function listFriends() {
   const { data } = await client.get('/friends');
   return data.map((raw) => ({ user: fromApiUser(raw.user), since: raw.since ?? null }));
+}
+
+/** 수락된 친구들의 공개 일기 최신 피드 */
+export async function listFriendDiaryFeed(size = 20) {
+  const { data } = await client.get('/friends/diaries', { params: { size } });
+  return data.map((item) => ({
+    id: item.id,
+    authorId: item.author.id,
+    name: item.author.site_name || '친구',
+    profileImageUrl: item.author.profile_image_url ?? null,
+    title: item.title || '제목 없는 일기',
+    createdAt: item.created_at,
+  }));
+}
+
+/** 친구의 공개 일기 상세 조회 */
+export async function getFriendDiary(friendId, diaryId) {
+  const { data } = await client.get(`/friends/${friendId}/diaries/${diaryId}`);
+  return fromApiDiary(data);
 }

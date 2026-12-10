@@ -6,7 +6,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -198,6 +198,26 @@ def unfriend(db: Session, me: User, other_id: uuid.UUID) -> None:
         raise _friend_not_found()
     db.delete(fs)
     db.commit()
+
+
+def list_friend_diary_feed(db: Session, me: User, size: int = 20):
+    """수락된 친구들의 공개 일기를 최신 작성 순으로 가져온다."""
+    friend_ids = select(
+        case(
+            (Friendship.requester_id == me.id, Friendship.addressee_id),
+            else_=Friendship.requester_id,
+        )
+    ).where(
+        Friendship.status == "accepted",
+        or_(Friendship.requester_id == me.id, Friendship.addressee_id == me.id),
+    )
+    return db.execute(
+        select(Diary, User)
+        .join(User, User.id == Diary.user_id)
+        .where(Diary.user_id.in_(friend_ids), Diary.visibility.is_(True))
+        .order_by(Diary.created_at.desc())
+        .limit(size)
+    ).all()
 
 
 # ---------------------------------------------------------------- 친구의 공개 일기
