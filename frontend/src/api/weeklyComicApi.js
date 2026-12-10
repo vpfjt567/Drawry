@@ -1,0 +1,62 @@
+import client from './client.js';
+
+function fromApiComic(raw) {
+  return {
+    id: raw.id,
+    userId: raw.user_id,
+    title: raw.title ?? '',
+    story: raw.summary ?? '',
+    storagePath: raw.img_url ?? null,
+    imageUrl: raw.image_url ?? null,
+    visibility: raw.visibility,
+    startDate: raw.start_date,
+    endDate: raw.end_date,
+  };
+}
+
+function fromApiJob(raw) {
+  if (!raw) return null;
+  return {
+    id: raw.job_id,
+    startDate: raw.start_date,
+    endDate: raw.end_date,
+    status: raw.status,
+    stage: raw.stage,
+    updatedAt: raw.updated_at,
+  };
+}
+
+export async function listWeeklyComics() {
+  const { data } = await client.get('/weekly-comics');
+  return data.items.map(fromApiComic);
+}
+
+export async function getWeeklyComicWeek(date) {
+  const { data } = await client.get('/weekly-comics/week', { params: date ? { date } : {} });
+  return {
+    startDate: data.start_date,
+    endDate: data.end_date,
+    diaryCount: data.diary_count,
+    comic: data.comic ? fromApiComic(data.comic) : null,
+    job: fromApiJob(data.job),
+  };
+}
+
+export async function createWeeklyComic(date) {
+  const { data } = await client.post('/weekly-comics/jobs', { week_date: date });
+  return fromApiJob(data);
+}
+
+export async function getWeeklyComicJob(jobId) {
+  const { data } = await client.get(`/weekly-comics/jobs/${jobId}`);
+  return fromApiJob(data);
+}
+
+export async function updateWeeklyComicVisibility(id, visibility) {
+  const { data } = await client.patch(`/weekly-comics/${id}`, { visibility });
+  return fromApiComic(data);
+}
+
+export async function deleteWeeklyComic(id) {
+  await client.delete(`/weekly-comics/${id}`);
+}

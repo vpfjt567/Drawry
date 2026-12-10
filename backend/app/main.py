@@ -3,7 +3,7 @@ from backend.app.api.diary import router as diary_router
 from backend.app.api.chat import router as chat_router
 from backend.app.api.theme import router as theme_router
 from fastapi.middleware.cors import CORSMiddleware
-from backend.app.api import auth_naver, diaries, fonts, friends, health, themes, users
+from backend.app.api import auth_naver, diaries, fonts, friends, health, themes, users, weekly_comics
 from backend.app.core.config import settings
 from backend.app.core.errors import register_error_handlers
 
@@ -33,6 +33,8 @@ app.include_router(friends.search_router, prefix="/api/v1")
 app.include_router(themes.router, prefix="/api/v1")
 app.include_router(fonts.router, prefix="/api/v1")
 app.include_router(theme_router, prefix="/api/v1")
+app.include_router(weekly_comics.router, prefix="/api/v1")
+app.include_router(weekly_comics.friend_router, prefix="/api/v1")
 
 
 @app.get("/")

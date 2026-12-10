@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { getDiaryImageUsage } from '../api/diaryApi.js';
 import { listFriends } from '../api/friendApi.js';
 import { useAlert } from '../components/AlertDialog.jsx';
-import ComicGrid from '../components/comic/ComicGrid.jsx';
+import WeeklyComicTab from '../components/comic/WeeklyComicTab.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { SettingsIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
@@ -31,7 +31,6 @@ const TABS = [
 export default function MyPage() {
   const showAlert = useAlert();
   const name = useSelector(selectDisplayName);
-  const comics = useSelector((state) => state.diary.comics); // 한주 만화 (아직 API 없음 → mock)
   const { diaries, status, error, loaded, retry } = useMyDiaries();
   const { write } = useWriteDiary(diaries);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -90,7 +89,7 @@ export default function MyPage() {
             </ProfileTabPanel>
           ) : (
             <ProfileTabPanel id="comics" idPrefix="mypage">
-              <ComicGrid comics={comics} />
+              <WeeklyComicTab />
             </ProfileTabPanel>
           )}
         </div>

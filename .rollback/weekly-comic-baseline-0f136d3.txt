@@ -1,0 +1,8 @@
+Rollback baseline for the 한주만화 implementation
+
+Baseline commit: 0f136d3 (branch cbi)
+The working tree was clean when this archive was created.
+The archive contains tracked project files only; ignored secrets such as .env are excluded.
+
+To inspect: Expand-Archive .rollback\weekly-comic-baseline-0f136d3.zip -DestinationPath <safe-empty-folder>
+To fully restore this baseline, first preserve any later user changes, then replace the project files from the archive. Do not restore .env from any archive.

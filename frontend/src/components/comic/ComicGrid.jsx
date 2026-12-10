@@ -6,7 +6,12 @@ import ComicModal from './ComicModal.jsx';
  * 한주 만화 모아 보기 (마이페이지 "주간 만화" 탭). 3열(모바일 2열), 최신 주가 처음.
  * 만화를 누르면 한주 만화 팝업이 열리고, 팝업 안에서 다른 주로 넘길 수 있다.
  */
-export default function ComicGrid({ comics, emptyMessage = '한 주 동안 일기를 쓰면 만화가 만들어져요.' }) {
+export default function ComicGrid({
+  comics,
+  emptyMessage = '한 주 동안 일기를 쓰면 만화가 만들어져요.',
+  onVisibilityChange,
+  onDelete,
+}) {
   const [modalIndex, setModalIndex] = useState(null);
 
   if (comics.length === 0) {
@@ -27,10 +32,10 @@ export default function ComicGrid({ comics, emptyMessage = '한 주 동안 일�
               onClick={() => setModalIndex(index)}
               aria-haspopup="dialog"
               aria-label={`${getWeekOfMonth(comic.startDate).label} 만화 (${formatDateRange(comic.startDate, comic.endDate)}) 크게 보기`}
-              className="block aspect-[757/531] w-full cursor-zoom-in overflow-hidden bg-slide transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
+              className="block aspect-square w-full cursor-zoom-in overflow-hidden bg-slide transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
             >
               {comic.imageUrl ? (
-                <img src={comic.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />
+                <img src={comic.imageUrl} alt="" className="h-full w-full object-contain" draggable={false} />
               ) : (
                 <span className="flex h-full items-center justify-center text-[14px] text-ink-soft">만화 준비 중</span>
               )}
@@ -38,7 +43,14 @@ export default function ComicGrid({ comics, emptyMessage = '한 주 동안 일�
           </li>
         ))}
       </ul>
-      <ComicModal comics={comics} index={modalIndex} onIndexChange={setModalIndex} onClose={() => setModalIndex(null)} />
+      <ComicModal
+        comics={comics}
+        index={modalIndex}
+        onIndexChange={setModalIndex}
+        onClose={() => setModalIndex(null)}
+        onVisibilityChange={onVisibilityChange}
+        onDelete={onDelete}
+      />
     </>
   );
 }

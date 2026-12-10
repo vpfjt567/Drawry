@@ -11,8 +11,19 @@ class Base(DeclarativeBase):
     """모든 테이블 모델의 부모 클래스. Alembic이 이 메타데이터를 보고 마이그레이션을 만든다."""
 
 
-# pool_pre_ping: 오래 놀던 연결이 끊겼으면 자동으로 다시 연결
-engine = create_engine(settings.database_url, pool_pre_ping=True) if settings.database_url else None
+# Supabase 세션 풀 한도(15개)를 다른 도구/서비스와 나눠 쓰도록 앱당 연결을 최대 2개로 제한한다.
+# 초과 동시 요청은 새 연결을 더 열지 않고 최대 30초까지 기존 연결을 기다린다.
+engine = (
+    create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        pool_size=2,
+        max_overflow=0,
+        pool_timeout=30,
+    )
+    if settings.database_url
+    else None
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

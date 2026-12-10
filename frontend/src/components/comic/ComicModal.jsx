@@ -10,7 +10,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../icons.jsx';
  * [심볼] 이번 주 이야기 / 요약
  * 몇째 주인지는 목요일이 속한 주를 기준으로 센다 (getWeekOfMonth).
  */
-export default function ComicModal({ comics, index, onIndexChange, onClose }) {
+export default function ComicModal({ comics, index, onIndexChange, onClose, onVisibilityChange, onDelete }) {
   const dialogRef = useRef(null);
   const open = index !== null && Boolean(comics[index]);
   const comic = open ? comics[index] : null;
@@ -64,8 +64,8 @@ export default function ComicModal({ comics, index, onIndexChange, onClose }) {
           </div>
 
           {/* 만화 그림 + 이전·다음 주 */}
-          {/* 메인 한주 만화 슬라이드와 같은 비율(757:531)이라 여백 없이 꽉 참 */}
-          <div className="relative mt-6 aspect-[757/531] overflow-hidden rounded-xl bg-slide">
+          {/* 생성된 2×2 한주만화 전체가 잘리지 않도록 정사각형으로 표시한다. */}
+          <div className="relative mt-6 aspect-square overflow-hidden rounded-xl bg-slide">
             {comic.imageUrl ? (
               <img
                 src={comic.imageUrl}
@@ -96,6 +96,29 @@ export default function ComicModal({ comics, index, onIndexChange, onClose }) {
               </p>
             </div>
           </section>
+
+          {(onVisibilityChange || onDelete) && (
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+              {onVisibilityChange && (
+                <button
+                  type="button"
+                  onClick={() => onVisibilityChange(comic, !comic.visibility)}
+                  className="rounded-full border border-line bg-white px-4 py-2 text-sm text-ink transition hover:bg-slide"
+                >
+                  {comic.visibility ? '친구 공개 중 · 비공개로 변경' : '비공개 · 친구에게 공개'}
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(comic)}
+                  className="rounded-full border border-red-200 bg-white px-4 py-2 text-sm text-red-700 transition hover:bg-red-50"
+                >
+                  삭제
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </dialog>

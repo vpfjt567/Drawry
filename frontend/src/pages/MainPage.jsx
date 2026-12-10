@@ -1,4 +1,4 @@
-import { useAlert } from '../components/AlertDialog.jsx';
+import { useNavigate } from 'react-router-dom';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { PencilIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
@@ -22,7 +22,7 @@ const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
  * 그보다 좁으면 1열로 쌓는다.
  */
 export default function MainPage() {
-  const showAlert = useAlert();
+  const navigate = useNavigate();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
 
   // 일기 쓰기 (미래 날짜·이미 쓴 날·그림 생성 횟수 확인 후 이동)
@@ -30,7 +30,7 @@ export default function MainPage() {
 
   return (
     <MainLayout>
-      {/* 나의 일기 목록을 불러오는 중·실패 안내 (한주 만화·친구의 일기는 아직 mock) */}
+      {/* 나의 일기 목록을 불러오는 중·실패 안내 */}
       {!loaded && <DiaryLoadState compact status={status} error={error} onRetry={retry} />}
       <div className="grid gap-x-11 gap-y-12 xl:grid-cols-[minmax(0,1.43fr)_minmax(0,1fr)] xl:gap-y-14">
         {/* 나의 일기 */}
@@ -68,10 +68,9 @@ export default function MainPage() {
             <h2 id="comic-title" className={sectionTitle}>
               한주 만화
             </h2>
-            {/* 한주 만화 전체 페이지가 생기면 그 페이지로 이동 */}
             <button
               type="button"
-              onClick={() => showAlert({ title: '준비 중이에요', message: '한주 만화 전체 보기는 곧 만나볼 수 있어요.' })}
+              onClick={() => navigate('/mypage?tab=comics')}
               className="rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
             >
               전체 보기

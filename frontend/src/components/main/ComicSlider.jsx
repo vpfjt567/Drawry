@@ -1,14 +1,33 @@
-import { useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useCallback, useEffect, useState } from 'react';
+import { listWeeklyComics } from '../../api/weeklyComicApi.js';
 import { formatShortDate } from '../../utils/date.js';
 import ComicModal from '../comic/ComicModal.jsx';
 import Slider from './Slider.jsx';
 
 /** 한주 만화 슬라이드 (최신 주가 첫 번째). 만화를 누르면 한주 만화 팝업이 열린다 */
 export default function ComicSlider({ className = '' }) {
-  const comics = useSelector((state) => state.diary.comics);
+  const [comics, setComics] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [index, setIndex] = useState(0);
   const [modalIndex, setModalIndex] = useState(null); // 팝업에서 보고 있는 만화 (null이면 닫힘)
+
+  const loadComics = useCallback(async () => {
+    setLoading(true);
+    try {
+      setComics(await listWeeklyComics());
+      setError(false);
+      setIndex(0);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadComics();
+  }, [loadComics]);
 
   return (
     <>
@@ -35,7 +54,7 @@ export default function ComicSlider({ className = '' }) {
               <img
                 src={comic.imageUrl}
                 alt={`한주 만화: ${comic.title}`}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
                 draggable={false}
               />
               <figcaption className="absolute left-4 top-4 max-w-[calc(100%-32px)] truncate rounded-full bg-white/85 px-3 py-1 text-[14px] text-ink backdrop-blur-sm">
@@ -47,7 +66,18 @@ export default function ComicSlider({ className = '' }) {
             </figure>
           </button>
         )}
-        emptyContent={<p className="text-[15px] text-ink-soft">한 주 동안 일기를 쓰면 만화가 만들어져요.</p>}
+        emptyContent={
+          error ? (
+            <div className="text-center">
+              <p className="text-[15px] text-ink-soft">한주 만화를 불러오지 못했어요.</p>
+              <button type="button" onClick={loadComics} className="mt-2 text-sm text-brown underline underline-offset-4">다시 시도</button>
+            </div>
+          ) : (
+            <p className="text-[15px] text-ink-soft">
+              {loading ? '한주 만화를 불러오는 중…' : '아직 한주 만화가 없어요. 일기를 모아 만화를 만들어 보세요.'}
+            </p>
+          )
+        }
       />
       <ComicModal
         comics={comics}
