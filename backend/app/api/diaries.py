@@ -1,11 +1,13 @@
 """일기 CRUD 및 저장 전 그림 미리보기 API. 모두 로그인 필수, 본인 일기만 접근 가능."""
 import logging
+import time
 import uuid
 from datetime import date
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_db_user
@@ -19,6 +21,7 @@ from backend.app.schemas.diaries import (
     DiaryUpdate,
 )
 from backend.app.core.errors import AppError
+from backend.app.models.diary_analysis import DiaryAnalysisResult
 from backend.app.services import diary_draft_service, diary_service
 from backend.app.services.storage_service import (
     StorageError,
@@ -45,7 +48,11 @@ class DiaryImagePreviewResponse(BaseModel):
     remaining: int
 
 
-def _diary_response(diary, image_url: str | None = None) -> DiaryResponse:
+def _diary_response(
+    diary,
+    image_url: str | None = None,
+    ai_review: str | None = None,
+) -> DiaryResponse:
     response = DiaryResponse.model_validate(diary)
     if image_url is None and diary.img_url:
         try:
@@ -53,7 +60,7 @@ def _diary_response(diary, image_url: str | None = None) -> DiaryResponse:
         except StorageError:
             # Storage가 잠시 응답하지 않아도 일기 텍스트·목록은 계속 표시한다.
             image_url = None
-    return response.model_copy(update={"image_url": image_url})
+    return response.model_copy(update={"image_url": image_url, "ai_review": ai_review})
 
 
 @router.get("/image-usage")
@@ -134,7 +141,11 @@ def create_diary(
         raise
 
     diary_draft_service.mark_image_draft_saved(body.image_preview_id, user.id)
-    return _diary_response(diary, image_url=image_url)
+    return _diary_response(
+        diary,
+        image_url=image_url,
+        ai_review=(draft.analysis.ai_review if draft.analysis else None),
+    )
 
 
 @router.get("", response_model=DiaryListResponse)
@@ -147,11 +158,50 @@ def list_diaries(
     db: Session = Depends(get_db),
 ) -> DiaryListResponse:
     """내 일기 목록 (최신 날짜 순)."""
-    items, total = diary_service.list_my_diaries(db, user.id, date_from, date_to, page, size)
-    return DiaryListResponse(
-        items=[_diary_response(d) for d in items], page=page, size=size, total=total
-    )
+    request_started = time.perf_counter()
 
+    # COUNT + 일기 목록 SELECT
+    diary_query_started = time.perf_counter()
+    items, total = diary_service.list_my_diaries(db, user.id, date_from, date_to, page, size)
+    diary_query_ms = (time.perf_counter() - diary_query_started) * 1000
+
+    # AI 분석 결과 SELECT
+    analysis_query_started = time.perf_counter()
+    analyses = db.scalars(
+        select(DiaryAnalysisResult).where(
+            DiaryAnalysisResult.diary_id.in_([diary.id for diary in items])
+        )
+    ).all() if items else []
+    analysis_query_ms = (time.perf_counter() - analysis_query_started) * 1000
+
+    reviews_by_diary_id = {
+        analysis.diary_id: (analysis.analyzed_data or {}).get("ai_review")
+        for analysis in analyses
+    }
+
+    # 응답 객체 생성 및 이미지 서명 URL 처리
+    response_started = time.perf_counter()
+    response = DiaryListResponse(
+        items=[_diary_response(d, ai_review=reviews_by_diary_id.get(d.id)) for d in items],
+        page=page,
+        size=size,
+        total=total,
+    )
+    response_build_ms = (time.perf_counter() - response_started) * 1000
+
+    logger.info(
+        "diary_list_timing page=%s size=%s count=%s "
+        "diary_query_ms=%.1f analysis_query_ms=%.1f "
+        "response_build_ms=%.1f endpoint_ms=%.1f",
+        page,
+        size,
+        len(items),
+        diary_query_ms,
+        analysis_query_ms,
+        response_build_ms,
+        (time.perf_counter() - request_started) * 1000,
+    )
+    return response
 
 @router.get("/{diary_id}", response_model=DiaryResponse)
 def read_diary(
@@ -159,7 +209,14 @@ def read_diary(
     user: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> DiaryResponse:
-    return _diary_response(diary_service.get_my_diary(db, user.id, diary_id))
+    diary = diary_service.get_my_diary(db, user.id, diary_id)
+    analysis = db.scalar(
+        select(DiaryAnalysisResult).where(DiaryAnalysisResult.diary_id == diary.id)
+    )
+    return _diary_response(
+        diary,
+        ai_review=(analysis.analyzed_data or {}).get("ai_review") if analysis else None,
+    )
 
 
 @router.patch("/{diary_id}", response_model=DiaryResponse)
@@ -171,7 +228,14 @@ def update_diary(
 ) -> DiaryResponse:
     """본문·테마·공개 범위 수정. 날짜는 바꿀 수 없다."""
     diary = diary_service.get_my_diary(db, user.id, diary_id)
-    return _diary_response(diary_service.update_diary(db, diary, body))
+    diary = diary_service.update_diary(db, diary, body)
+    analysis = db.scalar(
+        select(DiaryAnalysisResult).where(DiaryAnalysisResult.diary_id == diary.id)
+    )
+    return _diary_response(
+        diary,
+        ai_review=(analysis.analyzed_data or {}).get("ai_review") if analysis else None,
+    )
 
 
 @router.delete("/{diary_id}", status_code=status.HTTP_204_NO_CONTENT)

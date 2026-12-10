@@ -64,6 +64,7 @@ class DiaryResponse(BaseModel):
     visibility: bool
     img_url: str | None
     image_url: str | None = None
+    ai_review: str | None = None
     created_at: datetime
     updated_at: datetime
 

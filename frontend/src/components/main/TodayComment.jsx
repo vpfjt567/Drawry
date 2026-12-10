@@ -6,8 +6,8 @@ import { formatMonthDayWeekday } from '../../utils/date.js';
  * 상자 높이는 2줄로 고정하고, 2줄이 넘으면 상자 안에서 스크롤된다.
  */
 export default function TodayComment() {
-  const { diaries, selectedDiaryId, selectedDate } = useSelector((state) => state.diary);
-  const diary = diaries.find((item) => item.id === selectedDiaryId);
+  const { diaries, selectedDate } = useSelector((state) => state.diary);
+  const diary = diaries.find((item) => item.date === selectedDate);
 
   return (
     <section aria-labelledby="comment-title">
@@ -26,7 +26,7 @@ export default function TodayComment() {
           className="thin-scrollbar h-[60px] overflow-y-auto pr-3 text-[16px] leading-[30px] text-dark focus-visible:outline-2 focus-visible:outline-brown lg:text-[17px]"
         >
           {diary
-            ? diary.comment || 'AI 코멘트는 곧 만나볼 수 있어요.' // 일기 API에 아직 AI 코멘트가 없음
+            ? diary.comment || 'AI 코멘트는 곧 만나볼 수 있어요.'
             : '이 날의 일기를 쓰면 AI가 따뜻한 코멘트를 남겨 줄 거예요.'}
         </p>
       </div>

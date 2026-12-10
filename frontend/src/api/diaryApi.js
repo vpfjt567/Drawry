@@ -9,7 +9,7 @@ const PAGE_SIZE = 100; // 백엔드 최대값
  * { id, diary_date, title, content, visibility, img_url, created_at, updated_at }
  *   → { id, date, title, content, visibility, imageUrl, createdAt, comment }
  * - createdAt: 작성 시각을 브라우저 현지 날짜('YYYY-MM-DD')로 (하루 3개 제한 계산용)
- * - comment: 백엔드 일기 응답에 아직 AI 코멘트가 없어서 null
+ * - comment: 분석 결과의 ai_review
  */
 export function fromApiDiary(raw) {
   return {
