@@ -17,7 +17,7 @@ export default function DiaryDetailContent({
   const isPrivate = diary.visibility === false;
 
   return (
-    <div className="mx-auto w-full max-w-[768px]">
+    <div className="mx-auto w-full max-w-[820px]">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:mb-8">
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
@@ -36,7 +36,7 @@ export default function DiaryDetailContent({
 
       <article
         aria-labelledby="detail-title"
-        className="rounded-[20px] border border-line bg-card px-5 py-8 sm:px-10 sm:py-10 lg:px-[52px] lg:py-[52px]"
+        className="rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11"
       >
         <div className="flex items-start justify-between gap-4">
           <h1 id="detail-title" className="min-w-0 break-keep font-serif text-[28px] font-bold leading-snug text-ink sm:text-[34px]">
