@@ -185,6 +185,13 @@ export default function WeeklyComicTab() {
       </div>
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error} <button type="button" onClick={() => refresh(selectedDate).catch(() => {})} className="ml-2 underline">다시 시도</button></p>}
       {isRunning && <p aria-live="polite" className="mb-4 text-center text-sm text-ink-soft">{STAGE_LABELS[week.job.stage] ?? '만화를 만드는 중이에요'} · 화면을 이동해도 작업은 계속됩니다.</p>}
+      {/* 주간만화 출력 프롬프트  188~193 추후삭제*/}
+      {week?.job?.finalPrompt && (
+        <details className="mb-4 rounded-xl border border-line bg-card px-4 py-3">
+          <summary className="cursor-pointer text-sm font-medium text-ink">생성에 사용한 프롬프트 보기</summary>
+          <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-white p-3 text-xs leading-relaxed text-ink-soft">{week.job.finalPrompt}</pre>
+        </details>
+      )}
       {loading ? <p className="flex min-h-[220px] items-center justify-center text-ink-soft">주간 만화를 불러오는 중…</p> : (
         <ComicGrid
           comics={comics}
