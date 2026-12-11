@@ -44,6 +44,7 @@ def _normalize_entries(entries: list[dict]) -> list[dict]:
 
         normalized.append({
             "date": event_date.isoformat(),
+            "content": str(item.get("content") or "").strip(),
             "emotion": str(item.get("emotion") or "").strip()[:20],
             "emotion_rate": emotion_rate,
             "keywords": keywords,
@@ -71,6 +72,10 @@ def _group_source(group: list[dict]) -> dict:
     return {
         "date": group[0]["date"],
         "dates": [row["date"] for row in group],
+        "diary_entries": [
+            {"date": row["date"], "content": row["content"]}
+            for row in group if row["content"]
+        ],
         "emotion": " / ".join(emotions) or "분석된 감정 없음",
         "emotion_intensity": min(5, max(1, intensity)),
         "keywords": keywords,
@@ -85,12 +90,13 @@ def analyze_weekly_diaries(entries: list[dict]) -> WeeklyComicAnalysis:
     if settings.use_mock_llm:
         return _mock_analysis(sources)
 
-    # 제목, 일기 원문, 일별 요약 등 허용되지 않은 데이터는 구성하지 않는다.
+    # 일기 원문은 실제 사건의 근거로, 감정·키워드는 장면 우선순위 분석값으로 전달한다.
     input_text = json.dumps(
         [
             {
                 "panel_number": index,
                 "dates_in_order": source["dates"],
+                "diary_entries": source["diary_entries"],
                 "emotion": source["emotion"],
                 "emotion_intensity": source["emotion_intensity"],
                 "keywords": source["keywords"],

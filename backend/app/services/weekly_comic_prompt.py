@@ -24,9 +24,9 @@ def build_weekly_comic_prompt(
     def compose(style: str) -> str:
         common = (
             "One landscape comic page, 10:7; four equal panels, 2x2 in reading order, with clear gutters. "
-            "Make each panel's scene and keywords the recognizable main subject; never replace them with a generic daily scene. "
-            "Use the same simple diary-author avatar in every panel. Add no unrelated plot, people, or props. "
-            "Show the supplied emotion through expression, pose, and color. No visible text/date, bubbles, logos, or watermark. "
+            "Show only each panel's supplied event and keywords as its main subject; preserve their meaning, with no generic substitute or invented event. "
+            "If a person appears, show the complete body head-to-toe, all limbs inside the panel, with safe margins; never crop. "
+            "Keep the diarist's appearance consistent when present. Emotion affects expression, pose, and color. No text/date, bubbles, logos, or watermark. "
             f"Style: {theme_name}; {style}.\n"
         )
         panel_prompts = []

@@ -417,6 +417,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             diary_analysis = analyses_by_diary.get(diary.id)
             diary_inputs.append({
                 "date": diary.diary_date,
+                "content": diary.content,
                 "emotion": diary_analysis.emotion if diary_analysis else "",
                 "emotion_rate": diary_analysis.emotion_rate if diary_analysis else 3,
                 "keywords": (diary_analysis.keywords or []) if diary_analysis else [],
