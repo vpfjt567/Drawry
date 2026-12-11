@@ -1,4 +1,5 @@
 """내 정보 API. 모든 엔드포인트는 로그인 필수."""
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,10 @@ from backend.app.schemas.user import SiteNameCheckResponse, UserResponse, UserUp
 from backend.app.services import user_service
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+class DeleteMeRequest(BaseModel):
+    provider_access_token: str | None = Field(default=None, min_length=1, max_length=8192)
 
 
 def _to_response(user: User, auth_user: AuthUser, is_new_user: bool = False) -> UserResponse:
@@ -56,9 +61,15 @@ def check_site_name(
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_me(
+    body: DeleteMeRequest,
     auth_user: AuthUser = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ) -> Response:
-    """회원 탈퇴. 로그인 계정, 프로필, 일기가 모두 영구 삭제된다 (되돌릴 수 없음)."""
-    user_service.delete_account(db, auth_user.id)
+    """회원 탈퇴. 카카오 연결을 해제한 뒤 로그인 계정과 앱 데이터를 삭제한다."""
+    user_service.delete_account(
+        auth_user.id,
+        kakao_access_token=body.provider_access_token
+        if "kakao" in user_service.normalize_providers(auth_user.providers)
+        else None,
+        kakao_linked="kakao" in user_service.normalize_providers(auth_user.providers),
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

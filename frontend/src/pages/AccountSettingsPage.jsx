@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
-import { signOut, supabase } from '../api/supabaseClient.js';
+import { getProviderAccessToken, signOut, supabase } from '../api/supabaseClient.js';
 import { deleteMe, updateMe } from '../api/userApi.js';
 import {
   BirthYearField,
@@ -104,7 +104,9 @@ export default function AccountSettingsPage() {
     if (!ok) return;
     setWithdrawing(true);
     try {
-      await deleteMe();
+      const kakaoLinked = profile.providers?.includes('kakao');
+      const providerAccessToken = kakaoLinked ? await getProviderAccessToken() : null;
+      await deleteMe({ providerAccessToken });
     } catch (error) {
       console.error('[Drewary] 회원 탈퇴 실패', error);
       showAlert({ title: '탈퇴하지 못했어요', message: error.message || '잠시 후 다시 시도해 주세요.' });
