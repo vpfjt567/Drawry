@@ -151,10 +151,28 @@ def _analyze(content: str) -> tuple[DiaryAnalysis, bool | None]:
     try:
         raw = analyze_diary(content)
     except ValueError as error:
+        logger.warning(
+            "일기 이미지 분석 거부: category=%s detail=%s",
+            ERR_ANALYSIS_REJECTED,
+            str(error)[:300],
+        )
         raise PipelineError(ERR_ANALYSIS_REJECTED) from error
     except Exception as error:
+        logger.warning(
+            "일기 이미지 분석 호출 실패: category=%s exception=%s detail=%s",
+            ERR_ANALYSIS_FAILED,
+            type(error).__name__,
+            str(error)[:500],
+        )
         raise PipelineError(ERR_ANALYSIS_FAILED) from error
-    return _validate_llm_output(raw)
+    try:
+        return _validate_llm_output(raw)
+    except PipelineError as error:
+        logger.warning(
+            "일기 이미지 분석 응답 검증 실패: category=%s",
+            error.code,
+        )
+        raise
 
 
 def _validate_llm_output(raw: object) -> tuple[DiaryAnalysis, bool | None]:

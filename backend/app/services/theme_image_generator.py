@@ -66,16 +66,34 @@ def _post_model(model: str, payload: dict, timeout: float) -> dict:
     except requests.RequestException as error:
         status = error.response.status_code if error.response is not None else None
         detail = "Cloudflare에 연결하지 못했습니다. 네트워크와 API 설정을 확인해 주세요."
+        error_body = {}
         if status:
             detail = f"Cloudflare API 요청이 실패했습니다 (HTTP {status})."
+            try:
+                error_body = error.response.json() if error.response is not None else {}
+            except (ValueError, TypeError):
+                error_body = {}
+            if isinstance(error_body, dict):
+                cloudflare_errors = error_body.get("errors")
+                if isinstance(cloudflare_errors, list):
+                    codes = [
+                        str(item["code"])
+                        for item in cloudflare_errors
+                        if isinstance(item, dict) and item.get("code") is not None
+                    ]
+                    messages = [
+                        str(item["message"]).strip()
+                        for item in cloudflare_errors
+                        if isinstance(item, dict) and item.get("message")
+                    ]
+                    if codes:
+                        detail += f" (Cloudflare code(s): {', '.join(codes[:5])})"
+                    if messages:
+                        detail += f" {' | '.join(messages)[:500]}"
         retryable = status is None or status in (408, 425) or status >= 500
         if status == 429:
             # Rate limit은 재시도할 수 있지만 계정 크레딧/사용량 소진은 반복하지 않는다.
-            try:
-                error_body = error.response.json() if error.response is not None else {}
-                error_text = str(error_body).lower()
-            except (ValueError, TypeError):
-                error_text = ""
+            error_text = str(error_body).lower()
             quota_markers = ("quota", "usage exceeded", "credit", "billing", "payment required")
             retryable = not any(marker in error_text for marker in quota_markers)
         retry_after = None

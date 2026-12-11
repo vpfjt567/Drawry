@@ -19,6 +19,7 @@ from backend.app.schemas.diary import DiaryAnalysis
 from backend.app.services import image_pipeline
 from backend.app.services.image_theme import build_diary_image_prompt
 from backend.app.services.storage_service import StorageImageError, decode_image_data_uri
+from backend.app.services.theme_image_generator import ThemeGenerationError
 
 logger = logging.getLogger(__name__)
 DRAFT_TTL = timedelta(minutes=30)
@@ -130,7 +131,15 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
             logger.error("이미지 생성 횟수 환불 실패: user_id=%s error=%s", user.id, type(refund_error).__name__)
         if isinstance(error, (ValueError, StorageImageError)):
             raise AppError("IMAGE_GENERATION_FAILED", "생성된 이미지 데이터가 올바르지 않아 그림을 만들지 못했어요.", 502) from error
-        logger.warning("일기 이미지 미리보기 생성 실패: user_id=%s error=%s", user.id, type(error).__name__)
+        if isinstance(error, ThemeGenerationError):
+            logger.warning(
+                "일기 이미지 미리보기 생성 실패: user_id=%s error=%s detail=%s",
+                user.id,
+                type(error).__name__,
+                str(error),
+            )
+        else:
+            logger.warning("일기 이미지 미리보기 생성 실패: user_id=%s error=%s", user.id, type(error).__name__)
         raise AppError("IMAGE_GENERATION_FAILED", "그림을 만들지 못했어요. 잠시 후 다시 시도해 주세요.", 502) from error
 
     now = datetime.now(timezone.utc)
