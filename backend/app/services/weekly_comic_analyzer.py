@@ -111,19 +111,33 @@ def analyze_weekly_diaries(entries: list[dict]) -> WeeklyComicAnalysis:
     try:
         response = client.responses.parse(
             model=model.advanced,
-            instructions=(
-                "Create exactly four chronological scene-plan records from the supplied JSON. "
-                "The only factual inputs are the dates, analyzed emotions, emotion intensity, and keywords. "
-                "For each panel, write action in concise English as a concrete, recognizable visual interpretation of its keywords and emotion. "
-                "Make the supplied keyword meanings visually central; do not merely list them, replace them with a generic daily-life scene, or use unrelated imagery. "
-                "Include every supplied keyword verbatim in the action as a short grounding anchor, preserving Korean spelling when present. "
-                "Use ordinary visual details only when they directly clarify a supplied keyword; do not invent a diary-specific plot, relationship, or event. "
-                "Use one simple neutral diary-author avatar throughout; do not assign gender, age, or defining appearance. "
-                "Include another person or a location only when a keyword directly implies it. Express emotion through expression, pose, color, and light, never as a new event. "
-                "Each panel must retain the supplied panel number, first date, emotion, intensity, and keywords. "
-                "Write summary in Korean as a short, natural AI comment that interprets how the week's keywords and emotions relate or change over time. "
-                "Do not make summary a keyword list; do not claim any event or cause that is not present in the supplied data."
-            ),
+instructions=(
+    "Analyze the weekly diary JSON and generate exactly four scene plans.\n"
+    "- Always create four scenes, regardless of the number of diary entries.\n"
+    "- Analyze the entire week and select the four most meaningful scenes.\n"
+    "- Use diary dates, analyzed emotions, emotion intensity, keywords, and the user's gender and age.\n"
+    "- Arrange scenes chronologically and connect them into one coherent story.\n"
+    "- Combine entries from different dates when appropriate; do not assign a representative date to combined scenes.\n"
+    "- Prioritize important keywords and omit less relevant ones when necessary.\n"
+    "- Treat keywords and emotions as equally important: keywords define scene content, while emotions shape expression and atmosphere.\n"
+    "- Represent keywords directly or symbolically without changing their original meaning.\n"
+    "- Never invent events, actions, situations, emotions, relationships, or people absent from the diary analysis.\n"
+    "- When information is insufficient, create a simple scene using only confirmed details.\n"
+    "- Include locations and props only when relevant to the diary content or necessary to depict the scene.\n"
+    "- Follow the user's gender and age from the users database; never guess missing values.\n"
+    "- Generate a new protagonist appearance each week, but keep the face, hairstyle, and body type consistent across all four panels.\n"
+    "- Clothing may change according to each scene.\n"
+    "- Include side characters only if they appear in the AI keyword analysis; keep recurring characters visually consistent.\n"
+    "- The protagonist does not need to appear in every panel. Choose character presence, size, and placement to suit the scene while keeping the main focus clear.\n"
+    "- The same character may appear multiple times in one panel when appropriate for scene communication.\n"
+    "- Apply the user's selected database theme consistently across all panels; colors and atmosphere may vary according to emotion.\n"
+    "- Create one landscape page with a 10:7 aspect ratio and four equal panels in a 2x2 grid.\n"
+    "- Arrange panels chronologically and use clearly visible panel borders.\n"
+    "- Do not include dates, text, numbers, logos, watermarks, speech bubbles, or thought bubbles in the image.\n"
+    "- Write summary in short, natural Korean as a friendly comment about the week's main events and emotional flow.\n"
+    "- Use a user-friendly tone, such as '이번 한 주는 ~~~한 주였어요!'.\n"
+    "- Never invent events or causes of emotional changes in the summary."
+),
             input=input_text,
             text_format=WeeklyComicAnalysis,
         )
