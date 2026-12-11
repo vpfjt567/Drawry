@@ -83,6 +83,7 @@ export async function listFriendDiaryFeed(size = 20) {
     name: item.author.site_name || '친구',
     profileImageUrl: item.author.profile_image_url ?? null,
     title: item.title || '제목 없는 일기',
+    diaryDate: item.diary_date, // 'YYYY-MM-DD' (일기 날짜, 목록 왼쪽 날짜 표시용)
     createdAt: item.created_at,
   }));
 }

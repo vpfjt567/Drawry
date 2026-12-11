@@ -21,6 +21,27 @@ function formatTimeAgo(createdAt) {
  * 좁은 화면(1280px 미만)에서는 칸 높이를 84px로 고정하고, 상자를 5칸 높이(440px)까지만 키운다 → 6번째부터 스크롤.
  * 그래서 상자 자체는 높이를 만들지 않고(absolute), 부모 행(row)의 높이를 따라간다.
  */
+/**
+ * 일기 날짜 표시 (시안: 둥근 네모 안에 "12월" 작게, 날짜 숫자 크게)
+ * 지난 날짜 일기도 쓸 수 있어서, 올해가 아닌 일기는 위쪽을 "2025.12"처럼 연도까지 보여 준다.
+ */
+function DateBadge({ dateKey }) {
+  const [year, month, day] = (dateKey ?? '').split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const otherYear = year !== new Date().getFullYear();
+  return (
+    <span
+      aria-label={otherYear ? `${year}년 ${month}월 ${day}일` : `${month}월 ${day}일`}
+      className="flex h-[52px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl bg-slide leading-none"
+    >
+      <span className={`text-ink-soft ${otherYear ? 'text-[10px] tracking-tight' : 'text-[11px]'}`}>
+        {otherYear ? `${year}.${month}` : `${month}월`}
+      </span>
+      <span className="mt-1 font-serif text-[22px] text-ink">{day}</span>
+    </span>
+  );
+}
+
 export default function FriendDiaryList({ className = '' }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -82,20 +103,7 @@ export default function FriendDiaryList({ className = '' }) {
                   })}
                   className="flex h-[84px] w-full items-center gap-4 rounded-xl px-3 text-left transition hover:bg-slide/50 focus-visible:outline-2 focus-visible:outline-brown xl:h-full"
                 >
-                  {item.profileImageUrl ? (
-                    <img
-                      src={item.profileImageUrl}
-                      alt=""
-                      className="h-12 w-12 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slide text-[17px] font-semibold text-ink-soft"
-                    >
-                      {item.name.slice(0, 1)}
-                    </span>
-                  )}
+                  <DateBadge dateKey={item.diaryDate} />
                   <span className="min-w-0">
                     <span className="block text-[14px] text-ink-soft">
                       {item.name} · {formatTimeAgo(item.createdAt)}
