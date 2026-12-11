@@ -14,12 +14,14 @@ def review_weekly_comic_image(
     image_data_uri: str,
     analysis: WeeklyComicAnalysis,
     final_prompt: str,
+    diary_summaries: list[dict] | None = None,
 ) -> WeeklyComicQualityReview:
     """10:7·4컷 레이아웃과 장면 JSON의 일치 여부를 별도 비전 요청으로 확인한다."""
     expected = {
         "summary": analysis.summary,
         "protagonist_description": analysis.protagonist_description,
         "panels": [panel.model_dump(mode="json") for panel in analysis.panels],
+        "source_diary_summaries": diary_summaries or [],
     }
     try:
         response = client.responses.parse(
@@ -28,12 +30,14 @@ def review_weekly_comic_image(
                 "You are an image quality auditor. Inspect the supplied image against the expected 4-panel JSON and prompt. "
                 "Do not infer hidden details; if a required condition is unclear, mark that check false. "
                 "Check exact 10:7 page ratio, exactly four distinct equal panels, strict 2x2 positions, visible borders, consistent theme, "
-                "same diary-author avatar across panels, emotion/keyword alignment, any visible text or dates, speech bubbles, "
-                "and visual elements not supported by the supplied keywords and emotions. "
-                "Treat raw keywords and emotions as the source of truth: the image must visibly depict their meaning, not a generic substitute. "
+                "consistency of documented recurring people, documented-event alignment, any visible text or dates, speech bubbles, "
+                "and visual elements not supported by source_diary_summaries. "
+                "Compare each panel with the dated source summaries and reject events, people, objects, or places they do not support. "
+                "Treat source_diary_summaries as the source of truth, not the generated scene action. "
                 "Do not accept details merely because the generated action text mentions them; unsupported plot details still fail. "
                 "Set visible_text_or_dates=true when any legible lettering or date appears. "
-                "Set unsupported_elements=true when clear people, props, places, actions, or events appear without support in the matching panel JSON. "
+                "Set unsupported_elements=true when clear people, props, places, actions, or events appear without support in the matching diary summary. "
+                "Mark protagonist_consistent true when no protagonist is shown or when documented recurring people remain consistent. "
                 "Score overall craft from 0 to 100. Return concise actionable issues, at most eight. "
                 "Do not suggest adding facts or changing the panel events."
             ),

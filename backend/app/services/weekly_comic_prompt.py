@@ -12,8 +12,8 @@ def build_weekly_comic_prompt(
     theme_style: str,
     quality_corrections: list[str] | None = None,
 ) -> str:
-    theme_name = theme_name.strip()
-    theme_style = theme_style.strip()
+    theme_name = theme_name.strip()[:100]
+    theme_style = theme_style.strip()[:350]
     if not theme_name or not theme_style:
         raise ValueError("DB에 저장된 테마 이름과 스타일이 필요합니다.")
     if len(analysis.panels) != 4:
@@ -23,44 +23,41 @@ def build_weekly_comic_prompt(
 
     def compose(style: str) -> str:
         common = (
-            "One landscape comic page, 10:7; four equal panels, 2x2 in reading order, with clear gutters. "
-            "Show only each panel's supplied event and keywords as its main subject; preserve their meaning, with no generic substitute or invented event. "
-            "If a person appears, show the complete body head-to-toe, all limbs inside the panel, with safe margins; never crop. "
-            "Keep the diarist's appearance consistent when present. Emotion affects expression, pose, and color. No text/date, bubbles, logos, or watermark. "
+            "Landscape comic page, 10:7; four equal 2x2 panels in reading order, clear borders. "
+            "Depict only each panel's documented diary event; do not invent or replace details. "
+            "Show each depicted person fully head-to-toe, all limbs visible inside the panel, with safe margins. "
+            "Keep documented recurring people consistent; do not invent appearances. No writing, numbers, bubbles, logos, or watermark. "
             f"Style: {theme_name}; {style}.\n"
         )
         panel_prompts = []
         for panel, position in zip(analysis.panels, PANEL_POSITIONS, strict=True):
-            keywords = ", ".join(panel.keywords) or "none recorded"
             action = panel.action.strip()
-            keyword_anchors_present = bool(panel.keywords) and all(
-                keyword.casefold() in action.casefold()
-                for keyword in panel.keywords
-            )
-            keyword_text = "" if keyword_anchors_present else f"keywords: {keywords}; "
+            if any("\uac00" <= char <= "\ud7a3" for char in action):
+                raise ValueError("이미지 생성 장면 프롬프트에 한국어가 포함되어 있습니다.")
             panel_prompts.append(
-                f"{panel.panel_number} {position}: {panel.event_date.isoformat()}, "
-                f"{panel.emotion} {panel.emotion_intensity}/5; {keyword_text}draw: {action}."
+                f"{panel.panel_number} {position}: {action}."
             )
         correction_text = ""
         if quality_corrections:
             correction_text = (
                 "\nFix only these visual defects; keep panel data unchanged: "
-                + "; ".join(quality_corrections[:6])
+                + "; ".join(item[:70] for item in quality_corrections[:3])
                 + "."
             )
         return common + "\n".join(panel_prompts) + correction_text
 
-    # 테마 설명은 사실 데이터와 장면 JSON보다 우선순위가 낮으므로 우선 축약한다.
-    theme_style = theme_style[:600]
+    if any("\uac00" <= char <= "\ud7a3" for char in theme_name + theme_style):
+        raise ValueError("이미지 생성 테마 프롬프트에 한국어가 포함되어 있습니다.")
+
+    # Source-grounded scene details stay intact; only style text is shortened to fit.
     prompt = compose(theme_style)
-    while len(prompt) > MAX_IMAGE_PROMPT_LENGTH and len(theme_style) > 40:
+    while len(prompt) > MAX_IMAGE_PROMPT_LENGTH and theme_style:
         overflow = len(prompt) - MAX_IMAGE_PROMPT_LENGTH
-        theme_style = theme_style[:max(40, len(theme_style) - overflow)]
+        theme_style = theme_style[:max(0, len(theme_style) - overflow)]
         prompt = compose(theme_style)
     if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
         raise ValueError(
-            "감정과 핵심 키워드를 모두 담은 이미지 프롬프트가 2,048자를 넘습니다. "
-            "키워드 데이터 길이를 확인해 주세요."
+            "영어 장면 설명을 포함한 이미지 프롬프트가 2,048자를 넘습니다. "
+            "요약 또는 테마 설명 길이를 확인해 주세요."
         )
     return prompt

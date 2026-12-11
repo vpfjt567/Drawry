@@ -26,7 +26,10 @@ from backend.app.services.storage_service import (
     upload_image_data_uri,
 )
 from backend.app.services.weekly_comic_image import normalize_weekly_comic_image
-from backend.app.services.weekly_comic_analyzer import analyze_weekly_diaries
+from backend.app.services.weekly_comic_analyzer import (
+    analyze_weekly_diaries,
+    translate_weekly_sources,
+)
 from backend.app.services.weekly_comic_prompt import build_weekly_comic_prompt
 from backend.app.services.weekly_comic_quality import review_weekly_comic_image
 from backend.app.services.theme_image_generator import generate_image_with_retries
@@ -347,9 +350,9 @@ def _quality_corrections(review) -> list[str]:
     if not review.theme_consistent:
         corrections.append("Apply the selected visual theme consistently to every panel")
     if not review.protagonist_consistent:
-        corrections.append("Keep the same diary-author avatar design in every panel")
+        corrections.append("Keep documented recurring people visually consistent")
     if not review.emotion_and_keywords_match:
-        corrections.append("Show each panel's supplied emotion and keywords without changing its source data")
+        corrections.append("Depict only each panel's documented diary event without changing its facts")
     if review.visible_text_or_dates:
         corrections.append("Remove all visible lettering, dates, numbers, captions, and labels")
     if review.speech_bubbles:
@@ -415,12 +418,10 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         diary_inputs = []
         for diary in diaries:
             diary_analysis = analyses_by_diary.get(diary.id)
+            analysis_data = (diary_analysis.analyzed_data or {}) if diary_analysis else {}
             diary_inputs.append({
                 "date": diary.diary_date,
-                "content": diary.content,
-                "emotion": diary_analysis.emotion if diary_analysis else "",
-                "emotion_rate": diary_analysis.emotion_rate if diary_analysis else 3,
-                "keywords": (diary_analysis.keywords or []) if diary_analysis else [],
+                "ai_summary": analysis_data.get("ai_summaries") or "",
             })
 
         # DB 연결은 필요한 값을 읽은 뒤 즉시 반환한다. 이후 LLM/Flux/비전/Storage
@@ -428,7 +429,12 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         db.close()
         db = None
 
-        analysis = analyze_weekly_diaries(diary_inputs)
+        english_diaries, english_theme_name, english_theme_style = translate_weekly_sources(
+            diary_inputs,
+            theme.img_type or "",
+            theme.type_style or "",
+        )
+        analysis = analyze_weekly_diaries(english_diaries)
         if not _set_stage(job_id, "composing"):
             return
         image_data_uri: str | None = None
@@ -444,7 +450,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
 
         _update_job(job_id, scene_json=analysis.model_dump(mode="json"))
         if settings.use_mock_image:
-            final_prompt = build_weekly_comic_prompt(analysis, theme_name, theme_style)
+            final_prompt = build_weekly_comic_prompt(analysis, english_theme_name, english_theme_style)
             _update_job(
                 job_id,
                 generation_attempts=0,
@@ -462,8 +468,8 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             for attempt in range(1, MAX_QUALITY_GENERATIONS + 1):
                 final_prompt = build_weekly_comic_prompt(
                     analysis,
-                    theme_name,
-                    theme_style,
+                    english_theme_name,
+                    english_theme_style,
                     quality_corrections=corrections,
                 )
                 if not _set_stage(job_id, "generating"):
@@ -481,7 +487,12 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                 )
                 if not _set_stage(job_id, "validating"):
                     return
-                review = review_weekly_comic_image(image_data_uri, analysis, final_prompt)
+                review = review_weekly_comic_image(
+                    image_data_uri,
+                    analysis,
+                    final_prompt,
+                    diary_summaries=english_diaries,
+                )
                 quality_checked = True
                 quality_passed = review.passed
                 quality_score = review.score
