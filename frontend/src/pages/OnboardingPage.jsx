@@ -133,7 +133,7 @@ export default function OnboardingPage() {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="mt-12 h-[60px] w-full rounded-xl bg-brown text-[18px] font-bold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50 sm:mt-[60px] sm:h-[72px] sm:text-[21px]"
+            className="mt-12 h-[60px] w-full rounded-xl bg-brown text-[17px] font-bold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50 sm:mt-[60px] sm:h-[72px] sm:text-[18px]"
           >
             {submitting ? '저장하는 중…' : 'Drewary 시작하기'}
           </button>

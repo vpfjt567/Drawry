@@ -108,7 +108,7 @@ export function GenderField({ value, onChange }) {
             type="button"
             aria-pressed={value === option.value}
             onClick={() => onChange(option.value)}
-            className={`${optionClass(value === option.value)} text-[17px] sm:text-[19px]`}
+            className={`${optionClass(value === option.value)} text-[16px] sm:text-[17px]`}
           >
             {option.label}
           </button>
@@ -131,7 +131,7 @@ export function FontOptions({ fonts, value, onChange, onRetry, className = 'mt-6
           aria-pressed={value === font.id}
           onClick={() => onChange(font.id)}
           style={{ fontFamily: toCssFontFamily(font.family) }}
-          className={`${optionClass(value === font.id)} ${isLargeFont(font.family) ? 'text-[27px]' : 'text-[19px]'} !font-normal`}
+          className={`${optionClass(value === font.id)} ${isLargeFont(font.family) ? 'text-[24px]' : 'text-[17px]'} !font-normal`}
         >
           {font.name}
         </button>
@@ -152,7 +152,7 @@ export function ThemeOptions({ themes, value, onChange, onRetry, className = 'mt
           type="button"
           aria-pressed={value === theme.id}
           onClick={() => onChange(theme.id)}
-          className={`${optionClass(value === theme.id)} text-[16px] sm:text-[19px]`}
+          className={`${optionClass(value === theme.id)} text-[16px] sm:text-[17px]`}
         >
           {theme.img_type}
         </button>

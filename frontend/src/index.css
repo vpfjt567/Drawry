@@ -76,3 +76,13 @@ dialog.app-dialog::backdrop {
     --line: 46px;
   }
 }
+
+/* 챗봇 CSS(App.css)의 `button, textarea { font: inherit; }`는 레이어 밖 규칙이라
+   Tailwind 글자 클래스(text-[15px], font-bold, font-serif 등)보다 우선해서 버튼·입력칸의 글자 설정을 덮어쓴다.
+   App.css는 그대로 두고, 여기서 그 규칙만 되돌려(revert-layer) Tailwind 설정이 적용되게 한다.
+   - 선택자를 `html button`으로 해서 App.css의 `button`보다 우선 (불러오는 순서와 상관없이)
+   - 챗봇의 클래스 규칙(.send-button 등)은 이보다 우선순위가 높아 챗봇 화면은 그대로 */
+html button,
+html textarea {
+  font: revert-layer;
+}

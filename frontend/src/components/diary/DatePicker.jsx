@@ -99,7 +99,7 @@ export default function DatePicker({ value, diaries, onSelect, disableExisting =
           ref={panelRef}
           role="dialog"
           aria-label="날짜 선택"
-          className="absolute right-0 top-[calc(100%+12px)] z-30 w-[360px] max-w-[calc(100vw-32px)] rounded-[20px] border border-line bg-card px-5 pb-5 pt-5 shadow-[0_16px_40px_rgba(59,42,32,0.16)] sm:px-6"
+          className="absolute right-0 top-[calc(100%+12px)] z-30 w-[360px] max-w-[calc(100vw-32px)] rounded-[20px] border border-line bg-card p-5 shadow-[0_16px_40px_rgba(59,42,32,0.16)] sm:px-6 sm:pb-[22px] sm:pt-6"
         >
           <div className="flex items-center justify-between">
             <MonthButton label="이전 달" onClick={() => setViewMonth(addMonths(viewMonth, -1))}>
@@ -120,13 +120,13 @@ export default function DatePicker({ value, diaries, onSelect, disableExisting =
           <div role="grid" aria-label={`${year}년 ${month}월`} className="mt-4">
             <div role="row" className="grid grid-cols-7">
               {WEEKDAYS.map((name) => (
-                <div key={name} role="columnheader" className="pb-2 text-center text-[13px] text-ink-soft">
+                <div key={name} role="columnheader" className="pb-[7px] text-center text-[13px] text-ink-soft">
                   {name}
                 </div>
               ))}
             </div>
             {chunk(days, 7).map((week) => (
-              <div key={week[0].key} role="row" className="grid grid-cols-7 gap-y-1 py-0.5">
+              <div key={week[0].key} role="row" className="grid grid-cols-7 py-[3px]">
                 {week.map((day) => (
                   <div key={day.key} role="gridcell" className="flex justify-center">
                     {day.inMonth ? (
@@ -149,20 +149,6 @@ export default function DatePicker({ value, diaries, onSelect, disableExisting =
                 ))}
               </div>
             ))}
-          </div>
-
-          <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
-            <span className="flex items-center gap-2 text-[13px] text-ink-soft">
-              <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden="true" />
-              일기 있는 날
-            </span>
-            <button
-              type="button"
-              onClick={() => choose(today)}
-              className="h-9 rounded-full border border-line px-4 text-[14px] text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown"
-            >
-              오늘
-            </button>
           </div>
         </div>
       )}
