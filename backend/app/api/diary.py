@@ -32,7 +32,6 @@ def analyze_diary_endpoint(
         return analysis.model_copy(
             update={
                 "image_prompt": build_diary_image_prompt(
-                    analysis.ai_summaries,
                     analysis.image_prompt,
                     selected_theme.img_type,
                     selected_theme.type_style,

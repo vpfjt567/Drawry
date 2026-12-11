@@ -31,14 +31,14 @@ class DatabaseThemePromptTests(unittest.TestCase):
     def test_prompt_uses_supplied_database_style_without_local_fallback(self):
         db_style = "TEST DB STYLE: fine blue ink lines and hand-painted gold light."
         prompt = build_diary_image_prompt(
-            "The writer enjoyed a quiet walk.",
             "A person walks beside a river at sunset.",
             "DB 테마",
             db_style,
         )
-        self.assertIn("DIARY SUMMARY:\nThe writer enjoyed a quiet walk.", prompt)
-        self.assertIn("DIARY SCENE:\nA person walks beside a river at sunset.", prompt)
-        self.assertIn("THEME STYLE:\n" + db_style, prompt)
+        self.assertIn("VISUAL SCENE:\nA person walks beside a river at sunset.", prompt)
+        self.assertNotIn("DIARY SUMMARY:", prompt)
+        self.assertIn("THEME STYLE (rendering only):\n" + db_style, prompt)
+        self.assertIn("Do not show crayons, colored pencils, brushes, paint, or other art tools/materials as props", prompt)
         self.assertIn("COMPOSITION RULES:\n" + DEFAULT_COMPOSITION, prompt)
         self.assertNotIn("Authentic children's wax crayon", prompt)
         self.assertNotIn("watercolor and opaque gouache", prompt)
@@ -51,7 +51,7 @@ class DatabaseThemePromptTests(unittest.TestCase):
 
     def test_oversized_db_prompt_is_rejected(self):
         with self.assertRaises(ValueError):
-            build_diary_image_prompt("x" * MAX_IMAGE_PROMPT_LENGTH, "A scene.", "DB 테마", "DB style")
+            build_diary_image_prompt("A scene.", "DB 테마", "x" * MAX_IMAGE_PROMPT_LENGTH)
 
     def test_theme_options_are_loaded_from_database(self):
         themes = [
@@ -98,7 +98,7 @@ class DatabaseThemePromptTests(unittest.TestCase):
 
         self.assertEqual(response.material, "DB 전용 테마")
         self.assertEqual(response.style_prompt, selected_theme.type_style)
-        self.assertIn(analysis.ai_summaries, captured["prompt"])
+        self.assertNotIn(analysis.ai_summaries, captured["prompt"])
         self.assertIn(analysis.image_prompt, captured["prompt"])
         self.assertIn(selected_theme.type_style, captured["prompt"])
         self.assertEqual(response.image_prompt, captured["prompt"])

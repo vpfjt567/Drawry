@@ -98,7 +98,6 @@ def _run(db: Session, diary_id: uuid.UUID) -> None:
         raise PipelineError(ERR_THEME_NOT_FOUND)
     try:
         final_prompt = build_diary_image_prompt(
-            analysis.ai_summaries,
             analysis.image_prompt,
             theme.img_type,
             theme.type_style,

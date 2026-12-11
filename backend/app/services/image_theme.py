@@ -2,6 +2,8 @@
 
 MAX_IMAGE_PROMPT_LENGTH = 2048
 DEFAULT_COMPOSITION = """Use a square composition (1:1 aspect ratio).
+Apply the selected theme only as a visual rendering style, such as its marks, texture, and color treatment.
+Do not depict the theme's medium, tools, or materials as objects in the scene unless they are explicitly mentioned in the diary scene.
 Choose an illustration-friendly viewpoint and framing that best fit the described scene, actions, and number of people.
 Make the diary writer and the main action the primary visual focus.
 Arrange people and objects naturally with clear spacing and balanced proportions.
@@ -50,7 +52,6 @@ def build_image_prompt(
 
 
 def build_diary_image_prompt(
-    summary: str,
     scene_prompt: str,
     theme_name: str,
     theme_style: str,
@@ -58,12 +59,11 @@ def build_diary_image_prompt(
     gender: str | None = None,
 ) -> str:
     """일기 요약·대표 장면·DB 테마 설명을 결합한 일기용 이미지 프롬프트."""
-    summary = summary.strip()
     scene_prompt = scene_prompt.strip()
     theme_name = theme_name.strip()
     theme_style = theme_style.strip()
-    if not summary or not scene_prompt or not theme_name or not theme_style:
-        raise ValueError("일기 요약, 장면, 테마 설명이 모두 필요합니다.")
+    if not scene_prompt or not theme_name or not theme_style:
+        raise ValueError("장면과 테마 설명이 모두 필요합니다.")
 
     # # DB 테마 설명을 우선 사용하고, 알려진 재료는 기존 상세 스타일 지침으로 보강한다.
     style_parts = [theme_style]
@@ -83,10 +83,13 @@ def build_diary_image_prompt(
             character += " female"
         character += ". Apply this profile only to the writer's appearance; do not replace or omit the diary scene."
         sections.append(character)
-    theme_section = f"SELECTED THEME: {theme_name}\nTHEME STYLE:\n" + "\n".join(style_parts)
-    summary_section = "DIARY SUMMARY:\n" + summary
+    theme_section = (
+        f"SELECTED THEME: {theme_name}\nTHEME STYLE (rendering only):\n"
+        + "\n".join(style_parts)
+        + "\nApply this as the image's rendering technique only. Do not show crayons, colored pencils, brushes, paint, or other art tools/materials as props unless the diary scene explicitly mentions them."
+    )
     scene_section = "VISUAL SCENE:\n" + scene_prompt
-    sections.extend((theme_section, summary_section, scene_section))
+    sections.extend((theme_section, scene_section))
     sections.append("COMPOSITION RULES:\n" + DEFAULT_COMPOSITION)
     prompt = "\n\n".join(sections)
     # Keep the actual scene intact wherever possible. If needed, shorten the
@@ -94,7 +97,6 @@ def build_diary_image_prompt(
     if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
         parts = [
             (theme_section, len("THEME STYLE:\n"), 120),
-            (summary_section, len("DIARY SUMMARY:\n"), 120),
             (scene_section, len("VISUAL SCENE:\n"), 180),
         ]
         for original, prefix_length, minimum_text_length in parts:

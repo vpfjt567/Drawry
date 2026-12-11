@@ -91,7 +91,6 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
         raise AppError("DIARY_ANALYSIS_FAILED", "일기 분석을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.", status_code) from error
     try:
         final_prompt = build_diary_image_prompt(
-            analysis.ai_summaries,
             analysis.image_prompt,
             theme.img_type,
             theme.type_style,
