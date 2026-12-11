@@ -27,6 +27,8 @@ export async function checkSiteName(name) {
 }
 
 /** 회원 탈퇴 (204). 로그인 계정·프로필·일기가 모두 영구 삭제된다 (되돌릴 수 없음) */
-export async function deleteMe() {
-  await client.delete('/users/me');
+export async function deleteMe({ providerAccessToken } = {}) {
+  await client.delete('/users/me', {
+    data: { provider_access_token: providerAccessToken ?? null },
+  });
 }
