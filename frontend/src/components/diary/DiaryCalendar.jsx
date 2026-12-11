@@ -123,7 +123,7 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main', frien
 
       <div
         className={`flex flex-1 flex-col rounded-[20px] border border-line bg-card px-3 py-5 ${
-          fill ? 'sm:px-5 xl:py-3' : 'sm:px-6 sm:py-7'
+          fill ? 'sm:px-5 xl:py-3' : 'sm:px-8 sm:py-7'
         }`}
       >
         <div role="grid" aria-labelledby={headingId} className="flex flex-1 flex-col">

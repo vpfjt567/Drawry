@@ -57,13 +57,14 @@ def test_future_week_is_rejected() -> None:
 
 def test_prompt_contains_four_panel_layout_theme_and_no_text_rules() -> None:
     prompt = build_weekly_comic_prompt(_analysis(), "수채화", "Soft watercolor illustration")
-    assert "ONE finished landscape comic page, exact 10:7 ratio" in prompt
-    assert "four separate equal-size panels" in prompt
-    assert "2-column × 2-row grid" in prompt
-    assert "PANEL 1 TOP-LEFT" in prompt
-    assert "PANEL 4 BOTTOM-RIGHT" in prompt
-    assert "VISUAL STYLE" in prompt
-    assert "No dates, letters, numbers" in prompt
+    assert "10:7" in prompt
+    assert "four equal panels, 2x2" in prompt
+    assert "1 TOP-LEFT" in prompt
+    assert "4 BOTTOM-RIGHT" in prompt
+    assert "Style: 수채화" in prompt
+    assert "No text, dates" in prompt
+    assert "draw: Symbolically depict only these analyzed keywords" in prompt
+    assert "mood=" not in prompt and "characters=" not in prompt and "location=" not in prompt
     assert len(prompt) <= 2048
 
 

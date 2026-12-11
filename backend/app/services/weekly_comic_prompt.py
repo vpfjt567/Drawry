@@ -23,28 +23,29 @@ def build_weekly_comic_prompt(
 
     def compose(style: str) -> str:
         common = (
-            "Create ONE finished landscape comic page, exact 10:7 ratio. "
-            "Exactly four separate equal-size panels in a strict 2-column × 2-row grid, ordered top-left, top-right, bottom-left, bottom-right. "
-            "Use clear borders and gutters; keep every panel within the 10:7 page. "
-            "The only allowed recurring person is the diary-author avatar described below. Add no other person, object, place, event, or action unless a panel keyword explicitly names it. "
-            "Express emotion through face, pose, color, and lighting in proportion to the supplied intensity; emotion never authorizes a new event. "
-            "No dates, letters, numbers, captions, dialogue, speech bubbles, logos, or watermarks. "
-            f"Same protagonist in every panel: {analysis.protagonist_description}. "
-            f"Apply one consistent visual style throughout: {theme_name}, {style}.\n"
+            "One landscape comic page, 10:7; four equal panels, 2x2 in reading order, with clear gutters. "
+            "Show only each panel's supplied event and keywords as its main subject; preserve their meaning, with no generic substitute or invented event. "
+            "If a person appears, show the complete body head-to-toe, all limbs inside the panel, with safe margins; never crop. "
+            "Keep the diarist's appearance consistent when present. Emotion affects expression, pose, and color. No text/date, bubbles, logos, or watermark. "
+            f"Style: {theme_name}; {style}.\n"
         )
         panel_prompts = []
         for panel, position in zip(analysis.panels, PANEL_POSITIONS, strict=True):
             keywords = ", ".join(panel.keywords) or "none recorded"
-            characters = ", ".join(panel.characters) or "diary_author_avatar only"
+            action = panel.action.strip()
+            keyword_anchors_present = bool(panel.keywords) and all(
+                keyword.casefold() in action.casefold()
+                for keyword in panel.keywords
+            )
+            keyword_text = "" if keyword_anchors_present else f"keywords: {keywords}; "
             panel_prompts.append(
-                f"PANEL {panel.panel_number} {position} | date={panel.event_date.isoformat()} | "
-                f"emotion={panel.emotion} intensity={panel.emotion_intensity}/5 | keywords={keywords} | "
-                f"characters={characters} | location={panel.location} | action={panel.action} | mood={panel.mood}."
+                f"{panel.panel_number} {position}: {panel.event_date.isoformat()}, "
+                f"{panel.emotion} {panel.emotion_intensity}/5; {keyword_text}draw: {action}."
             )
         correction_text = ""
         if quality_corrections:
             correction_text = (
-                "\nQUALITY CORRECTIONS (change only these visual/layout defects; keep all panel facts and keywords unchanged): "
+                "\nFix only these visual defects; keep panel data unchanged: "
                 + "; ".join(quality_corrections[:6])
                 + "."
             )

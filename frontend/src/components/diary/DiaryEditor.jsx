@@ -257,7 +257,7 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
   );
 
   return (
-    <div className="mx-auto w-full max-w-[800px]">
+    <div className="mx-auto w-full max-w-[820px]">
       {/* 머리: 뒤로 + 제목 / 날짜 선택 */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:mb-8">
         <div className="flex items-center gap-2 sm:gap-3">
@@ -284,7 +284,7 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
       </div>
 
       {/* 제목·내용 */}
-      <section aria-label="일기 내용" className="rounded-[20px] border border-line bg-card px-5 py-7 sm:px-10 sm:py-9 lg:px-11 lg:py-10">
+      <section aria-label="일기 내용" className="rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11">
         <div className="flex items-center justify-between gap-3">
           <label htmlFor="diary-title" className="block text-[15px] font-semibold text-ink">
             제목
@@ -327,14 +327,9 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
           {title.length} / {TITLE_MAX}
         </p>
 
-        <div className="mt-7 flex items-baseline justify-between">
-          <label htmlFor="diary-content" className="block text-[15px] font-semibold text-ink">
-            내용
-          </label>
-          <span className="text-[13px] text-ink-soft" aria-hidden="true">
-            {content.length} / {CONTENT_MAX}
-          </span>
-        </div>
+        <label htmlFor="diary-content" className="mt-7 block text-[15px] font-semibold text-ink">
+          내용
+        </label>
         <textarea
           ref={contentRef}
           id="diary-content"
@@ -353,6 +348,10 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
           aria-describedby="diary-content-count"
           className={`${fieldClass} mt-3 block h-[360px] resize-y px-4 py-4 leading-[2] sm:h-[460px] lg:h-[520px]`}
         />
+        {/* 글자 수: 제목처럼 입력 칸 아래 오른쪽 */}
+        <p className="mt-1 text-right text-[13px] text-ink-soft" aria-hidden="true">
+          {content.length} / {CONTENT_MAX}
+        </p>
         <span id="diary-content-count" className="sr-only">
           최대 {CONTENT_MAX}자까지 쓸 수 있어요.
         </span>
@@ -415,7 +414,7 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
             </button>
           </div>
 
-          <section aria-labelledby="diary-image-title" className="mt-7 rounded-[20px] border border-line bg-card px-5 py-7 sm:px-10 sm:py-9 lg:px-11 lg:py-10">
+          <section aria-labelledby="diary-image-title" className="mt-7 rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11">
             <h2 id="diary-image-title" className="text-[15px] font-semibold text-ink">
               그림
             </h2>

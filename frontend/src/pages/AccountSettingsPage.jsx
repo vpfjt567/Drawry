@@ -136,7 +136,7 @@ export default function AccountSettingsPage() {
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="rounded-[24px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11"
+          className="rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11"
         >
           {/* 계정 정보 (보기만) */}
           <section aria-labelledby="account-info-title">
