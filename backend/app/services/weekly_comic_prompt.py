@@ -4,6 +4,13 @@ from backend.app.services.image_theme import MAX_IMAGE_PROMPT_LENGTH
 from backend.app.schemas.weekly_comics import WeeklyComicAnalysis
 
 PANEL_POSITIONS = ("TOP-LEFT", "TOP-RIGHT", "BOTTOM-LEFT", "BOTTOM-RIGHT")
+EMOTION_STRENGTH = {
+    1: "very subtle",
+    2: "subtle",
+    3: "moderate",
+    4: "strong",
+    5: "very strong",
+}
 
 
 def build_weekly_comic_prompt(
@@ -12,8 +19,8 @@ def build_weekly_comic_prompt(
     theme_style: str,
     quality_corrections: list[str] | None = None,
 ) -> str:
-    theme_name = theme_name.strip()[:100]
-    theme_style = theme_style.strip()[:350]
+    theme_name = theme_name.strip()[:50]
+    theme_style = theme_style.strip()[:180]
     if not theme_name or not theme_style:
         raise ValueError("DB에 저장된 테마 이름과 스타일이 필요합니다.")
     if len(analysis.panels) != 4:
@@ -23,31 +30,47 @@ def build_weekly_comic_prompt(
 
     def compose(style: str) -> str:
         common = (
-            "Landscape comic page, 10:7; four equal 2x2 panels in reading order, clear borders. "
-            "Depict only each panel's documented diary event; do not invent or replace details. "
-            "Show each depicted person fully head-to-toe, all limbs visible inside the panel, with safe margins. "
-            "Keep documented recurring people consistent; do not invent appearances. No writing, numbers, bubbles, logos, or watermark. "
-            f"Style: {theme_name}; {style}.\n"
+            "One landscape 10:7 page; four equal 2x2 panels in chronological reading order, clear borders. "
+            "Draw only documented diary events; add no facts. Show emotions naturally through face, pose, gesture, color, and atmosphere. "
+            "Keep people consistent and fully visible head-to-toe with all limbs inside safe margins. "
+            "Crayon texture throughout. No text of any kind: no letters, words, numbers, fake glyphs, signs, labels, captions, logos, watermark, signature, or bubbles. "
+            "Represent writing-related events only with nonverbal visual cues, never marks resembling writing. "
+            f"Theme: {theme_name}; {style}. Protagonist: {analysis.protagonist_description[:80]}.\n"
         )
         panel_prompts = []
         for panel, position in zip(analysis.panels, PANEL_POSITIONS, strict=True):
             action = panel.action.strip()
             if any("\uac00" <= char <= "\ud7a3" for char in action):
                 raise ValueError("이미지 생성 장면 프롬프트에 한국어가 포함되어 있습니다.")
+            emotion = panel.emotion.strip()[:40]
+            keyword_parts = []
+            for keyword in panel.keywords:
+                candidate = ", ".join([*keyword_parts, keyword])
+                if len(candidate) > 40:
+                    break
+                keyword_parts.append(keyword)
+            keywords = ", ".join(keyword_parts)
+            if any("\uac00" <= char <= "\ud7a3" for char in emotion + keywords):
+                raise ValueError("이미지 생성 감정·키워드 프롬프트에 한국어가 포함되어 있습니다.")
             panel_prompts.append(
-                f"{panel.panel_number} {position}: {action}."
+                f"{position}: emotion {emotion}, {EMOTION_STRENGTH[panel.emotion_intensity]}; "
+                f"keywords {keywords}; depict: {action[:120]}."
             )
         correction_text = ""
         if quality_corrections:
             correction_text = (
                 "\nFix only these visual defects; keep panel data unchanged: "
-                + "; ".join(item[:70] for item in quality_corrections[:3])
+                + "; ".join(item[:40] for item in quality_corrections[:3])
                 + "."
             )
         return common + "\n".join(panel_prompts) + correction_text
 
-    if any("\uac00" <= char <= "\ud7a3" for char in theme_name + theme_style):
-        raise ValueError("이미지 생성 테마 프롬프트에 한국어가 포함되어 있습니다.")
+    if any(
+        "\uac00" <= char <= "\ud7a3"
+        for char in theme_name + theme_style + analysis.protagonist_description
+        + "".join(quality_corrections or [])
+    ):
+        raise ValueError("이미지 생성 프롬프트에 한국어가 포함되어 있습니다.")
 
     # Source-grounded scene details stay intact; only style text is shortened to fit.
     prompt = compose(theme_style)

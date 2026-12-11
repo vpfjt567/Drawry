@@ -352,7 +352,7 @@ def _quality_corrections(review) -> list[str]:
     if not review.protagonist_consistent:
         corrections.append("Keep documented recurring people visually consistent")
     if not review.emotion_and_keywords_match:
-        corrections.append("Depict only each panel's documented diary event without changing its facts")
+        corrections.append("Show each panel's DB emotion and keywords naturally, without changing its event")
     if review.visible_text_or_dates:
         corrections.append("Remove all visible lettering, dates, numbers, captions, and labels")
     if review.speech_bubbles:
@@ -408,6 +408,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             )
         ).all()
         analyses_by_diary = {analysis.diary_id: analysis for analysis in analyses}
+        user = db.get(User, user_id)
         theme = db.get(Theme, theme_id)
         if theme is None or not (theme.type_style or "").strip():
             raise ValueError("작업을 시작할 때 선택한 테마를 찾을 수 없습니다.")
@@ -415,6 +416,13 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         diary_ids = [diary.id for diary in diaries]
         theme_name = theme.img_type
         theme_style = theme.type_style
+        user_profile = {}
+        if user is not None and user.gender:
+            user_profile["gender"] = user.gender
+        if user is not None and user.birth_year:
+            age = today_kst().year - user.birth_year
+            if 0 <= age <= 130:
+                user_profile["age"] = age
         diary_inputs = []
         for diary in diaries:
             diary_analysis = analyses_by_diary.get(diary.id)
@@ -422,6 +430,9 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             diary_inputs.append({
                 "date": diary.diary_date,
                 "ai_summary": analysis_data.get("ai_summaries") or "",
+                "emotion": diary_analysis.emotion if diary_analysis else "",
+                "emotion_rate": diary_analysis.emotion_rate if diary_analysis else 3,
+                "keywords": (diary_analysis.keywords or []) if diary_analysis else [],
             })
 
         # DB 연결은 필요한 값을 읽은 뒤 즉시 반환한다. 이후 LLM/Flux/비전/Storage
@@ -434,7 +445,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             theme.img_type or "",
             theme.type_style or "",
         )
-        analysis = analyze_weekly_diaries(english_diaries)
+        analysis = analyze_weekly_diaries(english_diaries, user_profile)
         if not _set_stage(job_id, "composing"):
             return
         image_data_uri: str | None = None
@@ -491,7 +502,10 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                     image_data_uri,
                     analysis,
                     final_prompt,
-                    diary_summaries=english_diaries,
+                    diary_summaries=[
+                        entry for entry in english_diaries
+                        if entry.get("understandable")
+                    ],
                 )
                 quality_checked = True
                 quality_passed = review.passed
@@ -515,9 +529,8 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                     if not _set_stage(job_id, "retrying"):
                         return
                 else:
-                    final_warning = (
-                        "최대 3회 생성 후에도 품질 기준을 통과하지 못했습니다. "
-                        "마지막 이미지를 저장하며, 검증 실패 상태를 함께 반환합니다."
+                    raise ValueError(
+                        "최대 3회 생성 후에도 4컷 구성·감정·문자 금지·일기 내용 검증을 통과하지 못해 저장하지 않았습니다."
                     )
             if image_data_uri is None:
                 raise ValueError("검증할 생성 이미지가 없습니다.")
@@ -609,6 +622,8 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                     prior_retries = _JOBS.get(job_id, {}).get("api_retries", 0)
                 _update_job(job_id, api_retries=prior_retries + error.api_retries)
             if isinstance(error, (ThemeGenerationError, WeeklyComicAnalysisError)):
+                safe_message = str(error)
+            elif isinstance(error, ValueError) and "검증을 통과하지 못해 저장하지 않았습니다" in str(error):
                 safe_message = str(error)
             elif isinstance(error, ValueError) and "프롬프트" in str(error):
                 safe_message = "이미지 생성 프롬프트가 모델 제한을 넘었습니다. 테마나 장면 길이를 확인한 뒤 다시 시도해 주세요."

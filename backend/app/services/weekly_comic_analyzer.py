@@ -1,4 +1,4 @@
-"""DB에 저장된 일기 요약을 번역하고 4컷 장면 JSON을 구성한다."""
+"""DB 분석값을 영어로 변환하고 이해 가능한 일기로 네 장면을 구성한다."""
 
 import json
 import logging
@@ -22,7 +22,11 @@ class WeeklyComicAnalysisError(ValueError):
 
 class _EnglishDiarySummary(BaseModel):
     date: str
-    summary: str = Field(min_length=1, max_length=1500)
+    summary: str = Field(default="", max_length=1500)
+    emotion: str = Field(default="", max_length=80)
+    emotion_rate: int = Field(default=3, ge=1, le=5)
+    keywords: list[str] = Field(default_factory=list)
+    understandable: bool
 
 
 class _EnglishWeeklySources(BaseModel):
@@ -41,35 +45,28 @@ def _normalize_entries(entries: list[dict]) -> list[dict]:
             except ValueError as error:
                 raise WeeklyComicAnalysisError("주간 분석 날짜 형식이 올바르지 않습니다.") from error
 
+        raw_keywords = item.get("keywords") or []
+        if isinstance(raw_keywords, str):
+            raw_keywords = [raw_keywords]
+        try:
+            emotion_rate = int(item.get("emotion_rate", 3))
+        except (TypeError, ValueError):
+            emotion_rate = 3
+        if not 1 <= emotion_rate <= 5:
+            emotion_rate = 3
         normalized.append({
             "date": event_date.isoformat(),
             "ai_summary": str(item.get("ai_summary") or "").strip(),
+            "emotion": str(item.get("emotion") or "").strip(),
+            "emotion_rate": emotion_rate,
+            "keywords": [
+                str(word).strip() for word in raw_keywords
+                if str(word).strip()
+            ],
+            "understandable": bool(item.get("understandable", False)),
         })
     normalized.sort(key=lambda item: item["date"])
     return normalized
-
-
-def _four_chronological_groups(entries: list[dict]) -> list[list[dict]]:
-    """주 전체 데이터를 날짜 순서대로 겹치지 않게 네 컷에 나눈다."""
-    if not entries:
-        raise WeeklyComicAnalysisError("분석할 감정·키워드 데이터가 없습니다.")
-    if len(entries) < 4:
-        return [[entries[min(index, len(entries) - 1)]] for index in range(4)]
-    return [
-        entries[index * len(entries) // 4:(index + 1) * len(entries) // 4]
-        for index in range(4)
-    ]
-
-
-def _group_source(group: list[dict]) -> dict:
-    return {
-        "date": group[0]["date"],
-        "dates": [row["date"] for row in group],
-        "diary_summaries": [
-            {"date": row["date"], "summary": row["ai_summary"]}
-            for row in group if row["ai_summary"]
-        ],
-    }
 
 
 def translate_weekly_sources(
@@ -77,14 +74,20 @@ def translate_weekly_sources(
 ) -> tuple[list[dict], str, str]:
     """DB 일기 요약과 선택 테마를 사실을 보태지 않고 영어로 옮긴다."""
     normalized = _normalize_entries(entries)
-    source_entries = [row for row in normalized if row["ai_summary"]]
+    source_entries = [row for row in normalized if row["ai_summary"] or row["keywords"]]
     if not source_entries:
         raise WeeklyComicAnalysisError(
             "diaries_ai_analysis.analyzed_data.ai_summaries에 주간 요약이 없습니다."
         )
     request_data = {
         "entries": [
-            {"date": row["date"], "summary": row["ai_summary"]}
+            {
+                "date": row["date"],
+                "summary": row["ai_summary"],
+                "emotion": row["emotion"],
+                "emotion_rate": row["emotion_rate"],
+                "keywords": row["keywords"],
+            }
             for row in source_entries
         ],
         "theme_name": theme_name.strip(),
@@ -103,9 +106,13 @@ def translate_weekly_sources(
         response = client.responses.parse(
             model=model.advanced,
             instructions=(
-                "Translate every supplied Korean diary summary and theme field into concise, natural English. "
-                "This is translation only: preserve names, actions, objects, places, and meaning exactly; "
-                "do not infer, explain, omit, or add any fact. Keep each date unchanged. "
+                "Translate each diary summary, emotion, keyword, and theme field into concise English. "
+                "Preserve each diary's date and keep its emotion and keywords attached to that same date. "
+                "Translate emotion and keywords faithfully; do not infer a different emotion or add facts. "
+                "If an input summary, emotion, or keyword list is empty, keep that field empty; never fill missing data from context. "
+                "Set understandable=true only when the supplied summary and keywords identify a concrete event, action, or situation. "
+                "Set it false when the diary is unintelligible or has no identifiable event; emotion alone is not enough. "
+                "This is translation and comprehension classification only: do not add, explain, or invent details. "
                 "Return all text fields in English, including romanized Korean names when needed."
             ),
             input=input_text,
@@ -126,37 +133,47 @@ def translate_weekly_sources(
     if translated_dates != expected_dates:
         raise WeeklyComicAnalysisError("영어 주간 요약의 날짜가 원본 일기와 일치하지 않습니다.")
     english_text = [row.summary for row in translated.entries]
+    english_text.extend(row.emotion for row in translated.entries)
+    english_text.extend(word for row in translated.entries for word in row.keywords)
     english_text.extend((translated.theme_name, translated.theme_style))
     if any(re.search(r"[\uac00-\ud7a3]", value) for value in english_text):
         raise WeeklyComicAnalysisError("영어 주간 요약 또는 테마에 한국어가 남아 있습니다.")
     return (
         [
-            {"date": row.date, "ai_summary": row.summary}
-            for row in translated.entries
+            {
+                "date": row.date,
+                "ai_summary": row.summary,
+                "emotion": row.emotion if source["emotion"] else "",
+                # Intensity is numeric analysis data, so preserve the exact DB value.
+                "emotion_rate": source["emotion_rate"],
+                "keywords": row.keywords if source["keywords"] else [],
+                "understandable": row.understandable,
+            }
+            for source, row in zip(source_entries, translated.entries, strict=True)
         ],
         translated.theme_name,
         translated.theme_style,
     )
 
 
-def analyze_weekly_diaries(entries: list[dict]) -> WeeklyComicAnalysis:
-    """영어로 변환된 DB 일기 요약만으로 네 장면을 구성한다."""
+def analyze_weekly_diaries(
+    entries: list[dict], user_profile: dict | None = None,
+) -> WeeklyComicAnalysis:
+    """이해 가능한 일기 요약·감정·키워드로 네 장면을 구성한다."""
     normalized = _normalize_entries(entries)
-    groups = _four_chronological_groups(normalized)
-    sources = [_group_source(group) for group in groups]
+    sources = [row for row in normalized if row.get("understandable")]
+    if not sources:
+        raise WeeklyComicAnalysisError(
+            "내용을 이해할 수 있는 주간 일기가 없어 만화 장면을 구성하지 못했습니다."
+        )
     if settings.use_mock_llm:
-        return _mock_analysis(sources)
+        return _mock_analysis(sources, user_profile or {})
 
-    # DB에 저장된 일기 요약만 장면의 사실 근거로 전달한다.
     input_text = json.dumps(
-        [
-            {
-                "panel_number": index,
-                "dates_in_order": source["dates"],
-                "diary_summaries": source["diary_summaries"],
-            }
-            for index, source in enumerate(sources, start=1)
-        ],
+        {
+            "user_profile": user_profile or {},
+            "diaries": sources,
+        },
         ensure_ascii=False,
         separators=(",", ":"),
     )
@@ -166,22 +183,24 @@ def analyze_weekly_diaries(entries: list[dict]) -> WeeklyComicAnalysis:
         token_count = math.ceil(len(input_text.encode("utf-8")) / 2)
         logger.warning("weekly_analysis_token_estimate_fallback input_bytes=%s", len(input_text.encode("utf-8")))
     if token_count > MAX_WEEKLY_INPUT_TOKENS:
-        raise WeeklyComicAnalysisError("영어 주간 요약 입력이 장면 분석 가능한 길이를 넘었습니다.")
+        raise WeeklyComicAnalysisError("이해 가능한 주간 일기 분석 입력이 너무 깁니다.")
 
     try:
         response = client.responses.parse(
             model=model.advanced,
 instructions=(
-    "Analyze the supplied English diary summaries and generate exactly four scene plans.\n"
-    "- Use the summaries as the sole source of facts; never invent or infer events, actions, people, places, props, relationships, or causes.\n"
-    "- Select the most meaningful documented moments, preserve their meaning, and keep their chronological order.\n"
-    "- When a summary is sparse, depict only its confirmed details. Reuse a documented moment if needed; do not create extra story beats.\n"
-    "- Keep people and objects limited to details explicitly stated or necessarily implied by the summary. Do not assign unstated appearances.\n"
-    "- Write every scene action and protagonist description in concise English.\n"
-    "- Keep recurring people visually consistent; the protagonist need not appear in every panel.\n"
-    "- Create one 10:7 landscape page with four equal panels in a clear 2x2 chronological layout.\n"
-    "- Do not put text, dates, numbers, logos, watermarks, speech bubbles, or thought bubbles in the image.\n"
-    "- Write summary as a short, friendly Korean comment based only on documented events."
+    "Analyze only the supplied entries marked understandable and generate exactly four distinct scene plans.\n"
+    "- Diary summaries are the source of events; use each date's DB emotion and keywords as linked analysis data.\n"
+    "- Select documented moments in chronological order. Use each panel's event_date from its source diary date.\n"
+    "- Never invent or infer events, actions, people, places, props, relationships, or emotional causes.\n"
+    "- If there are fewer than four distinct events, use distinct visual focuses within documented events without implying repeated or new events. Never duplicate an identical scene.\n"
+    "- Convey the supplied emotion naturally through facial expression, posture, gesture, color, and atmosphere; do not exaggerate it.\n"
+    "- Include only people supported by the summary or keywords. Keep recurring people consistent. Follow supplied user gender/age only; never guess missing values.\n"
+    "- Write action and protagonist_description in concise English. Keep the final image prompt entirely in English.\n"
+    "- Make each person full-body and fully inside the panel with safe margins.\n"
+    "- Use one 10:7 landscape page, four equal 2x2 panels in chronological order, with clear borders and a consistent crayon texture.\n"
+    "- The image must contain no letters, writing, numbers, fake glyphs, signs, labels, captions, logos, watermarks, signatures, or speech/thought bubbles. Use visual cues only.\n"
+    "- Write the saved summary as a short, friendly Korean comment based only on the supplied diary facts."
 ),
             input=input_text,
             text_format=WeeklyComicAnalysis,
@@ -195,66 +214,93 @@ instructions=(
         analysis = WeeklyComicAnalysis.model_validate(response.output_parsed)
     except ValidationError as error:
         raise WeeklyComicAnalysisError("주간 장면 JSON 형식이 올바르지 않습니다.") from error
-    return _validate_and_ground_analysis(analysis, sources)
+    return _validate_and_ground_analysis(analysis, sources, user_profile or {})
 
 
 def _validate_and_ground_analysis(
     analysis: WeeklyComicAnalysis,
     sources: list[dict],
+    user_profile: dict | None = None,
 ) -> WeeklyComicAnalysis:
-    """LLM 결과의 날짜를 고정하고 장면을 번역된 일기 요약에 한정한다."""
+    """LLM 결과의 날짜·감정·키워드를 실제 DB 분석 행에 다시 고정한다."""
     panels = []
-    for index, (panel, source) in enumerate(zip(analysis.panels, sources, strict=True), start=1):
-        source_summary = " ".join(
-            entry["summary"] for entry in source["diary_summaries"]
-        ).strip()
+    sources_by_date = {source["date"]: source for source in sources}
+    ordered_panels = sorted(analysis.panels, key=lambda panel: panel.event_date)
+    for index, panel in enumerate(ordered_panels, start=1):
+        source = sources_by_date.get(panel.event_date.isoformat())
+        if source is None:
+            source = sources[min(index - 1, len(sources) - 1)]
+        source_summary = source["ai_summary"]
         action = panel.action.strip()
         safe_action = action if action and not re.search(r"[\uac00-\ud7a3]", action) else (
-            f"Depict only this documented diary event: {source_summary}. Add no other event."
+            f"Depict only these documented details: {source_summary or ', '.join(source['keywords'])}. "
+            f"Show {source['emotion']} through facial expression, posture, and color."
         )
         characters = [
             character for character in panel.characters
             if character.casefold() in source_summary.casefold()
+            or any(character.casefold() in word.casefold() for word in source["keywords"])
         ]
+        source_keywords = source["keywords"]
+        selected_keywords = [
+            keyword for keyword in panel.keywords
+            if any(keyword.casefold() == source_keyword.casefold() for source_keyword in source_keywords)
+        ]
+        if not selected_keywords:
+            selected_keywords = source_keywords[:3]
         panels.append(WeeklyComicAnalysisPanel(
             panel_number=index,
             event_date=date.fromisoformat(source["date"]),
-            emotion="Not specified",
-            emotion_intensity=3,
-            keywords=[],
+            emotion=source["emotion"] or "Not specified",
+            emotion_intensity=source["emotion_rate"],
+            keywords=selected_keywords,
             characters=characters,
             location="unspecified",
             action=safe_action[:220],
-            mood="Follow only the documented diary event",
+            mood=f"Show {source['emotion'] or 'the documented emotion'} naturally, without adding an event"[:120],
         ))
 
-    protagonist = "Show only people confirmed by the diary summaries; do not invent appearances."
+    profile_parts = []
+    if user_profile.get("gender"):
+        profile_parts.append(f"gender {user_profile['gender']}")
+    else:
+        profile_parts.append("gender unspecified; do not guess")
+    if user_profile.get("age") is not None:
+        profile_parts.append(f"age {user_profile['age']}")
+    else:
+        profile_parts.append("age unspecified; do not guess")
+    protagonist = "Diary author: " + ", ".join(profile_parts) + ". Do not invent other appearance details."
     summary = analysis.summary.strip()[:300]
     if not summary:
         summary = "이번 주 일기 요약을 바탕으로 네 장면을 구성했어요."
     return WeeklyComicAnalysis(summary=summary, panels=panels, protagonist_description=protagonist)
 
 
-def _mock_analysis(sources: list[dict]) -> WeeklyComicAnalysis:
+def _mock_analysis(sources: list[dict], user_profile: dict) -> WeeklyComicAnalysis:
     panels = []
-    for index, source in enumerate(sources, start=1):
-        source_summary = " ".join(
-            entry["summary"] for entry in source["diary_summaries"]
-        ).strip()
-        action = f"Depict only this documented diary event: {source_summary}. Add no other event."
+    for index in range(4):
+        source = sources[min(index, len(sources) - 1)]
+        source_summary = source["ai_summary"]
+        action = (
+            f"Panel {index + 1} uses a distinct visual focus on this documented moment: "
+            f"{source_summary}. Show {source['emotion']} naturally; add no event."
+        )
         panels.append(WeeklyComicAnalysisPanel(
-            panel_number=index,
+            panel_number=index + 1,
             event_date=date.fromisoformat(source["date"]),
-            emotion="Not specified",
-            emotion_intensity=3,
-            keywords=[],
+            emotion=source["emotion"] or "Not specified",
+            emotion_intensity=source["emotion_rate"],
+            keywords=source["keywords"],
             characters=[],
             location="unspecified",
             action=action[:220],
-            mood="Follow only the documented diary event",
+            mood=f"Show {source['emotion'] or 'the documented emotion'} naturally",
         ))
     return WeeklyComicAnalysis(
         summary="이번 주 일기 요약을 바탕으로 네 장면을 구성했어요.",
         panels=panels,
-        protagonist_description="Show only people confirmed by the diary summaries; do not invent appearances.",
+        protagonist_description=(
+            f"Use the supplied gender {user_profile.get('gender')} and age {user_profile.get('age')}; "
+            "do not guess missing profile details."
+        ),
     )
