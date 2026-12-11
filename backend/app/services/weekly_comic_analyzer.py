@@ -114,15 +114,15 @@ def analyze_weekly_diaries(entries: list[dict]) -> WeeklyComicAnalysis:
             instructions=(
                 "Create exactly four chronological scene-plan records from the supplied JSON. "
                 "The only factual inputs are the dates, analyzed emotions, emotion intensity, and keywords. "
-                "Do not use or invent diary events, actions, people, places, objects, or circumstances beyond those keywords. "
-                "Use one stable, fictional neutral diary-author avatar across all four panels; do not assign gender, age, or fixed appearance. "
-                "Other characters and locations may appear only when directly named in that panel's keywords. "
-                "If evidence is sparse, create a simple symbolic still composition using only listed keywords and the emotion. "
-                "Do not turn an emotion into a new event. Do not add decorative props. "
+                "For each panel, write action in concise English as a concrete, recognizable visual interpretation of its keywords and emotion. "
+                "Make the supplied keyword meanings visually central; do not merely list them, replace them with a generic daily-life scene, or use unrelated imagery. "
+                "Include every supplied keyword verbatim in the action as a short grounding anchor, preserving Korean spelling when present. "
+                "Use ordinary visual details only when they directly clarify a supplied keyword; do not invent a diary-specific plot, relationship, or event. "
+                "Use one simple neutral diary-author avatar throughout; do not assign gender, age, or defining appearance. "
+                "Include another person or a location only when a keyword directly implies it. Express emotion through expression, pose, color, and light, never as a new event. "
                 "Each panel must retain the supplied panel number, first date, emotion, intensity, and keywords. "
-                "Write action as a concise visual arrangement of listed keyword concepts, not a new narrative action. "
-                "Write mood as the supplied emotion expressed subtly at its supplied intensity. "
-                "Use one shared protagonist description for the week. The summary may describe only the emotional progression implied by these inputs."
+                "Write summary in Korean as a short, natural AI comment that interprets how the week's keywords and emotions relate or change over time. "
+                "Do not make summary a keyword list; do not claim any event or cause that is not present in the supplied data."
             ),
             input=input_text,
             text_format=WeeklyComicAnalysis,
@@ -154,10 +154,17 @@ def _validate_and_ground_analysis(
         )
         location = panel.location if panel.location in keyword_set else "unspecified"
         keywords_text = ", ".join(source["keywords"])
-        safe_action = (
-            f"Symbolically depict only these analyzed keywords: {keywords_text}."
+        action = panel.action.strip()
+        # Require explicit keyword anchors before trusting free-form scene prose.
+        # If the model omitted them, use a terse keyword-grounded fallback.
+        anchored = bool(keywords_text) and all(
+            keyword.casefold() in action.casefold()
+            for keyword in source["keywords"]
+        )
+        safe_action = action if anchored else (
+            f"Clearly depict these keyword concepts: {keywords_text}; express {source['emotion']} through color and pose."
             if keywords_text
-            else "Use a minimal abstract composition with no identifiable props or setting."
+            else f"Use a minimal abstract composition expressing only {source['emotion']} through color and pose."
         )
         panels.append(WeeklyComicAnalysisPanel(
             panel_number=index,
@@ -167,17 +174,27 @@ def _validate_and_ground_analysis(
             keywords=source["keywords"],
             characters=characters,
             location=location,
-            action=safe_action,
+            action=safe_action[:220],
             mood=f"{source['emotion']} at intensity {source['emotion_intensity']}/5",
         ))
 
-    # Keep free-form LLM prose out of the persisted summary and image prompt too.
-    # Both are derived from the approved analysis fields, not new narrative facts.
+    # The LLM comment and panel action are intentionally retained: they translate
+    # the approved emotion/keyword inputs into user-facing language and drawable scenes.
     protagonist = "A simple neutral diary-author avatar, visually identical in every panel; no defining physical traits."
-    summary = " / ".join(
-        f"{source['emotion']} · {', '.join(source['keywords']) or '키워드 없음'}"
+    summary = analysis.summary.strip()[:300]
+    source_emotions = list(dict.fromkeys(
+        term.strip()
         for source in sources
-    )[:300]
+        for term in source["emotion"].split("/")
+        if term.strip()
+    ))
+    source_keywords = [keyword for source in sources for keyword in source["keywords"]]
+    has_source_emotion = any(emotion.casefold() in summary.casefold() for emotion in source_emotions)
+    has_source_keyword = not source_keywords or any(
+        keyword.casefold() in summary.casefold() for keyword in source_keywords
+    )
+    if not summary or not has_source_emotion or not has_source_keyword:
+        summary = _mock_summary(sources)
     return WeeklyComicAnalysis(summary=summary, panels=panels, protagonist_description=protagonist)
 
 
@@ -186,9 +203,9 @@ def _mock_analysis(sources: list[dict]) -> WeeklyComicAnalysis:
     for index, source in enumerate(sources, start=1):
         keywords_text = ", ".join(source["keywords"])
         action = (
-            f"Symbolically depict only these analyzed keywords: {keywords_text}."
+            f"Clearly depict these keyword concepts: {keywords_text}; express {source['emotion']} through color and pose."
             if keywords_text
-            else "Use a minimal abstract composition with no identifiable props or setting."
+            else f"Use a minimal abstract composition expressing only {source['emotion']} through color and pose."
         )
         panels.append(WeeklyComicAnalysisPanel(
             panel_number=index,
@@ -198,11 +215,31 @@ def _mock_analysis(sources: list[dict]) -> WeeklyComicAnalysis:
             keywords=source["keywords"],
             characters=["diary_author_avatar"],
             location="unspecified",
-            action=action,
+            action=action[:220],
             mood=f"{source['emotion']} at intensity {source['emotion_intensity']}/5",
         ))
     return WeeklyComicAnalysis(
-        summary=" / ".join(f"{source['emotion']} · {', '.join(source['keywords'])}" for source in sources)[:300],
+        summary=_mock_summary(sources)[:300],
         panels=panels,
         protagonist_description="A simple neutral diary-author avatar, visually identical in every panel; no defining physical traits.",
     )
+
+
+def _mock_summary(sources: list[dict]) -> str:
+    emotions = list(dict.fromkeys(
+        term.strip()
+        for source in sources
+        for term in source["emotion"].split("/")
+        if term.strip()
+    ))
+    keywords = list(dict.fromkeys(keyword for source in sources for keyword in source["keywords"]))
+    if len(emotions) > 1:
+        emotion_comment = f"감정은 {emotions[0]}에서 {emotions[-1]}으로 이어졌어요."
+    elif emotions:
+        emotion_comment = f"'{emotions[0]}' 감정이 주로 나타났어요."
+    else:
+        emotion_comment = "감정 분석값이 없어요."
+    if keywords:
+        topics = ", ".join(keywords[:6])
+        return f"이번 주에는 '{topics}'라는 키워드가 나타났고, {emotion_comment}"
+    return f"이번 주 기록에서는 {emotion_comment}"

@@ -381,7 +381,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         )
         return
 
-    db = SessionLocal()
+    db: Session | None = SessionLocal()
     uploaded_path: str | None = None
     try:
         user_id = job["user_id"]
@@ -409,6 +409,9 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         if theme is None or not (theme.type_style or "").strip():
             raise ValueError("작업을 시작할 때 선택한 테마를 찾을 수 없습니다.")
 
+        diary_ids = [diary.id for diary in diaries]
+        theme_name = theme.img_type
+        theme_style = theme.type_style
         diary_inputs = []
         for diary in diaries:
             diary_analysis = analyses_by_diary.get(diary.id)
@@ -418,6 +421,11 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                 "emotion_rate": diary_analysis.emotion_rate if diary_analysis else 3,
                 "keywords": (diary_analysis.keywords or []) if diary_analysis else [],
             })
+
+        # DB 연결은 필요한 값을 읽은 뒤 즉시 반환한다. 이후 LLM/Flux/비전/Storage
+        # 요청은 오래 걸릴 수 있으므로 DB 세션을 점유한 채 기다리지 않는다.
+        db.close()
+        db = None
 
         analysis = analyze_weekly_diaries(diary_inputs)
         if not _set_stage(job_id, "composing"):
@@ -435,7 +443,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
 
         _update_job(job_id, scene_json=analysis.model_dump(mode="json"))
         if settings.use_mock_image:
-            final_prompt = build_weekly_comic_prompt(analysis, theme.img_type, theme.type_style)
+            final_prompt = build_weekly_comic_prompt(analysis, theme_name, theme_style)
             _update_job(
                 job_id,
                 generation_attempts=0,
@@ -453,8 +461,8 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             for attempt in range(1, MAX_QUALITY_GENERATIONS + 1):
                 final_prompt = build_weekly_comic_prompt(
                     analysis,
-                    theme.img_type,
-                    theme.type_style,
+                    theme_name,
+                    theme_style,
                     quality_corrections=corrections,
                 )
                 if not _set_stage(job_id, "generating"):
@@ -516,6 +524,8 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         if not saved_path:
             raise ValueError("생성된 만화 이미지 주소가 비어 있습니다.")
 
+        # 외부 이미지 처리가 끝난 시점에만 DB 세션을 다시 열어 저장한다.
+        db = SessionLocal()
         prior_comic = db.scalar(
             select(WeeklyComic)
             .where(WeeklyComic.user_id == user_id, WeeklyComic.start_date == start_date)
@@ -543,7 +553,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             comic.end_date = end_date
 
         db.execute(delete(WeeklyComicDiary).where(WeeklyComicDiary.comic_id == comic.id))
-        db.add_all([WeeklyComicDiary(comic_id=comic.id, diary_id=diary.id) for diary in diaries])
+        db.add_all([WeeklyComicDiary(comic_id=comic.id, diary_id=diary_id) for diary_id in diary_ids])
         db.commit()
         final_image_url = (
             _signed_comic(comic).get("image_url")
@@ -572,7 +582,8 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         if old_path and old_path != saved_path:
             _cleanup_orphan(old_path, saved_path)
     except Exception as error:
-        db.rollback()
+        if db is not None:
+            db.rollback()
         _cleanup_orphan(uploaded_path)
         safe_message = "만화 생성 중 오류가 발생했어요. 설정과 연결 상태를 확인한 뒤 다시 시도해 주세요."
         if isinstance(error, (StorageError,)):
@@ -594,4 +605,5 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         _update_job(job_id, status="failed", stage="failed", error_message=safe_message)
         logger.error("주간 만화 생성 실패: job_id=%s error=%s", job_id, safe_message)
     finally:
-        db.close()
+        if db is not None:
+            db.close()
