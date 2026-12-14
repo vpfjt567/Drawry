@@ -457,17 +457,17 @@ def _quality_corrections(review) -> list[str]:
     if not review.equal_panel_sizes or not review.clear_panel_borders:
         corrections.append("Make all four panels equal and strengthen their borders and gutters")
     if not review.theme_consistent:
-        corrections.append("Apply the selected visual theme consistently to every panel")
+        corrections.append("Unify visibly mixed illustration styles while allowing small panel-level variation")
     if not review.protagonist_consistent:
-        corrections.append("Keep documented recurring people visually consistent")
+        corrections.append("Restore the identity of documented recurring people; do not guess unspecified appearance")
     if not review.emotion_and_keywords_match:
-        corrections.append("Depict only each panel's documented diary event without changing its facts")
+        corrections.append("Restore the diary's overall emotional direction without changing the core event")
     if review.visible_text_or_dates:
         corrections.append("Remove all visible lettering, dates, numbers, captions, and labels")
     if review.speech_bubbles:
         corrections.append("Remove all speech bubbles and dialogue")
     if review.unsupported_elements:
-        corrections.append("Remove visual elements not supported by the corresponding panel JSON")
+        corrections.append("Restore the documented core event and remove only story-changing additions")
     if review.score < 70 and not corrections:
         corrections.append("Improve visual clarity and balance without changing any scene data")
     return corrections

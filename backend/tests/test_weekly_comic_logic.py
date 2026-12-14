@@ -192,6 +192,31 @@ def test_quality_gate_requires_all_mandatory_checks_and_score() -> None:
     assert not review.model_copy(update={"unsupported_elements": True}).passed
 
 
+def test_quality_gate_keeps_material_style_identity_and_story_checks() -> None:
+    review = WeeklyComicQualityReview(
+        ratio_10_7=True,
+        exactly_four_panels=True,
+        layout_2x2=True,
+        equal_panel_sizes=True,
+        clear_panel_borders=True,
+        theme_consistent=True,
+        protagonist_consistent=True,
+        emotion_and_keywords_match=True,
+        visible_text_or_dates=False,
+        speech_bubbles=False,
+        unsupported_elements=False,
+        score=70,
+    )
+
+    # Minor variations are instructed to be reported as consistent by the auditor.
+    assert review.passed
+    assert not review.model_copy(update={"theme_consistent": False}).passed
+    assert not review.model_copy(update={"protagonist_consistent": False}).passed
+    assert not review.model_copy(update={"emotion_and_keywords_match": False}).passed
+    assert not review.model_copy(update={"unsupported_elements": True, "score": 100}).passed
+    assert not review.model_copy(update={"equal_panel_sizes": False, "score": 100}).passed
+
+
 def test_image_api_retries_transient_error_and_counts_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     payload = {"result": {"image": base64.b64encode(b"mock-image").decode("ascii")}}
     calls = iter([
@@ -260,3 +285,5 @@ def test_quality_review_sends_image_and_expected_json(monkeypatch: pytest.Monkey
     content = captured["input"][0]["content"]
     assert any(item["type"] == "input_image" for item in content)
     assert "expected prompt" in content[0]["text"]
+    assert "Allow ordinary background details" in captured["instructions"]
+    assert "only if an unsupported event or person becomes central" in captured["instructions"]
