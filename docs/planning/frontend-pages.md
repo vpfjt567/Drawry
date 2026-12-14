@@ -82,7 +82,7 @@ frontend/
     │   ├── Footer.jsx         # 하단 푸터
     │   ├── layout/
     │   │   ├── MainLayout.jsx # 로고 + 본문 + 오른쪽 메뉴 + 푸터
-    │   │   └── SideMenu.jsx   # 친구 추가 / 마이페이지 / 로그아웃
+    │   │   └── SideMenu.jsx   # 친구 추가 / 마이페이지 / 로그아웃 (친구 추가 옆에 받은 요청 수)
     │   ├── diary/
     │   │   ├── DiaryEditor.jsx # 일기 쓰기·수정 본문 (제목·내용 → 그림 생성 → 저장)
     │   │   ├── DatePicker.jsx  # 날짜 선택 버튼 + 펼쳐지는 달력
@@ -98,7 +98,8 @@ frontend/
     │   │   ├── ProfileCard.jsx # 마이페이지 프로필 카드 (나·친구 공용)
     │   │   └── ProfileTabs.jsx # 마이페이지 탭
     │   ├── friend/
-    │   │   └── FriendAddModal.jsx # 친구 추가 팝업
+    │   │   ├── FriendAddModal.jsx # 친구 추가 팝업 (친구 요청 탭에 받은 요청 수)
+    │   │   └── RequestBadge.jsx   # 받은 친구 요청 수 숫자 배지 (메뉴·팝업 탭 공용)
     │   └── main/
     │       ├── Slider.jsx         # 공통 슬라이드 (좌우 버튼 + 점)
     │       ├── DiarySlider.jsx    # 나의 일기 (달력과 연동)
@@ -114,7 +115,7 @@ frontend/
         ├── AccountSettingsPage.jsx # /mypage/settings (계정 설정)
         ├── FriendListPage.jsx # /mypage/friends (친구 목록)
         ├── FriendProfilePage.jsx # /friends/:friendId (친구 마이페이지)
-        ├── DiaryWritePage.jsx # /diary/new (일기 쓰기), /diary/:id/edit (일기 수정)
+        ├── DiaryWritePage.jsx # /diary/new (일기 쓰기), /diary/:id/edit (일기 수정). 페이지 함수 하나(DiaryWritePage)로 둘 다 처리
         └── DiaryDetailPage.jsx # /diary/:id (일기 상세)
 ```
 
@@ -125,9 +126,9 @@ frontend/
 | `/login` | LoginPage | X | 이미 로그인했으면 `/`로 이동 |
 | `/onboarding` | OnboardingPage | O | 가입 설정 (닉네임·태어난 해·성별). 소셜 로그인 후 처음 한 번 |
 | `/` | MainPage | O | 메인 (나의 일기·달력·코멘트·한주 만화·친구의 일기) |
-| `/diary/new?date=YYYY-MM-DD` | DiaryWritePage | O | 일기 쓰기. 그 날짜에 일기가 있으면 수정 화면으로 이동 |
+| `/diary/new?date=YYYY-MM-DD` | DiaryWritePage | O | 일기 쓰기. 날짜가 없거나 잘못됐거나 미래면 오늘로. 그 날짜에 일기가 있으면 **일기가 없는 가장 가까운 지난 날짜**로 이동 |
 | `/diary/:diaryId` | DiaryDetailPage | O | 일기 상세 (제목·본문·그림·오늘의 코멘트, 수정하기·삭제하기). 없는 일기면 `/`로 이동 |
-| `/diary/:diaryId/edit` | DiaryEditPage | O | 일기 수정. 없는 일기면 `/`로 이동 |
+| `/diary/:diaryId/edit` | DiaryWritePage | O | 일기 수정. 없는 일기면 `/`로 이동 |
 | `/mypage` | MyPage | O | 나의 마이페이지 (`?tab=comics`: 주간 만화 탭) |
 | `/mypage/settings` | AccountSettingsPage | O | 계정 설정 (기본 정보 수정) |
 | `/mypage/friends` | FriendListPage | O | 친구 목록 (친구 삭제) |
@@ -447,6 +448,20 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - 선택 함수: `selectDisplayName` (`src/store/authSlice.js`)
 - 참고: 나중에 닉네임 설정 화면을 만들 때 권장 길이(예: 12자)를 안내하면 말줄임이 줄어듦. 최대 길이 변경은 백엔드와 협의 필요
 
+### 3-6-1. 받은 친구 요청 수 (친구 추가 메뉴 옆 숫자, 2026-12-14)
+
+파일: `src/components/layout/SideMenu.jsx` (`useReceivedRequestCount`), `src/components/friend/RequestBadge.jsx` (숫자 배지), `src/components/friend/FriendAddModal.jsx` (친구 요청 탭)
+
+| 항목 | 내용 |
+|---|---|
+| 보이는 때 | 받은 친구 요청(대기 중)이 1개 이상일 때만. 0개면 숫자를 숨김 |
+| 위치 | 1024px 이상 오른쪽 메뉴: "친구 추가" 글자 **옆**(6px). 1024px 미만 아래 고정 바: 친구 추가 **아이콘 오른쪽 위**. 친구 추가 팝업의 **"친구 요청" 탭 글자 옆**에도 같은 숫자 |
+| 모양 | 강조색(`accent`) 동그라미에 흰 숫자 11px 굵게, 높이 18px. 99개를 넘으면 `99+` (숫자가 길어지면 오른쪽으로 늘어남) |
+| 데이터 | `GET /api/v1/friends/requests?type=received`의 개수 (새 API 없음) |
+| 다시 세는 때 | 팝업에서 받은 요청을 수락·거절하면 **탭과 메뉴 숫자가 바로 하나씩 줄어듦**. 친구 요청 탭을 열 때 받은 목록 개수로 다시 맞춤. 그 밖에 처음 열 때, 페이지를 옮길 때, 브라우저 창으로 돌아올 때(focus), 친구 추가 팝업을 닫을 때(수락·거절 반영). 실시간 알림이 아니라서 다른 사람이 보낸 요청은 이 중 하나가 일어나야 반영됨 |
+| 실패 | 숫자를 세지 못하면 이전 숫자를 그대로 둠 (알림창 없음) |
+| 스크린리더 | 숫자가 있으면 메뉴 버튼 이름이 "친구 추가, 받은 친구 요청 N개", 탭 이름이 "친구 요청, 받은 요청 N개" |
+
 ### 3-7. 준비 중 기능 (누르면 "준비 중이에요" 알림창)
 
 - 친구의 일기 항목, 한주 만화 전체 보기 (친구의 일기 전체 보기는 갈 페이지가 없어 삭제)
@@ -469,6 +484,8 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 ---
 
 ## 4. 일기 쓰기·수정 (`/diary/new?date=`, `/diary/:diaryId/edit`)
+
+쓰기·수정은 **페이지 함수 하나**(`DiaryWritePage`)가 주소에 일기 id가 있는지로 나눠 처리하고, 화면은 둘 다 `DiaryEditor`. 쓰기만 그림 생성 횟수·날짜를 먼저 확인하고, 수정은 일기를 찾아 없으면 `/`로. `App.jsx`에서 두 주소에 `key`를 달리 줘서 쓰기 ↔ 수정으로 옮기면 페이지를 새로 시작 (2026-12-14, 예전에는 `DiaryWritePage`·`DiaryEditPage` 두 함수)
 
 파일: `src/pages/DiaryWritePage.jsx`, `src/components/diary/DiaryEditor.jsx`, `src/components/diary/DatePicker.jsx`, `src/components/diary/DiaryStyleOptions.jsx`
 
@@ -537,7 +554,7 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - **수정 화면:** 일기 있는 날을 고르면 → 그 일기 수정 화면, 없는 날을 고르면 → 그 날짜 일기 쓰기 화면
   - 쓰기 중에 일기 없는 다른 날짜로 바꾸면 입력한 내용은 그대로 두고 날짜만 바뀜
   - 수정 중에 일기 없는 날짜로 바꿀 때 오늘 3개를 이미 썼으면 "오늘은 더 쓸 수 없어요" 알림창
-- 주소로 직접 들어온 경우: 날짜가 잘못되었거나 미래면 오늘로, 이미 일기가 있는 날짜면 그 일기 수정 화면으로
+- 주소로 직접 들어온 경우: 날짜가 잘못되었거나 미래면 오늘로, 이미 일기가 있는 날짜면 **일기가 없는 가장 가까운 지난 날짜**의 쓰기 화면으로 (예: 12/13에 일기가 있으면 12/12로. 2026-12-08 병일님 변경)
 
 ### 4-4. 확인한 내용 (로그인 없이 화면만 띄워 확인, 1400px·375px)
 
