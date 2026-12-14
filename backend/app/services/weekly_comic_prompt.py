@@ -1,9 +1,37 @@
-"""검증된 장면 JSON을 공통 프롬프트와 컷별 프롬프트로 결합한다."""
+"""검증된 장면 JSON을 2,048자 이내의 이미지 프롬프트로 만든다."""
+
+import re
 
 from backend.app.services.image_theme import MAX_IMAGE_PROMPT_LENGTH
 from backend.app.schemas.weekly_comics import WeeklyComicAnalysis
 
 PANEL_POSITIONS = ("TOP-LEFT", "TOP-RIGHT", "BOTTOM-LEFT", "BOTTOM-RIGHT")
+HANGUL_RE = re.compile(r"[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]")
+
+
+def validate_weekly_comic_prompt(prompt: str) -> int:
+    """실제 API에 보낼 문자열 기준으로 영어 및 Python 문자 수를 검증한다."""
+    if HANGUL_RE.search(prompt):
+        raise ValueError("이미지 생성 프롬프트는 영어로 작성해야 합니다.")
+    prompt_length = len(prompt)
+    if prompt_length > MAX_IMAGE_PROMPT_LENGTH:
+        raise ValueError("이미지 생성 프롬프트가 2,048자를 초과했습니다.")
+    return prompt_length
+
+
+def _compact_style(style: str) -> str:
+    style = re.sub(r"\s+", " ", style).strip(" ;,.\r\n")
+    if not style:
+        return ""
+    parts = [part.strip(" ;,.\r\n") for part in re.split(r"[;\r\n]+", style)]
+    unique = []
+    seen = set()
+    for part in parts:
+        normalized = part.casefold()
+        if part and normalized not in seen:
+            unique.append(part)
+            seen.add(normalized)
+    return "; ".join(unique)
 
 
 def build_weekly_comic_prompt(
@@ -12,57 +40,74 @@ def build_weekly_comic_prompt(
     theme_style: str,
     quality_corrections: list[str] | None = None,
 ) -> str:
-    theme_name = theme_name.strip()[:100]
-    theme_style = theme_style.strip()[:350]
-    protagonist = analysis.protagonist_description.strip().rstrip(" .")
-    if not theme_name or not theme_style:
+    theme_name = re.sub(r"\s+", " ", theme_name).strip()[:100]
+    style_words = _compact_style(theme_style).split()
+    protagonist = re.sub(r"\s+", " ", analysis.protagonist_description).strip().rstrip(" .")
+    if not theme_name or not theme_style.strip():
         raise ValueError("DB에 저장된 테마 이름과 스타일이 필요합니다.")
     if len(analysis.panels) != 4:
         raise ValueError("한주만화는 장면 4개가 필요합니다.")
     if [panel.panel_number for panel in analysis.panels] != [1, 2, 3, 4]:
         raise ValueError("장면 번호는 1부터 4까지 순서대로 필요합니다.")
 
-    def compose(style: str) -> str:
+    def compose(style: str, corrections: list[str]) -> str:
         common = (
-            "Landscape comic page, 10:7; four equal 2x2 panels in reading order, clear borders. "
-            "Depict only each panel's documented diary event; do not invent or replace details. "
-            "Show each depicted person fully head-to-toe, all limbs visible inside the panel, with safe margins. "
-            f"Protagonist: {protagonist}. "
-            "Keep documented recurring people consistent; do not invent appearances. No writing, numbers, bubbles, logos, or watermark. "
+            "10:7 landscape; four equal 2x2 panels, clear borders. "
+            "Use diary facts only; add no people, actions, objects, food or places. "
+            "Keep key event visible; avoid accidental cropping. "
+            f"People consistent; no invented traits. {protagonist}. "
+            "Emotion/keywords affect mood only. Source dates are context only; never draw dates. "
+            "No writing, numbers, bubbles, dates, logos or watermark. "
             f"Style: {theme_name}; {style}.\r\n"
         )
         panel_prompts = []
         for panel, position in zip(analysis.panels, PANEL_POSITIONS, strict=True):
             action = panel.action.strip()
-            visual_details = [action, panel.emotion, panel.mood, *panel.keywords]
-            if any(any("\uac00" <= char <= "\ud7a3" for char in value) for value in visual_details):
+            details = [action, panel.emotion, panel.mood, *panel.keywords]
+            if any(HANGUL_RE.search(value) for value in details):
                 raise ValueError("이미지 생성 장면 프롬프트에 한국어가 포함되어 있습니다.")
-            keywords = ", ".join(panel.keywords[:8])
+            action_folded = action.casefold()
+            people_values = [
+                name.strip()[:50] for name in panel.characters[:4]
+                if name.strip() and name.strip().casefold() not in action_folded
+            ]
+            people = ",".join(people_values) or "only documented people"
+            location = panel.location.strip()
+            if not location or location.casefold() == "unspecified" or location.casefold() in action_folded:
+                location = ""
+            else:
+                location = location[:45]
+            cues = ",".join(
+                value.strip()[:24] for value in panel.keywords[:2]
+                if value.strip() and value.strip().casefold() in action_folded
+            )
+            mood = panel.mood.strip()[:28]
             panel_prompts.append(
-                f"{panel.panel_number} {position}: {action}. Emotion: {panel.emotion}, intensity {panel.emotion_intensity}/5; "
-                f"visual mood: {panel.mood}. Key details: {keywords}."
+                f"{panel.panel_number} {position} (source {panel.event_date.isoformat()}): {action}. "
+                f"People:{people}; place:{location or 'from diary'}; emotion:{panel.emotion[:30]}/{panel.emotion_intensity}; "
+                f"mood:{mood}; cues:{cues}."
             )
         correction_text = ""
-        if quality_corrections:
-            correction_text = (
-                "\r\nFix only these visual defects; keep panel data unchanged: "
-                + "; ".join(item[:70] for item in quality_corrections[:3])
-                + "."
-            )
+        if corrections:
+            correction_text = "\r\nFix only: " + "; ".join(item[:45] for item in corrections[:2]) + "."
         return common + "\r\n".join(panel_prompts) + correction_text
 
-    if any("\uac00" <= char <= "\ud7a3" for char in theme_name + theme_style + analysis.protagonist_description):
+    source_text = theme_name + theme_style + protagonist
+    if HANGUL_RE.search(source_text):
         raise ValueError("이미지 생성 테마 프롬프트에 한국어가 포함되어 있습니다.")
 
-    # Source-grounded scene details stay intact; only style text is shortened to fit.
-    prompt = compose(theme_style)
-    while len(prompt) > MAX_IMAGE_PROMPT_LENGTH and theme_style:
-        overflow = len(prompt) - MAX_IMAGE_PROMPT_LENGTH
-        theme_style = theme_style[:max(0, len(theme_style) - overflow)]
-        prompt = compose(theme_style)
-    if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
-        raise ValueError(
-            "영어 장면 설명을 포함한 이미지 프롬프트가 2,048자를 넘습니다. "
-            "요약 또는 테마 설명 길이를 확인해 주세요."
-        )
+    compacted_style = " ".join(style_words)
+    corrections = list(quality_corrections or [])
+    prompt = compose(compacted_style, corrections)
+
+    # Only optional style clauses and quality hints may be shortened; diary facts stay intact.
+    while len(prompt) > MAX_IMAGE_PROMPT_LENGTH and corrections:
+        corrections.pop()
+        prompt = compose(compacted_style, corrections)
+    while len(prompt) > MAX_IMAGE_PROMPT_LENGTH and style_words:
+        style_words.pop()
+        compacted_style = " ".join(style_words)
+        prompt = compose(compacted_style, corrections)
+
+    validate_weekly_comic_prompt(prompt)
     return prompt

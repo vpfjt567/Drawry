@@ -1,3 +1,4 @@
+
 """주간 만화 조회·생성·권한 처리. 작업 진행 상태는 프로세스 메모리에서만 관리한다."""
 
 import logging
@@ -29,11 +30,16 @@ from backend.app.services.storage_service import (
 from backend.app.services.weekly_comic_image import normalize_weekly_comic_image
 from backend.app.services.weekly_comic_analyzer import (
     analyze_weekly_diaries,
+    ground_weekly_analysis,
     translate_weekly_sources,
 )
 from backend.app.schemas.weekly_comics import WeeklyComicAnalysis
 from backend.app.services.weekly_comic_prompt import build_weekly_comic_prompt
-from backend.app.services.weekly_comic_quality import WeeklyComicQualityError, review_weekly_comic_image
+from backend.app.services.weekly_comic_prompt import validate_weekly_comic_prompt
+from backend.app.services.weekly_comic_quality import (
+    WeeklyComicQualityError,
+    review_weekly_comic_image,
+)
 from backend.app.services.theme_image_generator import generate_image_with_retries
 
 logger = logging.getLogger(__name__)
@@ -467,6 +473,17 @@ def _quality_corrections(review) -> list[str]:
     return corrections
 
 
+def _generate_image_after_preflight(prompt: str):
+    """프롬프트 검증에 통과한 경우에만 유료 이미지 API를 호출한다."""
+    prompt_length = validate_weekly_comic_prompt(prompt)
+    logger.info(
+        "weekly_comic_prompt_length=%s weekly_comic_prompt_limit=%s weekly_comic_prompt_valid=True",
+        prompt_length,
+        2048,
+    )
+    return generate_image_with_retries(prompt)
+
+
 def run_weekly_comic_job(job_id: uuid.UUID) -> None:
     """이미 승인된 장면 계획으로 이미지만 생성한다. 저장 버튼 전에는 DB/Storage에 쓰지 않는다."""
     with _JOB_LOCK:
@@ -492,8 +509,8 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         user_id = job["user_id"]
         theme_id = job["theme_id"]
         start_date = job["start_date"]
-
         end_date = job["end_date"]
+
         diaries = db.scalars(
             select(Diary)
             .where(
@@ -506,6 +523,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         ).all()
         if not diaries:
             raise ValueError("선택한 주차의 일기를 찾을 수 없습니다.")
+
         analyses = db.scalars(
             select(DiaryAnalysisResult).where(
                 DiaryAnalysisResult.diary_id.in_([diary.id for diary in diaries])
@@ -513,18 +531,48 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         ).all()
         analyses_by_diary = {analysis.diary_id: analysis for analysis in analyses}
 
+        db_diary_sources = []
+        for diary in diaries:
+            diary_analysis = analyses_by_diary.get(diary.id)
+            analyzed_data = (diary_analysis.analyzed_data or {}) if diary_analysis else {}
+            ai_summary = analyzed_data.get("ai_summaries")
+            if not isinstance(ai_summary, str) or not ai_summary.strip():
+                raise ValueError(
+                    f"{diary.diary_date.isoformat()} 일기의 AI 요약이 없어 이미지 생성 전에 중단했습니다."
+                )
+            db_diary_sources.append({
+                "date": diary.diary_date,
+                "ai_summary": ai_summary,
+                "emotion": diary_analysis.emotion if diary_analysis else "Not specified",
+                "emotion_rate": diary_analysis.emotion_rate if diary_analysis else 3,
+                "keywords": diary_analysis.keywords if diary_analysis else [],
+            })
+
         theme = db.get(Theme, theme_id)
         if theme is None or not (theme.type_style or "").strip():
             raise ValueError("생성 화면에서 선택한 테마를 찾을 수 없습니다.")
+
         analysis = WeeklyComicAnalysis.model_validate(job["analysis"])
+
         # LLM/Flux/비전 요청 동안 DB 세션을 점유하지 않는다.
         db.close()
         db = None
-        _, english_theme_name, english_theme_style = translate_weekly_sources(
-            [], theme.img_type or "", theme.type_style or "",
+
+        canonical_sources, english_theme_name, english_theme_style = translate_weekly_sources(
+            db_diary_sources, theme.img_type or "", theme.type_style or "",
         )
+        analysis = ground_weekly_analysis(analysis, canonical_sources)
+        job["source_diaries"] = canonical_sources
+        _update_job(
+            job_id,
+            analysis=analysis,
+            source_diaries=canonical_sources,
+            scene_json=analysis.model_dump(mode="json"),
+        )
+
         if not _set_stage(job_id, "composing"):
             return
+
         image_data_uri: str | None = None
         image_url: str | None = None
         final_prompt = ""
@@ -537,22 +585,36 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         final_warning = None
 
         _update_job(job_id, scene_json=analysis.model_dump(mode="json"))
+
         if settings.use_mock_image:
-            final_prompt = build_weekly_comic_prompt(analysis, english_theme_name, english_theme_style)
+            final_prompt = build_weekly_comic_prompt(
+                analysis, english_theme_name, english_theme_style
+            )
+            prompt_length = validate_weekly_comic_prompt(final_prompt)
+            logger.info(
+                "weekly_comic_prompt_length=%s weekly_comic_prompt_limit=%s weekly_comic_prompt_valid=True",
+                prompt_length,
+                2048,
+            )
             _update_job(
                 job_id,
                 generation_attempts=0,
                 quality_checked=False,
                 quality_passed=None,
                 quality_score=None,
-                quality_report={"status": "skipped_mock", "reason": "목업 이미지이므로 비전 품질 검증을 건너뛰었습니다."},
+                quality_report={
+                    "status": "skipped_mock",
+                    "reason": "목업 이미지이므로 비전 품질 검증을 건너뛰었습니다.",
+                },
                 final_prompt=final_prompt,
                 final_warning="목업 이미지여서 실제 이미지 품질 검증은 수행되지 않았습니다.",
             )
             time.sleep(max(0.0, settings.mock_delay_seconds) / 2)
             image_url = settings.mock_image_url
+
         else:
             corrections: list[str] = []
+
             for attempt in range(1, MAX_QUALITY_GENERATIONS + 1):
                 final_prompt = build_weekly_comic_prompt(
                     analysis,
@@ -562,10 +624,14 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                 )
                 if not _set_stage(job_id, "generating"):
                     return
-                generated = generate_image_with_retries(final_prompt)
+
+                generated = _generate_image_after_preflight(final_prompt)
                 api_retries += generated.api_retries
                 generation_attempts = attempt
-                image_data_uri = normalize_weekly_comic_image(generated.image_data_uri)
+                image_data_uri = normalize_weekly_comic_image(
+                    generated.image_data_uri
+                )
+
                 _update_job(
                     job_id,
                     generation_attempts=generation_attempts,
@@ -573,8 +639,10 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                     final_prompt=final_prompt,
                     scene_json=analysis.model_dump(mode="json"),
                 )
+
                 if not _set_stage(job_id, "validating"):
                     return
+
                 try:
                     review = review_weekly_comic_image(
                         image_data_uri,
@@ -582,16 +650,26 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                         final_prompt,
                         diary_summaries=job.get("source_diaries", []),
                     )
+
                 except WeeklyComicQualityError as error:
-                    quality_report = {"status": "unavailable", "reason": str(error)}
+                    quality_report = {
+                        "status": "unavailable",
+                        "reason": str(error),
+                    }
                     final_warning = "그림은 생성됐지만 자동 품질 확인에 실패했습니다. 미리보기에서 확인해 주세요."
-                    logger.warning("주간 만화 품질 확인 생략: job_id=%s error=%s", job_id, str(error))
+                    logger.warning(
+                        "주간 만화 품질 확인 생략: job_id=%s error=%s",
+                        job_id,
+                        str(error),
+                    )
                     break
+
                 quality_checked = True
                 quality_passed = review.passed
                 quality_score = review.score
                 quality_report = review.model_dump(mode="json")
                 quality_report["passed"] = quality_passed
+
                 _update_job(
                     job_id,
                     generation_attempts=generation_attempts,
@@ -602,23 +680,29 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                     quality_report=quality_report,
                     final_prompt=final_prompt,
                 )
+
                 if quality_passed:
                     break
+
                 corrections = _quality_corrections(review)
+
                 if attempt < MAX_QUALITY_GENERATIONS:
                     if not _set_stage(job_id, "retrying"):
                         return
-                else:   
+                else:
                     raise ValueError(
                         "최대 3회 생성 후에도 4컷 구성·감정·문자 금지·일기 내용 검증을 통과하지 못해 저장하지 않았습니다."
                     )
+
             if image_data_uri is None:
                 raise ValueError("검증할 생성 이미지가 없습니다.")
 
         if not image_data_uri and not image_url:
             raise ValueError("생성된 만화 이미지가 비어 있습니다.")
+
         if not _set_stage(job_id, "completed"):
             return
+
         _update_job(
             job_id,
             status="completed",
@@ -637,12 +721,16 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             final_warning=final_warning,
             error_message=None,
         )
+
     except Exception as error:
         if db is not None:
             db.rollback()
+
         safe_message = "만화 생성 중 오류가 발생했어요. 설정과 연결 상태를 확인한 뒤 다시 시도해 주세요."
+
         if isinstance(error, (StorageError,)):
             safe_message = str(error)
+
         else:
             from backend.app.services.theme_image_generator import ThemeGenerationError
             from backend.app.services.weekly_comic_analyzer import WeeklyComicAnalysisError
@@ -650,15 +738,45 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             if isinstance(error, ThemeGenerationError):
                 with _JOB_LOCK:
                     prior_retries = _JOBS.get(job_id, {}).get("api_retries", 0)
-                _update_job(job_id, api_retries=prior_retries + error.api_retries)
+                _update_job(
+                    job_id,
+                    api_retries=prior_retries + error.api_retries,
+                )
+
             if isinstance(error, (ThemeGenerationError, WeeklyComicAnalysisError)):
                 safe_message = str(error)
+
             elif isinstance(error, ValueError) and "프롬프트" in str(error):
                 safe_message = "이미지 생성 프롬프트가 모델 제한을 넘었습니다. 테마나 장면 길이를 확인한 뒤 다시 시도해 주세요."
+
             elif isinstance(error, ValueError) and "테마" in str(error):
                 safe_message = "선택한 테마 정보를 불러오지 못했어요. 테마를 다시 선택해 주세요."
-        _update_job(job_id, status="failed", stage="failed", error_message=safe_message)
-        logger.error("주간 만화 생성 실패: job_id=%s error=%s", job_id, safe_message)
+
+        _update_job(
+            job_id,
+            status="failed",
+            stage="failed",
+            error_message=safe_message,
+        )
+
+        # 실제 저장된 품질 검사 결과를 가져와 로그에 출력한다.
+        with _JOB_LOCK:
+            failed_job = dict(_JOBS.get(job_id, {}))
+
+        logger.error(
+            "주간 만화 최종 품질 검사 결과: job_id=%s quality_report=%s",
+            job_id,
+            failed_job.get("quality_report"),
+        )
+
+        # 실제 오류 종류, 메시지, 발생 위치와 전체 traceback 출력
+        logger.exception(
+            "주간 만화 생성 실패: job_id=%s error_type=%s error=%s",
+            job_id,
+            type(error).__name__,
+            error,
+        )
+
     finally:
         if db is not None:
             db.close()
@@ -751,4 +869,3 @@ def save_completed_job(db: Session, user_id: uuid.UUID, job_id: uuid.UUID) -> di
     if old_path and old_path != saved_path:
         _cleanup_orphan(old_path, saved_path)
     return result
-

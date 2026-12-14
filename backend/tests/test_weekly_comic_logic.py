@@ -12,8 +12,16 @@ from backend.app.schemas.weekly_comics import (
 )
 from backend.app.services import weekly_comic_analyzer
 from backend.app.services import theme_image_generator, weekly_comic_quality
-from backend.app.services.weekly_comic_prompt import build_weekly_comic_prompt
-from backend.app.services.weekly_comic_service import default_week, week_bounds
+from backend.app.services.weekly_comic_prompt import (
+    build_weekly_comic_prompt,
+    validate_weekly_comic_prompt,
+)
+from backend.app.services.weekly_comic_service import (
+    _generate_image_after_preflight,
+    default_week,
+    week_bounds,
+)
+from backend.app.services import weekly_comic_service
 
 
 def _panel(index: int, *, keywords: list[str] | None = None) -> WeeklyComicAnalysisPanel:
@@ -67,6 +75,39 @@ def test_prompt_contains_four_panel_layout_theme_and_no_text_rules() -> None:
     assert "Show only the diary's documented park visit" in prompt
     assert "mood=" not in prompt and "characters=" not in prompt and "location=" not in prompt
     assert len(prompt) <= 2048
+
+
+@pytest.mark.parametrize("length", [2047, 2048])
+def test_prompt_length_boundary_accepts_up_to_2048(length: int) -> None:
+    assert validate_weekly_comic_prompt("a" * length) == length
+
+
+def test_prompt_length_boundary_rejects_2049() -> None:
+    with pytest.raises(ValueError, match="2,048"):
+        validate_weekly_comic_prompt("a" * 2049)
+
+
+def test_long_theme_style_is_compacted_without_cutting_scene_facts() -> None:
+    style = "Crayon paper texture; " + "soft decorative flourishes " * 200
+    prompt = build_weekly_comic_prompt(_analysis(), "Crayon", style)
+
+    assert len(prompt) <= 2048
+    assert "Crayon paper texture" in prompt
+    assert "Show only the diary's documented park visit" in prompt
+
+
+def test_invalid_prompt_is_blocked_before_image_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+    monkeypatch.setattr(
+        weekly_comic_service,
+        "generate_image_with_retries",
+        lambda prompt: calls.append(prompt),
+    )
+
+    with pytest.raises(ValueError, match="2,048"):
+        _generate_image_after_preflight("a" * 2049)
+
+    assert calls == []
 
 
 def test_sparse_week_expands_one_diary_to_four_panels_without_new_events(monkeypatch: pytest.MonkeyPatch) -> None:
