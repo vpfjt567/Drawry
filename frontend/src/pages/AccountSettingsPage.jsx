@@ -5,18 +5,15 @@ import { getProviderAccessToken, signOut, supabase } from '../api/supabaseClient
 import { deleteMe, updateMe } from '../api/userApi.js';
 import {
   BirthYearField,
-  FontOptions,
   GenderField,
   isValidBirthYear,
   NicknameField,
-  ThemeOptions,
 } from '../components/account/AccountFields.jsx';
 import { useAlert, useConfirm } from '../components/AlertDialog.jsx';
 import { ChevronLeftIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
 import ChatbotButton from '../components/main/ChatbotButton.jsx';
 import useSiteNameCheck from '../hooks/useSiteNameCheck.js';
-import useStyleOptions from '../hooks/useStyleOptions.js';
 import { profileUpdated, selectEmail } from '../store/authSlice.js';
 
 const PROVIDERS = {
@@ -32,7 +29,7 @@ const readOnlyClass =
 /**
  * 계정 설정 (/mypage/settings) — 마이페이지 [계정 설정] 버튼
  * 계정 정보(보기만): 로그인 방식·이메일·가입일 (소셜 로그인이라 아이디 줄은 뺌)
- * 기본 정보(수정): 닉네임·태어난 해·성별 / 테마(수정): 일기 글씨체·그림체
+ * 기본 정보(수정): 닉네임·태어난 해·성별 (테마: 일기 글씨체·그림체 선택은 뺐다)
  * [변경 사항 저장] → PATCH /users/me (바꾼 값만 보냄) → 마이페이지로 이동 + "저장했어요" 알림창
  */
 export default function AccountSettingsPage() {
@@ -48,9 +45,6 @@ export default function AccountSettingsPage() {
   const nameCheck = useSiteNameCheck(siteName, profile?.site_name ?? null);
   const [birthYear, setBirthYear] = useState(profile?.birth_year ? String(profile.birth_year) : '');
   const [gender, setGender] = useState(profile?.gender ?? null);
-  const { fonts, themes, reloadFonts, reloadThemes } = useStyleOptions();
-  const [fontId, setFontId] = useState(profile?.font_id ?? null);
-  const [themeId, setThemeId] = useState(profile?.theme_id ?? null);
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
 
@@ -69,8 +63,6 @@ export default function AccountSettingsPage() {
   if (siteName.trim() !== (profile.site_name ?? '')) changes.site_name = siteName.trim();
   if (birthYear !== (profile.birth_year ? String(profile.birth_year) : '')) changes.birth_year = Number(birthYear);
   if (gender !== (profile.gender ?? null)) changes.gender = gender;
-  if (fontId !== (profile.font_id ?? null)) changes.font_id = fontId;
-  if (themeId !== (profile.theme_id ?? null)) changes.theme_id = themeId;
   const changed = Object.keys(changes).length > 0;
   const canSave = changed && nameCheck.status === 'available' && isValidBirthYear(birthYear) && gender && !saving;
 
@@ -180,20 +172,6 @@ export default function AccountSettingsPage() {
               <BirthYearField id="settings-year" value={birthYear} onChange={setBirthYear} />
               <GenderField value={gender} onChange={setGender} />
             </div>
-          </section>
-
-          <hr className="my-9 border-line sm:my-10" />
-
-          {/* 테마 */}
-          <section aria-labelledby="account-theme-title">
-            <h2 id="account-theme-title" className={sectionTitle}>
-              테마
-            </h2>
-            <h3 className="mt-5 text-[16px] font-bold text-ink sm:text-[18px]">일기 글씨체</h3>
-            <FontOptions className="mt-3" fonts={fonts} value={fontId} onChange={setFontId} onRetry={reloadFonts} />
-            <h3 className="mt-7 text-[16px] font-bold text-ink sm:text-[18px]">그림체</h3>
-            <ThemeOptions className="mt-3" themes={themes} value={themeId} onChange={setThemeId} onRetry={reloadThemes} />
-            <p className="mt-3 text-[14px] text-ink-soft sm:text-[15px]">바꾼 그림체는 앞으로 그릴 그림부터 적용돼요.</p>
           </section>
 
           <hr className="my-9 border-line sm:my-10" />

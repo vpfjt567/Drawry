@@ -9,21 +9,21 @@ import useMyDiaries from '../hooks/useMyDiaries.js';
 import { fetchDiaries, removeDiary } from '../store/diarySlice.js';
 import { addDays, isFuture, isValidDateKey, todayKey } from '../utils/date.js';
 
-/**
- * 일기 쓰기 (/diary/new?date=YYYY-MM-DD)
- * - 날짜가 없거나 잘못됐거나 미래면 → 오늘로
- * - 그 날짜에 이미 일기가 있으면 → 그 일기 수정 화면으로 (날짜당 1개)
- */
+/** 일기 작성과 수정 화면. */
 export default function DiaryWritePage() {
   const dispatch = useDispatch();
   const location = useLocation();
   const navigate = useNavigate();
   const showAlert = useAlert();
   const confirm = useConfirm();
+  const { diaryId } = useParams();
+  const isEdit = Boolean(diaryId);
   const [searchParams] = useSearchParams();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
   const requested = searchParams.get('date');
-  const requestedDraft = diaries.find((diary) => diary.date === requested && diary.status === 'draft');
+  const requestedDraft = isEdit
+    ? null
+    : diaries.find((diary) => diary.date === requested && diary.status === 'draft');
   const [acceptedDraftId, setAcceptedDraftId] = useState(location.state?.resumedDraftId ?? null);
   const [discardedDraftId, setDiscardedDraftId] = useState(location.state?.discardedDraftId ?? null);
   const [draftPromptLoading, setDraftPromptLoading] = useState(false);
@@ -33,11 +33,15 @@ export default function DiaryWritePage() {
       (acceptedDraftId === requestedDraft.id || location.state?.resumedDraftId === requestedDraft.id),
   );
 
-  // Refresh on entry so drafts saved earlier in this SPA session are available to resume.
+  // Refresh the list on entry so an earlier draft in this SPA session is available.
   useEffect(() => {
-    if (isValidDateKey(requested) && !isFuture(requested)) dispatch(fetchDiaries());
-  }, [dispatch, requested]);
+    if (!isEdit && isValidDateKey(requested) && !isFuture(requested)) {
+      dispatch(fetchDiaries());
+    }
+  }, [dispatch, isEdit, requested]);
 
+  // Direct URL entry still asks before showing an existing draft. Click entry points
+  // handle this prompt before navigating and pass resumedDraftId in location state.
   useEffect(() => {
     if (!loaded || !requestedDraft || acceptedDraftId === requestedDraft.id || discardedDraftId === requestedDraft.id) return;
     if (location.state?.resumedDraftId === requestedDraft.id) {
@@ -61,20 +65,30 @@ export default function DiaryWritePage() {
           await dispatch(removeDiary(requestedDraft.id)).unwrap();
           setDiscardedDraftId(requestedDraft.id);
         }
-      } catch (error) {
+      } catch (deleteError) {
         promptingDraftId.current = null;
-        showAlert({ title: '초안을 처리하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });
+        showAlert({ title: '초안을 처리하지 못했어요', message: deleteError?.message || '잠시 후 다시 시도해 주세요.' });
         navigate('/', { replace: true });
       } finally {
         setDraftPromptLoading(false);
       }
     })();
-  }, [loaded, requestedDraft, acceptedDraftId, discardedDraftId, location.state?.resumedDraftId, confirm, dispatch, showAlert, navigate]);
+  }, [
+    loaded,
+    requestedDraft,
+    acceptedDraftId,
+    discardedDraftId,
+    location.state?.resumedDraftId,
+    confirm,
+    dispatch,
+    showAlert,
+    navigate,
+  ]);
 
-  if (!isValidDateKey(requested) || isFuture(requested)) {
+  if (!isEdit && (!isValidDateKey(requested) || isFuture(requested))) {
     return <Navigate to={`/diary/new?date=${todayKey()}`} replace />;
   }
-  // 목록을 받아야 그 날짜에 일기가 있는지 알 수 있다
+
   if (!loaded) {
     return (
       <MainLayout>
@@ -82,7 +96,8 @@ export default function DiaryWritePage() {
       </MainLayout>
     );
   }
-  if (draftPromptLoading || (requestedDraft && acceptedDraftId !== requestedDraft.id && discardedDraftId !== requestedDraft.id)) {
+
+  if (!isEdit && (draftPromptLoading || (requestedDraft && !canResumeRequestedDraft && discardedDraftId !== requestedDraft.id))) {
     return (
       <MainLayout>
         <div role="status" className="mx-auto max-w-[560px] rounded-[24px] border border-line bg-card px-6 py-12 text-center text-[16px] text-ink-soft">
@@ -91,7 +106,18 @@ export default function DiaryWritePage() {
       </MainLayout>
     );
   }
-  // completed 일기가 있는 날짜에는 새 원고를 만들 수 없지만, draft는 이어서 작성할 수 있다.
+
+  if (isEdit) {
+    const diary = diaries.find((item) => item.id === diaryId);
+    if (!diary) return <Navigate to="/" replace />;
+    return (
+      <MainLayout>
+        <DiaryEditor key={diary.id} date={diary.date} diary={diary} />
+      </MainLayout>
+    );
+  }
+
+  // A draft can be resumed; completed diaries still reserve their date.
   const occupiedDates = new Set(diaries.filter((diary) => diary.status !== 'draft').map((diary) => diary.date));
   let availableDate = requested;
   for (let attempt = 0; occupiedDates.has(availableDate) && attempt <= diaries.length; attempt += 1) {
@@ -101,7 +127,6 @@ export default function DiaryWritePage() {
 
   return (
     <MainLayout>
-      {/* 날짜별 key: 기존 draft를 불러오고 날짜를 바꾸면 해당 날짜 원고로 전환한다 */}
       <DiaryEditor
         key={requestedDraft?.id ?? requested}
         date={requested}
@@ -109,32 +134,6 @@ export default function DiaryWritePage() {
         initialContent={canResumeRequestedDraft ? requestedDraft.content : location.state?.draftContent ?? ''}
         initialVisibility={canResumeRequestedDraft ? requestedDraft.visibility : undefined}
       />
-    </MainLayout>
-  );
-}
-
-/**
- * 일기 수정 (/diary/:diaryId/edit)
- * 그림이 생성된 뒤의 쓰기 화면과 같은 상태로 시작한다. 없는 일기면 메인으로.
- */
-export function DiaryEditPage() {
-  const { diaryId } = useParams();
-  const { diaries, status, error, loaded, retry } = useMyDiaries();
-  const diary = diaries.find((item) => item.id === diaryId);
-
-  if (!loaded) {
-    return (
-      <MainLayout>
-        <DiaryLoadState status={status} error={error} onRetry={retry} />
-      </MainLayout>
-    );
-  }
-  if (!diary) return <Navigate to="/" replace />;
-
-  return (
-    <MainLayout>
-      {/* key = 일기 id: 다른 일기로 옮기면 입력 칸을 그 일기 내용으로 새로 채운다 */}
-      <DiaryEditor key={diary.id} date={diary.date} diary={diary} />
     </MainLayout>
   );
 }

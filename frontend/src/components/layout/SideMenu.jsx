@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { NavLink, useMatch } from 'react-router-dom';
+import { NavLink, useLocation, useMatch } from 'react-router-dom';
+import { listFriendRequests } from '../../api/friendApi.js';
 import { signOut } from '../../api/supabaseClient.js';
 import { selectDisplayName, selectEmail } from '../../store/authSlice.js';
 import { useAlert } from '../AlertDialog.jsx';
 import FriendAddModal from '../friend/FriendAddModal.jsx';
+import RequestBadge from '../friend/RequestBadge.jsx';
 import { LogoutIcon, UserIcon, UserPlusIcon } from '../icons.jsx';
 
 // 모바일·태블릿(1024px 미만): 하단 고정 바의 탭(아이콘 위, 글자 아래) / 1024px 이상: 오른쪽 메뉴의 한 줄
@@ -19,6 +21,7 @@ export default function SideMenu() {
   const onFriendPage = Boolean(useMatch('/friends/:friendId'));
   const [signingOut, setSigningOut] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
+  const [requestCount, setRequestCount] = useReceivedRequestCount(friendOpen);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -62,9 +65,16 @@ export default function SideMenu() {
               className={itemClass}
               aria-haspopup="dialog"
               onClick={() => setFriendOpen(true)}
+              aria-label={requestCount > 0 ? `친구 추가, 받은 친구 요청 ${requestCount}개` : undefined}
             >
-              <UserPlusIcon />
+              {/* 모바일·태블릿 하단 바: 아이콘 오른쪽 위에 숫자 */}
+              <span className="relative">
+                <UserPlusIcon />
+                {requestCount > 0 && <RequestBadge count={requestCount} className="absolute -top-1 left-2.5 inline-flex lg:hidden" />}
+              </span>
               친구 추가
+              {/* 1024px 이상 오른쪽 메뉴: 글자 옆에 숫자 */}
+              {requestCount > 0 && <RequestBadge count={requestCount} className="hidden lg:-ml-1.5 lg:inline-flex" />}
             </button>
           </li>
           <li>
@@ -88,7 +98,39 @@ export default function SideMenu() {
           </li>
         </ul>
       </nav>
-      <FriendAddModal open={friendOpen} onClose={() => setFriendOpen(false)} />
+      <FriendAddModal
+        open={friendOpen}
+        onClose={() => setFriendOpen(false)}
+        requestCount={requestCount}
+        onRequestCountChange={setRequestCount}
+      />
     </aside>
   );
+}
+
+/**
+ * 받은 친구 요청 수 (GET /friends/requests?type=received, 대기 중인 요청만 옴).
+ * 팝업 안에서 수락·거절하면 팝업이 setCount로 바로 고친다.
+ * 실시간 알림 API가 없어서 이럴 때 다시 센다: 처음, 페이지를 옮길 때, 브라우저 창으로 돌아올 때, 친구 추가 팝업을 닫을 때(수락·거절 반영)
+ */
+function useReceivedRequestCount(modalOpen) {
+  const { pathname } = useLocation();
+  const [count, setCount] = useState(0);
+
+  const refresh = useCallback(() => {
+    listFriendRequests('received')
+      .then((items) => setCount(items.length))
+      .catch((error) => console.error('[Drewary] 받은 친구 요청 수 조회 실패', error)); // 실패하면 이전 숫자 유지
+  }, []);
+
+  useEffect(() => {
+    if (!modalOpen) refresh();
+  }, [pathname, modalOpen, refresh]);
+
+  useEffect(() => {
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [refresh]);
+
+  return [count, setCount];
 }

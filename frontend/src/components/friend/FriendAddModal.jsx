@@ -10,6 +10,7 @@ import {
 } from '../../api/friendApi.js';
 import { useAlert } from '../AlertDialog.jsx';
 import { CheckIcon, CloseIcon, SearchIcon } from '../icons.jsx';
+import RequestBadge from './RequestBadge.jsx';
 
 const TABS = [
   { id: 'search', label: '친구 찾기' },
@@ -29,7 +30,7 @@ const textButton =
  * [친구 찾기] 드루어리 닉네임(site_name, 한글 2~10자)을 정확히 입력해 검색 → 친구 추가 / 요청됨 / 친구
  * [친구 요청] 받은 요청(거절·수락), 보낸 요청(요청 취소)
  */
-export default function FriendAddModal({ open, onClose }) {
+export default function FriendAddModal({ open, onClose, requestCount = 0, onRequestCountChange }) {
   const dialogRef = useRef(null);
   const [tab, setTab] = useState('search');
 
@@ -86,12 +87,17 @@ export default function FriendAddModal({ open, onClose }) {
                   id={`friend-tab-${item.id}`}
                   aria-selected={selected}
                   aria-controls={`friend-panel-${item.id}`}
+                  aria-label={item.id === 'requests' && requestCount > 0 ? `${item.label}, 받은 요청 ${requestCount}개` : undefined}
                   onClick={() => setTab(item.id)}
                   className={`-mb-px h-14 border-b-2 text-[18px] transition focus-visible:outline-2 focus-visible:outline-brown sm:text-[19px] ${
                     selected ? 'border-brown font-bold text-ink' : 'border-transparent text-ink-soft hover:text-ink'
                   }`}
                 >
                   {item.label}
+                  {/* 받은 친구 요청 수 (오른쪽 메뉴 '친구 추가' 옆 숫자와 같은 모양) */}
+                  {item.id === 'requests' && requestCount > 0 && (
+                    <RequestBadge count={requestCount} className="ml-1.5 inline-flex align-[3px]" />
+                  )}
                 </button>
               );
             })}
@@ -103,7 +109,7 @@ export default function FriendAddModal({ open, onClose }) {
             aria-labelledby={`friend-tab-${tab}`}
             className="min-h-[360px] pt-7"
           >
-            {tab === 'search' ? <SearchPanel onGoRequests={() => setTab('requests')} /> : <RequestsPanel />}
+            {tab === 'search' ? <SearchPanel onGoRequests={() => setTab('requests')} /> : <RequestsPanel onReceivedCountChange={onRequestCountChange} />}
           </div>
         </div>
       )}
@@ -268,7 +274,7 @@ function SearchAction({ user, sending, onAdd, onGoRequests }) {
 }
 
 /* ------------------------------------------------------------------ 친구 요청 */
-function RequestsPanel() {
+function RequestsPanel({ onReceivedCountChange }) {
   const showAlert = useAlert();
   const [state, setState] = useState({ status: 'loading', received: [], sent: [] }); // loading | done | error
   const [busyId, setBusyId] = useState(null); // 처리 중인 friendshipId
@@ -278,6 +284,7 @@ function RequestsPanel() {
     try {
       const [received, sent] = await Promise.all([listFriendRequests('received'), listFriendRequests('sent')]);
       setState({ status: 'done', received, sent });
+      onReceivedCountChange?.(received.length); // 탭·메뉴 숫자도 최신 목록에 맞춤
     } catch (error) {
       console.error('[Drewary] 친구 요청 목록 실패', error);
       setState((prev) => ({ ...prev, status: 'error' }));
@@ -297,6 +304,8 @@ function RequestsPanel() {
         ...prev,
         [list]: prev[list].filter((item) => item.friendshipId !== request.friendshipId),
       }));
+      // 받은 요청을 수락·거절하면 탭·메뉴 숫자도 바로 하나 줄인다
+      if (list === 'received') onReceivedCountChange?.((count) => Math.max(0, count - 1));
     } catch (error) {
       console.error(`[Drewary] ${failTitle}`, error);
       showAlert({ title: failTitle, message: error.message });
