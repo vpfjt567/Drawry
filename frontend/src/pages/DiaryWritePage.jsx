@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAlert, useConfirm } from '../components/AlertDialog.jsx';
 import DiaryEditor from '../components/diary/DiaryEditor.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
@@ -16,14 +16,11 @@ export default function DiaryWritePage() {
   const navigate = useNavigate();
   const showAlert = useAlert();
   const confirm = useConfirm();
-  const { diaryId } = useParams();
-  const isEdit = Boolean(diaryId);
   const [searchParams] = useSearchParams();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
   const requested = searchParams.get('date');
-  const requestedDraft = isEdit
-    ? null
-    : diaries.find((diary) => diary.date === requested && diary.status === 'draft');
+  const requestedDraft = diaries.find((diary) => diary.date === requested && diary.status === 'draft');
+  const requestedDiary = diaries.find((diary) => diary.date === requested && diary.status === 'completed');
   const [acceptedDraftId, setAcceptedDraftId] = useState(location.state?.resumedDraftId ?? null);
   const [discardedDraftId, setDiscardedDraftId] = useState(location.state?.discardedDraftId ?? null);
   const [draftPromptLoading, setDraftPromptLoading] = useState(false);
@@ -35,10 +32,10 @@ export default function DiaryWritePage() {
 
   // Refresh the list on entry so an earlier draft in this SPA session is available.
   useEffect(() => {
-    if (!isEdit && isValidDateKey(requested) && !isFuture(requested)) {
+    if (isValidDateKey(requested) && !isFuture(requested)) {
       dispatch(fetchDiaries());
     }
-  }, [dispatch, isEdit, requested]);
+  }, [dispatch, requested]);
 
   // Direct URL entry still asks before showing an existing draft. Click entry points
   // handle this prompt before navigating and pass resumedDraftId in location state.
@@ -85,7 +82,7 @@ export default function DiaryWritePage() {
     navigate,
   ]);
 
-  if (!isEdit && (!isValidDateKey(requested) || isFuture(requested))) {
+  if (!isValidDateKey(requested) || isFuture(requested)) {
     return <Navigate to={`/diary/new?date=${todayKey()}`} replace />;
   }
 
@@ -97,7 +94,7 @@ export default function DiaryWritePage() {
     );
   }
 
-  if (!isEdit && (draftPromptLoading || (requestedDraft && !canResumeRequestedDraft && discardedDraftId !== requestedDraft.id))) {
+  if (draftPromptLoading || (requestedDraft && !canResumeRequestedDraft && discardedDraftId !== requestedDraft.id)) {
     return (
       <MainLayout>
         <div role="status" className="mx-auto max-w-[560px] rounded-[24px] border border-line bg-card px-6 py-12 text-center text-[16px] text-ink-soft">
@@ -107,12 +104,10 @@ export default function DiaryWritePage() {
     );
   }
 
-  if (isEdit) {
-    const diary = diaries.find((item) => item.id === diaryId);
-    if (!diary) return <Navigate to="/" replace />;
+  if (requestedDiary) {
     return (
       <MainLayout>
-        <DiaryEditor key={diary.id} date={diary.date} diary={diary} />
+        <DiaryEditor key={requestedDiary.id} date={requestedDiary.date} diary={requestedDiary} />
       </MainLayout>
     );
   }

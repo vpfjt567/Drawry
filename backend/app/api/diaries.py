@@ -313,14 +313,84 @@ def update_diary(
     user: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> DiaryResponse:
-    """본문·테마·공개 범위 수정. 날짜는 바꿀 수 없다."""
+    """본문·글꼴·공개 범위와 필요하면 그림을 수정한다. 날짜는 바꿀 수 없다."""
     diary = diary_service.get_my_diary(db, user.id, diary_id)
-    diary = diary_service.update_diary(db, diary, body)
+    previous_img_url = diary.img_url
+    draft = None
+    uploaded_path: str | None = None
+    image_url: str | None = None
+
+    if body.image_preview_id:
+        draft = diary_draft_service.get_image_draft(
+            body.image_preview_id,
+            user.id,
+            body.content if body.content is not None else diary.content,
+        )
+
+    try:
+        if draft is not None:
+            if draft.image_data_uri:
+                stored = upload_image_data_uri(
+                    draft.image_data_uri,
+                    object_path_prefix=f"diaries/{user.id}/{diary.id}",
+                )
+                uploaded_path = stored.storage_path
+                image_url = stored.image_url
+                img_url = stored.storage_path
+            else:
+                img_url = draft.image_url
+                image_url = draft.image_url
+        else:
+            img_url = None
+
+        diary = diary_service.update_diary(
+            db,
+            diary,
+            body,
+            img_url=img_url,
+            image_draft=draft,
+        )
+    except StorageError as error:
+        db.rollback()
+        if uploaded_path:
+            try:
+                delete_storage_object(uploaded_path)
+            except StorageError as cleanup_error:
+                logger.error("일기 수정 이미지 업로드 실패 후 정리 실패: error=%s", type(cleanup_error).__name__)
+        if draft is not None:
+            try:
+                diary_draft_service.refund_image_draft_usage(db, draft)
+            except Exception:
+                logger.exception("일기 수정 이미지 생성 횟수 환불 실패: diary_id=%s", diary.id)
+        raise AppError("IMAGE_STORAGE_FAILED", str(error), status_code=502) from error
+    except Exception:
+        db.rollback()
+        if uploaded_path:
+            try:
+                delete_storage_object(uploaded_path)
+            except StorageError as cleanup_error:
+                logger.error("일기 수정 실패 후 이미지 정리 실패: error=%s", type(cleanup_error).__name__)
+        if draft is not None:
+            try:
+                diary_draft_service.refund_image_draft_usage(db, draft)
+            except Exception:
+                logger.exception("일기 수정 이미지 생성 횟수 환불 실패: diary_id=%s", diary.id)
+        raise
+
+    if draft is not None:
+        diary_draft_service.mark_image_draft_saved(body.image_preview_id, user.id)
+        if previous_img_url and previous_img_url != diary.img_url and not previous_img_url.startswith(("http://", "https://", "data:")):
+            try:
+                delete_storage_object(previous_img_url)
+            except StorageError as cleanup_error:
+                logger.error("새 그림 저장 후 이전 이미지 정리 실패: error=%s", type(cleanup_error).__name__)
+
     analysis = db.scalar(
         select(DiaryAnalysisResult).where(DiaryAnalysisResult.diary_id == diary.id)
     )
     return _diary_response(
         diary,
+        image_url=image_url,
         ai_review=(analysis.analyzed_data or {}).get("ai_review") if analysis else None,
     )
 

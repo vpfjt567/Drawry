@@ -35,8 +35,6 @@ export default function App() {
           <Route path="/friends/:friendId" element={<FriendProfilePage />} />
           <Route path="/friends/:friendId/diaries/:diaryId" element={<FriendDiaryDetailPage />} />
           <Route path="/diary/:diaryId" element={<DiaryDetailPage />} />
-          {/* 쓰기·수정은 같은 페이지 함수. key가 달라서 쓰기 ↔ 수정으로 옮기면 새로 시작 */}
-          <Route path="/diary/:diaryId/edit" element={<DiaryWritePage key="edit" />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

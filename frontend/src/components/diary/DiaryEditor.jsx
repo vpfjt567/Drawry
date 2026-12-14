@@ -11,7 +11,6 @@ import {
 import { listFonts } from '../../api/fontApi.js';
 import useReturnTo from '../../hooks/useReturnTo.js';
 import useOpenDiaryDraft from '../../hooks/useOpenDiaryDraft.js';
-import { mockGenerateDiaryImage } from '../../mocks/mainMock.js';
 import { IMAGE_QUOTA_ALERT, saveDiary } from '../../store/diarySlice.js';
 import { useAlert, useConfirm } from '../AlertDialog.jsx';
 import { ChevronLeftIcon, PencilIcon } from '../icons.jsx';
@@ -78,7 +77,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   }, []);
 
   useEffect(() => {
-    if (isEdit) return undefined;
     let active = true;
     getDiaryImageUsage()
       .then((usage) => {
@@ -90,10 +88,9 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     return () => {
       active = false;
     };
-  }, [isEdit]);
+  }, []);
 
   useEffect(() => {
-    if (isEdit) return undefined;
     let active = true;
     setThemesLoading(true);
     listDiaryThemes()
@@ -102,8 +99,8 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
         setThemes(items);
         setSelectedThemeId((current) => {
           if (themeSelectionTouchedRef.current) return current;
-          if (items.some((item) => item.id === profileThemeId)) return profileThemeId;
           if (items.some((item) => item.id === current)) return current;
+          if (items.some((item) => item.id === profileThemeId)) return profileThemeId;
           return items[0]?.id ?? null;
         });
         setThemesError(null);
@@ -117,11 +114,10 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     return () => {
       active = false;
     };
-  }, [isEdit, profileThemeId, themesRetryKey]);
+  }, [profileThemeId, themesRetryKey]);
 
   // 글씨체 목록: 기본 선택은 내 프로필 글씨체, 없으면 첫 번째(고운바탕)
   useEffect(() => {
-    if (isEdit) return undefined;
     let active = true;
     setFonts({ status: 'loading', items: [] });
     listFonts()
@@ -137,7 +133,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     return () => {
       active = false;
     };
-  }, [isEdit, fontsRetryKey]);
+  }, [fontsRetryKey]);
 
   useEffect(() => {
     if (isEdit || themeSelectionTouchedRef.current || profileThemeId == null) return;
@@ -175,44 +171,36 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
 
   async function handleGenerate() {
     if (generating || !validate()) return;
-    if (!isEdit) {
-      if (!selectedThemeId) {
-        showAlert({
-          title: '그림 테마를 불러오지 못했어요',
-          message: themesError || '테마 설정을 확인한 뒤 다시 시도해 주세요.',
-        });
+    if (!selectedThemeId) {
+      showAlert({
+        title: '그림 테마를 불러오지 못했어요',
+        message: themesError || '테마 설정을 확인한 뒤 다시 시도해 주세요.',
+      });
+      return;
+    }
+    try {
+      const usage = remainingGenerations === null ? await getDiaryImageUsage() : null;
+      const remaining = usage?.remaining ?? remainingGenerations;
+      if (usage) setRemainingGenerations(usage.remaining);
+      if (remaining <= 0) {
+        showAlert(IMAGE_QUOTA_ALERT);
         return;
       }
-      try {
-        const usage = remainingGenerations === null ? await getDiaryImageUsage() : null;
-        const remaining = usage?.remaining ?? remainingGenerations;
-        if (usage) setRemainingGenerations(usage.remaining);
-        if (remaining <= 0) {
-          showAlert(IMAGE_QUOTA_ALERT);
-          return;
-        }
-      } catch (error) {
-        showAlert({ title: '횟수를 확인하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });
-        return;
-      }
+    } catch (error) {
+      showAlert({ title: '횟수를 확인하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });
+      return;
     }
     setGenerating(true);
     try {
-      if (isEdit) {
-        // 기존 수정 화면은 이번 일기 작성 기능 범위에서 바꾸지 않는다.
-        const url = await mockGenerateDiaryImage({ date, title: title.trim(), content: content.trim() });
-        if (mountedRef.current) setImageUrl(url);
-      } else {
-        const previousPreviewId = imagePreviewId;
-        const preview = await createDiaryImagePreview(content.trim(), selectedThemeId);
-        if (mountedRef.current) {
-          setImagePreviewId(preview.preview_id);
-          setImageUrl(preview.image_data_uri || preview.image_url);
-          setRemainingGenerations(preview.remaining);
-        }
-        if (previousPreviewId) {
-          deleteDiaryImagePreview(previousPreviewId).catch(() => {});
-        }
+      const previousPreviewId = imagePreviewId;
+      const preview = await createDiaryImagePreview(content.trim(), selectedThemeId);
+      if (mountedRef.current) {
+        setImagePreviewId(preview.preview_id);
+        setImageUrl(preview.image_data_uri || preview.image_url);
+        setRemainingGenerations(preview.remaining);
+      }
+      if (previousPreviewId) {
+        deleteDiaryImagePreview(previousPreviewId).catch(() => {});
       }
     } catch (error) {
       console.error('[Drewary] 그림 생성 실패', error);
@@ -245,11 +233,9 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       navigate(back.returnTo); // 연 화면으로 (메인이면 방금 저장한 일기가 선택된 채로 보인다)
     } catch (error) {
       console.error('[Drewary] 일기 저장 실패', error);
-      if (!isEdit) {
-        getDiaryImageUsage()
-          .then((usage) => setRemainingGenerations(usage.remaining))
-          .catch(() => {});
-      }
+      getDiaryImageUsage()
+        .then((usage) => setRemainingGenerations(usage.remaining))
+        .catch(() => {});
       showAlert(
         error?.code === 'DIARY_ALREADY_EXISTS'
           ? { title: '이미 일기가 있어요', message: '이 날짜에는 이미 일기를 썼어요. 한 날짜에는 일기를 1개만 쓸 수 있어요.' }
@@ -299,7 +285,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       return;
     }
     if (existing && isEdit) {
-      navigate(`/diary/${existing.id}/edit`, { state: back.state });
+      navigate(`/diary/new?date=${key}`, { state: back.state });
       return;
     }
     if (existing) {
@@ -399,10 +385,10 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           value={content}
           onChange={(event) => {
             const nextContent = event.target.value;
-            if (!isEdit && imagePreviewId && nextContent.trim() !== content.trim()) {
+            if (imagePreviewId && nextContent.trim() !== content.trim()) {
               deleteDiaryImagePreview(imagePreviewId).catch(() => {});
               setImagePreviewId(null);
-              setImageUrl(null);
+              setImageUrl(isEdit ? diary.imageUrl : null);
             }
             setContent(nextContent);
           }}
@@ -418,10 +404,8 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
         <span id="diary-content-count" className="sr-only">
           최대 {CONTENT_MAX}자까지 쓸 수 있어요.
         </span>
-        {!isEdit && (
-          <>
-            {/* 일기 글씨체·그림체 선택 버튼 (./DiaryStyleOptions.jsx) */}
-            <div role="group" aria-labelledby="diary-font-title" className="mt-8">
+        {/* 일기 글씨체·그림체 선택 버튼 (./DiaryStyleOptions.jsx) */}
+        <div role="group" aria-labelledby="diary-font-title" className="mt-8">
               <p id="diary-font-title" className="text-[15px] font-semibold text-ink">
                 일기 글씨체
               </p>
@@ -434,8 +418,8 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
                 onRetry={() => setFontsRetryKey((key) => key + 1)}
                 disabled={generating || saving}
               />
-            </div>
-            <div role="group" aria-labelledby="diary-theme-title" className="mt-8">
+        </div>
+        <div role="group" aria-labelledby="diary-theme-title" className="mt-8">
               <p id="diary-theme-title" className="text-[15px] font-semibold text-ink">
                 그림체
               </p>
@@ -452,15 +436,13 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
                   if (imagePreviewId && themeId !== selectedThemeId) {
                     deleteDiaryImagePreview(imagePreviewId).catch(() => {});
                     setImagePreviewId(null);
-                    setImageUrl(null);
+                    setImageUrl(isEdit ? diary.imageUrl : null);
                   }
                 }}
                 onRetry={() => setThemesRetryKey((key) => key + 1)}
                 disabled={generating || saving}
               />
-            </div>
-          </>
-        )}
+        </div>
       </section>
 
       {!generated ? (

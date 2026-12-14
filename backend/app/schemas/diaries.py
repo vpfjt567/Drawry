@@ -50,6 +50,8 @@ class DiaryUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=TITLE_MAX_LENGTH)
     content: str | None = Field(default=None, min_length=1, max_length=CONTENT_MAX_LENGTH)
     visibility: bool | None = None
+    font_id: int | None = Field(default=None, ge=1)
+    image_preview_id: str | None = None
 
     @field_validator("content")
     @classmethod
