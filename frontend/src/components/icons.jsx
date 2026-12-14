@@ -133,3 +133,11 @@ export const ImageIcon = (props) => (
     <path d="m20.5 16-4.5-4.5L7 19.5" />
   </Icon>
 );
+
+/** 친구 수락 (사람 + 체크) */
+export const UserCheckIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="10" cy="8" r="3.5" />
+    <path d="M3.5 20c0-3.6 2.9-6 6.5-6 1.4 0 2.7.4 3.8 1M15 17.5l2 2 4-4.5" />
+  </Icon>
+);

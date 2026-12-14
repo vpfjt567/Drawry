@@ -55,6 +55,19 @@ dialog.app-dialog::backdrop {
   background: rgb(59 42 32 / 0.35);
 }
 
+/* 팝업(<dialog>) 내용이 화면보다 길 때 생기는 스크롤바: 브라우저 기본(굵은 회색) 대신 얇은 베이지색 (.thin-scrollbar와 같은 모양) */
+dialog.app-dialog {
+  scrollbar-width: thin;
+  scrollbar-color: #d6c7b3 transparent;
+}
+dialog.app-dialog::-webkit-scrollbar {
+  width: 6px;
+}
+dialog.app-dialog::-webkit-scrollbar-thumb {
+  background: #d6c7b3;
+  border-radius: 999px;
+}
+
 /* 한지 텍스처 배경 (1024px 타일 반복) */
 .hanji-bg {
   background-color: var(--color-paper);
