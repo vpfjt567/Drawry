@@ -31,18 +31,12 @@ function fromApiRequest(raw) {
 }
 
 /**
- * 닉네임으로 사용자 찾기 (정확히 일치).
- * 결과: { ...사용자, friendshipStatus: 'none' | 'pending_sent' | 'pending_received' | 'friends' | 'self' }
- * 없으면 null (백엔드 404 USER_NOT_FOUND)
+ * 닉네임 일부로 사용자 찾기 (2자 이상).
+ * 결과: 사용자 및 friendshipStatus 목록. 일치하는 사용자가 없으면 빈 배열.
  */
 export async function searchUserBySiteName(siteName) {
-  try {
-    const { data } = await client.get('/users/search', { params: { site_name: siteName.trim() } });
-    return { ...fromApiUser(data), friendshipStatus: data.friendship_status };
-  } catch (error) {
-    if (error.status === 404) return null;
-    throw error;
-  }
+  const { data } = await client.get('/users/search', { params: { site_name: siteName.trim() } });
+  return data.map((user) => ({ ...fromApiUser(user), friendshipStatus: user.friendship_status }));
 }
 
 /** 친구 요청 보내기 (상대 닉네임으로). 내 닉네임이 없으면 400 SITE_NAME_REQUIRED */

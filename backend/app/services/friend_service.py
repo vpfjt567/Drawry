@@ -75,13 +75,28 @@ def _ensure_friends(db: Session, me_id: uuid.UUID, other_id: uuid.UUID) -> None:
 
 
 # ---------------------------------------------------------------- 검색
-def search_by_site_name(db: Session, me: User, site_name: str) -> UserSearchResponse:
-    target = _find_active_user_by_site_name(db, site_name)
-    fs = None if target.id == me.id else _pair(db, me.id, target.id)
-    return UserSearchResponse(
-        **FriendUser.model_validate(target).model_dump(),
-        friendship_status=_status_for(me.id, target.id, fs),
-    )
+def search_by_site_name(db: Session, me: User, site_name: str) -> list[UserSearchResponse]:
+    """활성 사용자의 닉네임 중 검색어가 포함된 결과를 최대 20명까지 반환한다."""
+    keyword = normalize_site_name(site_name)
+    if len(keyword) < 2 or not is_valid_site_name(keyword):
+        return []
+
+    targets = db.scalars(
+        select(User)
+        .where(User.site_name.contains(keyword, autoescape=True), User.status == "active")
+        .order_by(User.site_name.asc())
+        .limit(20)
+    ).all()
+    results = []
+    for target in targets:
+        fs = None if target.id == me.id else _pair(db, me.id, target.id)
+        results.append(
+            UserSearchResponse(
+                **FriendUser.model_validate(target).model_dump(),
+                friendship_status=_status_for(me.id, target.id, fs),
+            )
+        )
+    return results
 
 
 # ---------------------------------------------------------------- 요청
