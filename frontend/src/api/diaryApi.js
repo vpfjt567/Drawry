@@ -18,6 +18,7 @@ export function fromApiDiary(raw) {
     title: raw.title ?? '',
     content: raw.content,
     visibility: raw.visibility,
+    status: raw.status ?? 'completed',
     imageUrl: raw.image_url ?? null,
     createdAt: toDateKey(new Date(raw.created_at)),
     comment: raw.ai_review ?? null,
@@ -47,6 +48,7 @@ export async function listDiaryCalendar(dateFrom, dateTo) {
     id: item.id,
     date: item.diary_date,
     title: item.title ?? '',
+    status: item.status ?? 'completed',
     imageUrl: item.image_url ?? null,
   }));
 }
@@ -65,6 +67,17 @@ export async function createDiary({ date, title, content, visibility, imagePrevi
     content,
     visibility, // true: 친구 공개, false: 비공개
     image_preview_id: imagePreviewId,
+  });
+  return fromApiDiary(data);
+}
+
+/** 작성 중인 일기를 임시 저장한다. */
+export async function saveDiaryDraft({ date, title, content, visibility }) {
+  const { data } = await client.put('/diaries/draft', {
+    diary_date: date,
+    title: title.trim() || null,
+    content,
+    visibility,
   });
   return fromApiDiary(data);
 }

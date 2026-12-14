@@ -15,6 +15,7 @@ from backend.app.core.database import get_db
 from backend.app.models.user import User
 from backend.app.schemas.diaries import (
     DiaryCreate,
+    DiaryDraftSave,
     DiaryCalendarItemResponse,
     DiaryCalendarResponse,
     DiaryImageStatusResponse,
@@ -24,6 +25,7 @@ from backend.app.schemas.diaries import (
 )
 from backend.app.core.errors import AppError
 from backend.app.models.diary_analysis import DiaryAnalysisResult
+from backend.app.models.diary import Diary
 from backend.app.services import diary_draft_service, diary_service
 from backend.app.services.storage_service import (
     StorageError,
@@ -49,6 +51,17 @@ class DiaryImagePreviewResponse(BaseModel):
     image_data_uri: str | None = None
     used_keywords: list[str]
     remaining: int
+
+
+@router.put("/draft", response_model=DiaryResponse)
+def save_diary_draft(
+    body: DiaryDraftSave,
+    user: User = Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+) -> DiaryResponse:
+    """작성 화면을 나갈 때 일기 원고를 draft 상태로 저장한다."""
+    diary = diary_service.save_diary_draft(db, user.id, body)
+    return DiaryResponse.model_validate(diary)
 
 
 def _diary_response(
@@ -107,7 +120,14 @@ def create_diary(
 ) -> DiaryResponse:
     """사용자가 저장을 누른 뒤에만 Storage와 DB에 일기·이미지를 보관한다."""
     draft = diary_draft_service.get_image_draft(body.image_preview_id, user.id, body.content)
-    diary_id = uuid4()
+    existing_draft = db.scalar(
+        select(Diary).where(
+            Diary.user_id == user.id,
+            Diary.diary_date == body.diary_date,
+            Diary.status == "draft",
+        )
+    )
+    diary_id = existing_draft.id if existing_draft is not None else uuid4()
     uploaded_path: str | None = None
     image_url: str | None = None
 
@@ -262,6 +282,7 @@ def list_diary_calendar(
                 id=row.id,
                 diary_date=row.diary_date,
                 title=row.title,
+                status=row.status,
                 image_url=image_urls_by_path.get(row.img_url),
             )
             for row in rows

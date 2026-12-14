@@ -6,13 +6,17 @@ import {
   deleteDiaryImagePreview,
   getDiaryImageUsage,
   listDiaryThemes,
+  saveDiaryDraft,
 } from '../../api/diaryApi.js';
+import { listFonts } from '../../api/fontApi.js';
 import useReturnTo from '../../hooks/useReturnTo.js';
+import useOpenDiaryDraft from '../../hooks/useOpenDiaryDraft.js';
 import { mockGenerateDiaryImage } from '../../mocks/mainMock.js';
 import { IMAGE_QUOTA_ALERT, saveDiary } from '../../store/diarySlice.js';
-import { useAlert } from '../AlertDialog.jsx';
+import { useAlert, useConfirm } from '../AlertDialog.jsx';
 import { ChevronLeftIcon, PencilIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
+import { FontOptions, ThemeOptions } from './DiaryStyleOptions.jsx';
 
 const TITLE_MAX = 30;
 
@@ -31,19 +35,22 @@ const primaryClass =
  * - 수정(diary 있음): 그림이 생성된 뒤의 화면 그대로 시작
  * - 오른쪽 위 날짜 선택: 일기 있는 날 → 그 일기 수정 / 없는 날 → 일기 쓰기
  */
-export default function DiaryEditor({ date, diary = null, initialContent = '' }) {
+export default function DiaryEditor({ date, diary = null, initialTitle = '', initialContent = '', initialVisibility }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const back = useReturnTo(); // 연 화면(메인·마이페이지)으로 돌아가기
+  const openDiaryDraft = useOpenDiaryDraft();
   const showAlert = useAlert();
+  const confirm = useConfirm();
   const diaries = useSelector((state) => state.diary.diaries);
   const profileThemeId = useSelector((state) => state.auth.profile?.theme_id ?? null);
+  const profileFontId = useSelector((state) => state.auth.profile?.font_id ?? null);
 
   const isEdit = Boolean(diary);
-  const [title, setTitle] = useState(diary?.title ?? '');
+  const [title, setTitle] = useState(diary?.title ?? initialTitle);
   const [content, setContent] = useState(diary?.content ?? initialContent);
   // 공개 여부 (백엔드 visibility). 시안 기준 새 일기는 스위치 꺼짐 = 친구 공개로 시작
-  const [visibility, setVisibility] = useState(diary?.visibility ?? true);
+  const [visibility, setVisibility] = useState(diary?.visibility ?? initialVisibility ?? true);
   const [imageUrl, setImageUrl] = useState(diary?.imageUrl ?? null);
   const [imagePreviewId, setImagePreviewId] = useState(null);
   const [remainingGenerations, setRemainingGenerations] = useState(null);
@@ -51,6 +58,12 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
   const [selectedThemeId, setSelectedThemeId] = useState(profileThemeId);
   const [themesLoading, setThemesLoading] = useState(false);
   const [themesError, setThemesError] = useState(null);
+  const [themesRetryKey, setThemesRetryKey] = useState(0);
+  // 일기 글씨체: 일기를 읽을 때(상세) 보일 글씨체. 쓰는 동안 내용 칸은 기본 글씨체(프리텐다드) 그대로.
+  // 일기마다 저장하는 API가 아직 없어 지금은 고르기만 되고 저장은 안 됨
+  const [fonts, setFonts] = useState({ status: 'loading', items: [] });
+  const [fontsRetryKey, setFontsRetryKey] = useState(0);
+  const [selectedFontId, setSelectedFontId] = useState(profileFontId);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -105,7 +118,27 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
     return () => {
       active = false;
     };
-  }, [isEdit, profileThemeId]);
+  }, [isEdit, profileThemeId, themesRetryKey]);
+
+  // 글씨체 목록: 기본 선택은 내 프로필 글씨체, 없으면 첫 번째(고운바탕)
+  useEffect(() => {
+    if (isEdit) return undefined;
+    let active = true;
+    setFonts({ status: 'loading', items: [] });
+    listFonts()
+      .then((items) => {
+        if (!active) return;
+        setFonts({ status: 'done', items });
+        setSelectedFontId((current) => (items.some((item) => item.id === current) ? current : (items[0]?.id ?? null)));
+      })
+      .catch((error) => {
+        console.error('[Drewary] 글씨체 목록 실패', error);
+        if (active) setFonts({ status: 'error', items: [] });
+      });
+    return () => {
+      active = false;
+    };
+  }, [isEdit, fontsRetryKey]);
 
   useEffect(() => {
     if (isEdit || themeSelectionTouchedRef.current || profileThemeId == null) return;
@@ -226,15 +259,45 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
     }
   }
 
-  function handleCancel() {
-    if (hasUnsavedDraft && !window.confirm('작성 중인 내용과 생성한 그림이 사라져요. 작성을 종료할까요?')) return;
+  async function handleCancel() {
+    if (isEdit) {
+      navigate(back.returnTo);
+      return;
+    }
+    if (saving || generating) return;
+    const hasDraftContent = Boolean(title.trim() || content.trim());
+    if (!hasDraftContent) {
+      if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
+      navigate('/');
+      return;
+    }
+    const shouldLeave = await confirm({
+      title: '작성하던 일기를 그만둘까요?',
+      message: '작성한 내용은 임시 저장됩니다.',
+      confirmLabel: '그만두기',
+      cancelLabel: '계속 작성',
+    });
+    if (!shouldLeave) return;
+    setSaving(true);
+    try {
+      await saveDiaryDraft({ date, title, content, visibility });
+    } catch (error) {
+      console.error('[Drewary] 일기 임시 저장 실패', error);
+      showAlert({ title: '임시 저장하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });
+      if (mountedRef.current) setSaving(false);
+      return;
+    }
     if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
-    navigate(back.returnTo);
+    navigate('/');
   }
 
   /** 날짜 변경: 일기 있는 날 → 수정, 없는 날 → 쓰기 */
   function handleDateChange(key) {
     const existing = diaries.find((item) => item.date === key);
+    if (existing?.status === 'draft') {
+      openDiaryDraft(existing, back.returnTo);
+      return;
+    }
     if (existing && isEdit) {
       navigate(`/diary/${existing.id}/edit`, { state: back.state });
       return;
@@ -356,33 +419,47 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
           최대 {CONTENT_MAX}자까지 쓸 수 있어요.
         </span>
         {!isEdit && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <label htmlFor="diary-theme" className="text-[14px] font-semibold text-ink">
-              그림 테마
-            </label>
-            <select
-              id="diary-theme"
-              value={selectedThemeId ?? ''}
-              onChange={(event) => {
-                themeSelectionTouchedRef.current = true;
-                setSelectedThemeId(Number(event.target.value) || null);
-                if (imagePreviewId) {
-                  deleteDiaryImagePreview(imagePreviewId).catch(() => {});
-                  setImagePreviewId(null);
-                  setImageUrl(null);
-                }
-              }}
-              disabled={themesLoading || themes.length === 0 || generating || saving}
-              className="h-10 min-w-40 rounded-lg border border-line bg-white px-3 text-[14px] text-dark focus:border-brown focus:outline-none focus:ring-1 focus:ring-brown disabled:opacity-60"
-            >
-              {themes.length === 0 && <option value="">{themesLoading ? '불러오는 중…' : '테마 없음'}</option>}
-              {themes.map((theme) => (
-                <option key={theme.id} value={theme.id}>
-                  {theme.img_type}
-                </option>
-              ))}
-            </select>
-          </div>
+          <>
+            {/* 일기 글씨체·그림체 선택 버튼 (./DiaryStyleOptions.jsx) */}
+            <div role="group" aria-labelledby="diary-font-title" className="mt-8">
+              <p id="diary-font-title" className="text-[15px] font-semibold text-ink">
+                일기 글씨체
+              </p>
+              <p className="mt-1 text-[13px] text-ink-soft">일기를 저장한 뒤 읽을 때 보이는 글씨체예요.</p>
+              <FontOptions
+                className="mt-3"
+                fonts={fonts}
+                value={selectedFontId}
+                onChange={setSelectedFontId}
+                onRetry={() => setFontsRetryKey((key) => key + 1)}
+                disabled={generating || saving}
+              />
+            </div>
+            <div role="group" aria-labelledby="diary-theme-title" className="mt-8">
+              <p id="diary-theme-title" className="text-[15px] font-semibold text-ink">
+                그림체
+              </p>
+              <ThemeOptions
+                className="mt-3"
+                themes={{
+                  status: themesLoading ? 'loading' : themesError ? 'error' : 'done',
+                  items: themes,
+                }}
+                value={selectedThemeId}
+                onChange={(themeId) => {
+                  themeSelectionTouchedRef.current = true;
+                  setSelectedThemeId(themeId);
+                  if (imagePreviewId && themeId !== selectedThemeId) {
+                    deleteDiaryImagePreview(imagePreviewId).catch(() => {});
+                    setImagePreviewId(null);
+                    setImageUrl(null);
+                  }
+                }}
+                onRetry={() => setThemesRetryKey((key) => key + 1)}
+                disabled={generating || saving}
+              />
+            </div>
+          </>
         )}
       </section>
 

@@ -214,7 +214,7 @@ def list_friend_diary_feed(db: Session, me: User, size: int = 20):
     return db.execute(
         select(Diary, User)
         .join(User, User.id == Diary.user_id)
-        .where(Diary.user_id.in_(friend_ids), Diary.visibility.is_(True))
+        .where(Diary.user_id.in_(friend_ids), Diary.visibility.is_(True), Diary.status == "completed")
         .order_by(Diary.created_at.desc())
         .limit(size)
     ).all()
@@ -231,7 +231,7 @@ def list_friend_diaries(
     size: int,
 ) -> tuple[list[Diary], int]:
     _ensure_friends(db, me.id, friend_id)
-    conditions = [Diary.user_id == friend_id, Diary.visibility.is_(True)]
+    conditions = [Diary.user_id == friend_id, Diary.visibility.is_(True), Diary.status == "completed"]
     if date_from is not None:
         conditions.append(Diary.diary_date >= date_from)
     if date_to is not None:
@@ -246,7 +246,12 @@ def list_friend_diaries(
 def get_friend_diary(db: Session, me: User, friend_id: uuid.UUID, diary_id: uuid.UUID) -> Diary:
     _ensure_friends(db, me.id, friend_id)
     diary = db.scalar(
-        select(Diary).where(Diary.id == diary_id, Diary.user_id == friend_id, Diary.visibility.is_(True))
+        select(Diary).where(
+            Diary.id == diary_id,
+            Diary.user_id == friend_id,
+            Diary.visibility.is_(True),
+            Diary.status == "completed",
+        )
     )
     if diary is None:
         raise AppError("DIARY_NOT_FOUND", "일기를 찾을 수 없습니다.", status_code=404)

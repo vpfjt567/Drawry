@@ -76,6 +76,7 @@ def diary_count(db: Session, user_id: uuid.UUID, start_date: date, end_date: dat
     return db.scalar(
         select(func.count()).select_from(Diary).where(
             Diary.user_id == user_id,
+            Diary.status == "completed",
             Diary.diary_date >= start_date,
             Diary.diary_date <= end_date,
         )
@@ -491,6 +492,27 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         user_id = job["user_id"]
         theme_id = job["theme_id"]
         start_date = job["start_date"]
+
+        end_date = job["end_date"]
+        diaries = db.scalars(
+            select(Diary)
+            .where(
+                Diary.user_id == user_id,
+                Diary.status == "completed",
+                Diary.diary_date >= start_date,
+                Diary.diary_date <= end_date,
+            )
+            .order_by(Diary.diary_date.asc(), Diary.created_at.asc())
+        ).all()
+        if not diaries:
+            raise ValueError("선택한 주차의 일기를 찾을 수 없습니다.")
+        analyses = db.scalars(
+            select(DiaryAnalysisResult).where(
+                DiaryAnalysisResult.diary_id.in_([diary.id for diary in diaries])
+            )
+        ).all()
+        analyses_by_diary = {analysis.diary_id: analysis for analysis in analyses}
+
         theme = db.get(Theme, theme_id)
         if theme is None or not (theme.type_style or "").strip():
             raise ValueError("생성 화면에서 선택한 테마를 찾을 수 없습니다.")
@@ -586,10 +608,9 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                 if attempt < MAX_QUALITY_GENERATIONS:
                     if not _set_stage(job_id, "retrying"):
                         return
-                else:
-                    final_warning = (
-                        "최대 3회 생성 후에도 품질 기준을 통과하지 못했습니다. "
-                        "마지막 이미지를 저장하며, 검증 실패 상태를 함께 반환합니다."
+                else:   
+                    raise ValueError(
+                        "최대 3회 생성 후에도 4컷 구성·감정·문자 금지·일기 내용 검증을 통과하지 못해 저장하지 않았습니다."
                     )
             if image_data_uri is None:
                 raise ValueError("검증할 생성 이미지가 없습니다.")
@@ -730,3 +751,4 @@ def save_completed_job(db: Session, user_id: uuid.UUID, job_id: uuid.UUID) -> di
     if old_path and old_path != saved_path:
         _cleanup_orphan(old_path, saved_path)
     return result
+

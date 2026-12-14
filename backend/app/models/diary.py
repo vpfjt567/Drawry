@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime
 
 from sqlalchemy import (
-    Boolean, Date, DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func,
+    Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -15,6 +15,7 @@ from backend.app.core.database import Base
 class Diary(Base):
     __tablename__ = "diaries"
     __table_args__ = (
+        CheckConstraint("status IN ('draft', 'completed')", name="ck_diaries_status"),
         # 하루 1개: 같은 사용자가 같은 날짜에 두 번 쓸 수 없다
         UniqueConstraint("user_id", "date", name="uq_diaries_user_date"),
         Index("ix_diaries_user_date", "user_id", "date"),
@@ -26,6 +27,10 @@ class Diary(Base):
     )
     title: Mapped[str | None] = mapped_column(String, nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)  # 사용자가 쓴 원문 그대로
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="completed", server_default="completed")
+    font_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("fonts.font_id", ondelete="SET NULL"), nullable=True
+    )
     visibility: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")  # 게시 여부
 
     img_url: Mapped[str | None] = mapped_column(Text, nullable=True)  # Storage 경로 (done일 때만)

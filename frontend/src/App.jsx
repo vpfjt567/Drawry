@@ -7,7 +7,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
 import DiaryDetailPage from './pages/DiaryDetailPage.jsx';
 import FriendDiaryDetailPage from './pages/FriendDiaryDetailPage.jsx';
-import DiaryWritePage, { DiaryEditPage } from './pages/DiaryWritePage.jsx';
+import DiaryWritePage from './pages/DiaryWritePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx';
 import FriendListPage from './pages/FriendListPage.jsx';
@@ -31,11 +31,12 @@ export default function App() {
           <Route path="/mypage" element={<MyPage />} />
           <Route path="/mypage/settings" element={<AccountSettingsPage />} />
           <Route path="/mypage/friends" element={<FriendListPage />} />
-          <Route path="/diary/new" element={<DiaryWritePage />} />
+          <Route path="/diary/new" element={<DiaryWritePage key="new" />} />
           <Route path="/friends/:friendId" element={<FriendProfilePage />} />
           <Route path="/friends/:friendId/diaries/:diaryId" element={<FriendDiaryDetailPage />} />
           <Route path="/diary/:diaryId" element={<DiaryDetailPage />} />
-          <Route path="/diary/:diaryId/edit" element={<DiaryEditPage />} />
+          {/* 쓰기·수정은 같은 페이지 함수. key가 달라서 쓰기 ↔ 수정으로 옮기면 새로 시작 */}
+          <Route path="/diary/:diaryId/edit" element={<DiaryWritePage key="edit" />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

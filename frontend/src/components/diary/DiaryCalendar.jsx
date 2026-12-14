@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { listDiaryCalendar } from '../../api/diaryApi.js';
 import { listFriendDiaries } from '../../api/friendApi.js';
 import { useCurrentPath } from '../../hooks/useReturnTo.js';
+import useOpenDiaryDraft from '../../hooks/useOpenDiaryDraft.js';
 import { groupDiariesByDate } from '../../store/diarySlice.js';
 import {
   addMonths,
@@ -37,6 +38,7 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main', frien
   const readOnly = Boolean(friendId);
   const navigate = useNavigate();
   const currentPath = useCurrentPath(); // 상세 화면에서 "뒤로"를 누르면 이 화면(메인·마이페이지)으로 돌아옴
+  const openDiaryDraft = useOpenDiaryDraft();
   const showAlert = useAlert();
   const { diaries: myDiaries, selectedDate } = useSelector((state) => state.diary);
   const diaries = readOnly ? EMPTY : myDiaries; // 친구 달력에는 내 일기를 섞지 않음
@@ -95,7 +97,8 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main', frien
       return;
     }
     const diary = diariesByDate[key]?.[0];
-    if (diary) navigate(`/diary/${diary.id}`, { state: { from: currentPath } });
+    if (diary?.status === 'draft') openDiaryDraft(diary, currentPath);
+    else if (diary) navigate(`/diary/${diary.id}`, { state: { from: currentPath } });
     else onWrite(key);
   }
 
@@ -206,7 +209,7 @@ function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
     );
   }
   const label = `${formatMonthDayWeekday(day.key)}${isToday ? ' (오늘)' : ''}${selected ? ' (선택됨)' : ''}, ${
-    diary ? `일기: ${diary.title || '제목 없음'}, 자세히 보기` : future ? '아직 쓸 수 없는 날' : '일기 없음, 일기 쓰기'
+    diary?.status === 'draft' ? `임시 저장된 일기: ${diary.title || '제목 없음'}, 이어 쓰기` : diary ? `일기: ${diary.title || '제목 없음'}, 자세히 보기` : future ? '아직 쓸 수 없는 날' : '일기 없음, 일기 쓰기'
   }`;
 
   let boxClass = 'border border-dashed border-dash hover:border-ink-soft'; // 지난날(일기 없음)

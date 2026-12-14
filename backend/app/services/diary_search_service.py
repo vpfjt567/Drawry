@@ -55,7 +55,7 @@ def search_diaries_by_emotion(
         "JOIN (SELECT MAX(a2.emotion_rate) AS max_rate "
         "FROM public.diaries_ai_analysis AS a2 "
         "JOIN public.diaries AS d2 ON d2.diary_id = a2.diary_id "
-        f"WHERE d2.user_id = :user_id AND ({' OR '.join(f'lower(a2.emotion) LIKE :term_{i}' for i in range(len(terms)))})"
+        f"WHERE d2.user_id = :user_id AND d2.status = 'completed' AND ({' OR '.join(f'lower(a2.emotion) LIKE :term_{i}' for i in range(len(terms)))})"
         ") AS max_rate ON TRUE"
         if strongest_only else ""
     )
@@ -69,7 +69,7 @@ def search_diaries_by_emotion(
             FROM public.diaries AS d
             JOIN public.diaries_ai_analysis AS a ON a.diary_id = d.diary_id
             {max_rate_join}
-            WHERE d.user_id = :user_id AND ({pattern_conditions})
+            WHERE d.user_id = :user_id AND d.status = 'completed' AND ({pattern_conditions})
             {strongest_clause}
             ORDER BY d.date DESC
             """
@@ -107,7 +107,7 @@ def search_diaries(
                 ON d.diary_id = de.diary_id
             LEFT JOIN public.diaries_ai_analysis AS a
                 ON a.diary_id = d.diary_id
-            WHERE d.user_id = :user_id
+            WHERE d.user_id = :user_id AND d.status = 'completed'
             ORDER BY distance ASC
             LIMIT :limit
             """

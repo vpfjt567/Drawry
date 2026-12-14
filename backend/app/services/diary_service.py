@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from backend.app.core.errors import AppError
 from backend.app.models.diary import Diary
 from backend.app.models.diary_analysis import DiaryAnalysisResult
-from backend.app.schemas.diaries import DiaryCreate, DiaryUpdate
+from backend.app.schemas.diaries import DiaryCreate, DiaryDraftSave, DiaryUpdate
 from backend.app.services import image_pipeline
 from backend.app.services.embedding_service import save_diary_embedding
 from backend.app.services.diary_draft_service import save_analysis
@@ -47,16 +47,21 @@ def create_diary(
 ) -> Diary:
     if body.diary_date > _today_kst():
         raise AppError("INVALID_DIARY_DATE", "미래 날짜의 일기는 쓸 수 없습니다.", status_code=400)
-    diary = Diary(
-        id=diary_id,
-        user_id=user_id,
-        diary_date=body.diary_date,
-        title=body.title,
-        content=body.content,
-        visibility=body.visibility,
-        img_url=img_url,
+    diary = db.scalar(
+        select(Diary).where(
+            Diary.user_id == user_id,
+            Diary.diary_date == body.diary_date,
+            Diary.status == "draft",
+        )
     )
-    db.add(diary)
+    if diary is None:
+        diary = Diary(id=diary_id, user_id=user_id, diary_date=body.diary_date)
+        db.add(diary)
+    diary.title = body.title
+    diary.content = body.content
+    diary.visibility = body.visibility
+    diary.img_url = img_url
+    diary.status = "completed"
 
     save_analysis(db, diary_id, image_draft)
 
@@ -79,6 +84,43 @@ def create_diary(
         db.rollback()
         logger.exception("일기 임베딩 저장 실패: diary_id=%s", diary_id)
 
+    db.refresh(diary)
+    return diary
+
+
+def save_diary_draft(db: Session, user_id: uuid.UUID, body: DiaryDraftSave) -> Diary:
+    """작성 화면을 나갈 때 원고를 날짜별 draft로 저장한다."""
+    if body.diary_date > _today_kst():
+        raise AppError("INVALID_DIARY_DATE", "미래 날짜의 일기는 쓸 수 없습니다.", status_code=400)
+
+    diary = db.scalar(
+        select(Diary).where(Diary.user_id == user_id, Diary.diary_date == body.diary_date)
+    )
+    if diary is not None and diary.status == "completed":
+        raise AppError("DIARY_ALREADY_EXISTS", "이 날짜에는 이미 일기가 있습니다.", status_code=409)
+    if diary is None:
+        diary = Diary(
+            id=uuid.uuid4(),
+            user_id=user_id,
+            diary_date=body.diary_date,
+            title=body.title,
+            content=body.content,
+            visibility=body.visibility,
+            img_url=None,
+            status="draft",
+        )
+        db.add(diary)
+    else:
+        diary.title = body.title
+        diary.content = body.content
+        diary.visibility = body.visibility
+        diary.status = "draft"
+        diary.updated_at = func.now()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise AppError("DIARY_ALREADY_EXISTS", "이 날짜의 일기를 저장하지 못했습니다. 다시 시도해 주세요.", status_code=409)
     db.refresh(diary)
     return diary
 
@@ -115,7 +157,7 @@ def list_my_diary_calendar(
 ):
     """달력에 표시할 기간의 최소 필드만 날짜순으로 조회한다."""
     return db.execute(
-        select(Diary.id, Diary.diary_date, Diary.title, Diary.img_url)
+        select(Diary.id, Diary.diary_date, Diary.title, Diary.status, Diary.img_url)
         .where(
             Diary.user_id == user_id,
             Diary.diary_date >= date_from,

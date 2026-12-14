@@ -265,6 +265,7 @@ def create_chat_response(
             select(Diary).where(
                 Diary.user_id == user_id,
                 Diary.diary_date == event_date,
+                Diary.status == "completed",
             )
         )
 
@@ -285,7 +286,7 @@ def create_chat_response(
     # 해당 날짜에 기록이 없으면 일기 작성 의사를 물을 수 있게 전달한다.
     diary_dates = db.scalars(
         select(Diary.diary_date)
-        .where(Diary.user_id == user_id)
+        .where(Diary.user_id == user_id, Diary.status == "completed")
         .order_by(Diary.diary_date.desc())
     ).all()
     diary_dates_text = ", ".join(day.isoformat() for day in diary_dates) or "없음"
@@ -386,6 +387,7 @@ def create_chat_response(
                 select(Diary).where(
                     Diary.user_id == user_id,
                     Diary.diary_date == event_date,
+                    Diary.status == "completed",
                 )
             )
 
