@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { toCssFontFamily } from '../../api/fontApi.js';
 import { ChevronLeftIcon, LockIcon } from '../icons.jsx';
 import { formatFullDate, fromDateKey, WEEKDAYS } from '../../utils/date.js';
 
@@ -15,6 +16,7 @@ export default function DiaryDetailContent({
 }) {
   const weekday = WEEKDAYS[fromDateKey(diary.date).getDay()];
   const isPrivate = diary.visibility === false;
+  const fontFamily = diary.fontFamily ? toCssFontFamily(diary.fontFamily) : null;
 
   return (
     <div className="mx-auto w-full max-w-[820px]">
@@ -39,7 +41,11 @@ export default function DiaryDetailContent({
         className="rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11"
       >
         <div className="flex items-start justify-between gap-4">
-          <h1 id="detail-title" className="min-w-0 break-keep font-serif text-[28px] font-bold leading-snug text-ink sm:text-[34px]">
+          <h1
+            id="detail-title"
+            style={fontFamily ? { fontFamily } : undefined}
+            className="min-w-0 break-keep font-serif text-[28px] font-bold leading-snug text-ink sm:text-[34px]"
+          >
             {diary.title || formatFullDate(diary.date)}
           </h1>
           {showPrivateStatus && isPrivate && (
@@ -50,7 +56,10 @@ export default function DiaryDetailContent({
           )}
         </div>
 
-        <p className="ruled-lines mt-6 whitespace-pre-wrap break-words font-serif text-[17px] text-dark sm:mt-8 sm:text-[19px]">
+        <p
+          style={fontFamily ? { fontFamily } : undefined}
+          className="ruled-lines mt-6 whitespace-pre-wrap break-words font-serif text-[17px] text-dark sm:mt-8 sm:text-[19px]"
+        >
           {diary.content}
         </p>
 

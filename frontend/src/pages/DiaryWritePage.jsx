@@ -133,6 +133,7 @@ export default function DiaryWritePage() {
         initialTitle={canResumeRequestedDraft ? requestedDraft.title : ''}
         initialContent={canResumeRequestedDraft ? requestedDraft.content : location.state?.draftContent ?? ''}
         initialVisibility={canResumeRequestedDraft ? requestedDraft.visibility : undefined}
+        initialFontId={canResumeRequestedDraft ? requestedDraft.fontId : undefined}
       />
     </MainLayout>
   );

@@ -35,7 +35,7 @@ const primaryClass =
  * - 수정(diary 있음): 그림이 생성된 뒤의 화면 그대로 시작
  * - 오른쪽 위 날짜 선택: 일기 있는 날 → 그 일기 수정 / 없는 날 → 일기 쓰기
  */
-export default function DiaryEditor({ date, diary = null, initialTitle = '', initialContent = '', initialVisibility }) {
+export default function DiaryEditor({ date, diary = null, initialTitle = '', initialContent = '', initialVisibility, initialFontId }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const back = useReturnTo(); // 연 화면(메인·마이페이지)으로 돌아가기
@@ -59,11 +59,10 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   const [themesLoading, setThemesLoading] = useState(false);
   const [themesError, setThemesError] = useState(null);
   const [themesRetryKey, setThemesRetryKey] = useState(0);
-  // 일기 글씨체: 일기를 읽을 때(상세) 보일 글씨체. 쓰는 동안 내용 칸은 기본 글씨체(프리텐다드) 그대로.
-  // 일기마다 저장하는 API가 아직 없어 지금은 고르기만 되고 저장은 안 됨
+  // 글씨체 선택은 저장된 일기 상세 화면에 적용한다.
   const [fonts, setFonts] = useState({ status: 'loading', items: [] });
   const [fontsRetryKey, setFontsRetryKey] = useState(0);
-  const [selectedFontId, setSelectedFontId] = useState(profileFontId);
+  const [selectedFontId, setSelectedFontId] = useState(diary?.fontId ?? initialFontId ?? profileFontId);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -240,6 +239,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           content: content.trim(),
           visibility,
           imagePreviewId,
+          fontId: selectedFontId,
         }),
       ).unwrap();
       navigate(back.returnTo); // 연 화면으로 (메인이면 방금 저장한 일기가 선택된 채로 보인다)
@@ -280,7 +280,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     if (!shouldLeave) return;
     setSaving(true);
     try {
-      await saveDiaryDraft({ date, title, content, visibility });
+      await saveDiaryDraft({ date, title, content, visibility, fontId: selectedFontId });
     } catch (error) {
       console.error('[Drewary] 일기 임시 저장 실패', error);
       showAlert({ title: '임시 저장하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });

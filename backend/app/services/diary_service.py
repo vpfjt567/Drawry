@@ -62,6 +62,7 @@ def create_diary(
     diary.visibility = body.visibility
     diary.img_url = img_url
     diary.status = "completed"
+    diary.font_id = body.font_id
 
     save_analysis(db, diary_id, image_draft)
 
@@ -108,6 +109,7 @@ def save_diary_draft(db: Session, user_id: uuid.UUID, body: DiaryDraftSave) -> D
             visibility=body.visibility,
             img_url=None,
             status="draft",
+            font_id=body.font_id,
         )
         db.add(diary)
     else:
@@ -115,6 +117,7 @@ def save_diary_draft(db: Session, user_id: uuid.UUID, body: DiaryDraftSave) -> D
         diary.content = body.content
         diary.visibility = body.visibility
         diary.status = "draft"
+        diary.font_id = body.font_id
         diary.updated_at = func.now()
     try:
         db.commit()

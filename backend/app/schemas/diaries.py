@@ -21,6 +21,7 @@ class DiaryCreate(BaseModel):
     content: str = Field(min_length=1, max_length=CONTENT_MAX_LENGTH)
     visibility: bool = False  # 게시 여부 (기본 비공개)
     image_preview_id: str
+    font_id: int | None = Field(default=None, ge=1)
 
     @field_validator("title")
     @classmethod
@@ -40,6 +41,7 @@ class DiaryDraftSave(BaseModel):
     title: str | None = Field(default=None, max_length=TITLE_MAX_LENGTH)
     content: str = Field(default="", max_length=CONTENT_MAX_LENGTH)
     visibility: bool = True
+    font_id: int | None = Field(default=None, ge=1)
 
 
 class DiaryUpdate(BaseModel):
@@ -71,6 +73,7 @@ class DiaryResponse(BaseModel):
     visibility: bool
     status: str = "completed"
     font_id: int | None = None
+    font_family: str | None = None
     img_url: str | None
     image_url: str | None = None
     ai_review: str | None = None
