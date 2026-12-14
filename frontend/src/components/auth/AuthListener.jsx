@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useDispatch } from 'react-redux';
-import { supabase } from '../api/supabaseClient.js';
-import { fetchMe, signedIn, signedOut } from '../store/authSlice.js';
+import { supabase } from '../../api/supabaseClient.js';
+import { fetchMe, signedIn, signedOut } from '../../store/authSlice.js';
 
 /**
  * Supabase 로그인 상태를 Redux에 반영한다. 화면에는 아무것도 그리지 않는다.

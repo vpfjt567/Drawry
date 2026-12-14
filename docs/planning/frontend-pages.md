@@ -72,14 +72,15 @@ frontend/
     │   ├── authSlice.js       # 로그인 상태, 내 프로필
     │   └── diarySlice.js      # 일기 목록, 선택한 날짜/일기 (달력 ↔ 슬라이드 연동)
     ├── components/
-    │   ├── AuthListener.jsx   # Supabase 로그인 상태 → Redux 반영
     │   ├── ScrollToTop.jsx    # 다른 화면으로 이동하면 맨 위로 (뒤로 가기는 제외)
-    │   ├── ProtectedRoute.jsx # 로그인 필요한 페이지 보호, 가입 설정 전이면 /onboarding 으로
-    │   ├── LoadingScreen.jsx  # 로딩 화면
+    │   ├── LoadingScreen.jsx  # 로딩 화면 (로그인 확인 중 등)
     │   ├── AlertDialog.jsx    # 알림창 (AlertProvider, useAlert)
     │   ├── icons.jsx          # 선 아이콘 모음
-    │   ├── SocialLoginButton.jsx # 카카오·네이버·구글 버튼
     │   ├── Footer.jsx         # 하단 푸터
+    │   ├── auth/              # 로그인 관련 (2026-12-14 components/ 바로 아래에서 옮김)
+    │   │   ├── AuthListener.jsx   # Supabase 로그인 상태 → Redux 반영
+    │   │   ├── ProtectedRoute.jsx # 로그인 필요한 페이지 보호, 가입 설정 전이면 /onboarding 으로
+    │   │   └── SocialLoginButton.jsx # 카카오·네이버·구글 버튼
     │   ├── layout/
     │   │   ├── MainLayout.jsx # 로고 + 본문 + 오른쪽 메뉴 + 푸터
     │   │   └── SideMenu.jsx   # 친구 추가 / 마이페이지 / 로그아웃 (친구 추가 옆에 받은 요청 수)
@@ -228,7 +229,7 @@ Tailwind v4 `@theme`으로 정의해 `text-ink`, `bg-card`, `font-serif`처럼 �
 
 ## 2. 로그인 페이지 (`/login`)
 
-파일: `src/pages/LoginPage.jsx`, `src/components/SocialLoginButton.jsx`, `src/components/Footer.jsx`
+파일: `src/pages/LoginPage.jsx`, `src/components/auth/SocialLoginButton.jsx`, `src/components/Footer.jsx`
 
 ### 2-1. 화면 구성 (시안 기준)
 

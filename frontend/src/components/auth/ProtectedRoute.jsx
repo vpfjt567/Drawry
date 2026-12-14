@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import LoadingScreen from './LoadingScreen.jsx';
+import LoadingScreen from '../LoadingScreen.jsx';
 
 /**
  * 로그인한 사용자만 들어갈 수 있는 페이지를 감싼다.

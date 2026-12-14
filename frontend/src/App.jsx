@@ -2,8 +2,8 @@
 import './App.css';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AlertProvider } from './components/AlertDialog.jsx';
-import AuthListener from './components/AuthListener.jsx';
-import ProtectedRoute from './components/ProtectedRoute.jsx';
+import AuthListener from './components/auth/AuthListener.jsx';
+import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
 import DiaryDetailPage from './pages/DiaryDetailPage.jsx';
 import FriendDiaryDetailPage from './pages/FriendDiaryDetailPage.jsx';

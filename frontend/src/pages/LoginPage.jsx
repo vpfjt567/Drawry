@@ -4,7 +4,7 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { signInWithProvider } from '../api/supabaseClient.js';
 import Footer from '../components/Footer.jsx';
 import LoadingScreen from '../components/LoadingScreen.jsx';
-import SocialLoginButton from '../components/SocialLoginButton.jsx';
+import SocialLoginButton from '../components/auth/SocialLoginButton.jsx';
 
 /**
  * 로그인 실패 후 돌아온 주소(?error=... 또는 #error=...)에서 오류 정보를 꺼낸다.
