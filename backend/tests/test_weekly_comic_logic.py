@@ -20,19 +20,20 @@ def _panel(index: int, *, keywords: list[str] | None = None) -> WeeklyComicAnaly
     return WeeklyComicAnalysisPanel(
         panel_number=index,
         event_date=date(2026, 12, index),
-        emotion="기쁨",
+        emotion="Joy",
         emotion_intensity=3,
-        keywords=keywords or ["공원"],
+        keywords=keywords or ["park"],
         characters=["diary_author_avatar"],
         location="unspecified",
-        action="Symbolically depict only these analyzed keywords: 공원.",
-        mood="기쁨 at intensity 3/5",
+        action="Show only the diary's documented park visit.",
+        mood="Warm and calm",
+        display_summary="공원에 다녀왔어요.",
     )
 
 
 def _analysis() -> WeeklyComicAnalysis:
     return WeeklyComicAnalysis(
-        summary="기쁨에서 평온함으로 이어지는 한 주",
+        summary="공원에 다녀온 한 주였어요.",
         panels=[_panel(index) for index in range(1, 5)],
         protagonist_description="A simple neutral avatar with the same outfit in every panel.",
     )
@@ -56,52 +57,47 @@ def test_future_week_is_rejected() -> None:
 
 
 def test_prompt_contains_four_panel_layout_theme_and_no_text_rules() -> None:
-    prompt = build_weekly_comic_prompt(_analysis(), "수채화", "Soft watercolor illustration")
+    prompt = build_weekly_comic_prompt(_analysis(), "Watercolor", "Soft watercolor illustration")
     assert "10:7" in prompt
-    assert "four equal panels, 2x2" in prompt
+    assert "four equal 2x2 panels" in prompt
     assert "1 TOP-LEFT" in prompt
     assert "4 BOTTOM-RIGHT" in prompt
-    assert "Style: 수채화" in prompt
-    assert "No text, dates" in prompt
-    assert "draw: Symbolically depict only these analyzed keywords" in prompt
+    assert "Style: Watercolor" in prompt
+    assert "No writing, numbers, bubbles" in prompt
+    assert "Show only the diary's documented park visit" in prompt
     assert "mood=" not in prompt and "characters=" not in prompt and "location=" not in prompt
     assert len(prompt) <= 2048
 
 
-def test_analysis_uses_only_dates_emotions_rates_and_keywords(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sparse_week_expands_one_diary_to_four_panels_without_new_events(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(weekly_comic_analyzer.settings, "use_mock_llm", True)
     start = date(2026, 11, 30)
-    rows = [
-        {
-            "date": start + timedelta(days=index),
-            "emotion": "기쁨" if index < 4 else "평온",
-            "emotion_rate": 2 + index % 3,
-            "keywords": [f"키워드{index}"],
-            # These unapproved fields must not flow into the scene JSON or image prompt.
-            "title": "비공개 제목",
-            "content": "비공개 일기 원문",
-            "daily_summary": "비공개 일기 요약",
-        }
-        for index in range(7)
-    ]
+    rows = [{
+        "date": start,
+        "ai_summary": "Ate ice cream with Hyungsung.",
+        "emotion": "Joy",
+        "emotion_rate": 4,
+        "keywords": ["ice cream", "Hyungsung"],
+    }]
 
     result = weekly_comic_analyzer.analyze_weekly_diaries(rows)
-    prompt = build_weekly_comic_prompt(result, "수채화", "Soft watercolor")
+    prompt = build_weekly_comic_prompt(result, "Watercolor", "Soft watercolor")
 
     assert len(result.panels) == 4
     assert [panel.panel_number for panel in result.panels] == [1, 2, 3, 4]
-    assert [panel.event_date for panel in result.panels] == [start, start + timedelta(days=1), start + timedelta(days=3), start + timedelta(days=5)]
-    assert all(f"키워드{index}" in prompt for index in range(7))
-    assert "비공개" not in prompt
-    assert all(panel.characters == ["diary_author_avatar"] for panel in result.panels)
+    assert [panel.event_date for panel in result.panels] == [start] * 4
+    assert prompt.count("Ate ice cream with Hyungsung") == 4
+    assert "party" not in prompt.lower()
+    assert all(panel.emotion == "Joy" and panel.emotion_intensity == 4 for panel in result.panels)
+    assert all(panel.keywords == ["ice cream", "Hyungsung"] for panel in result.panels)
 
 
 def test_scene_json_is_grounded_to_source_analysis() -> None:
     sources = [
-        {"date": "2026-12-01", "dates": ["2026-12-01"], "emotion": "기쁨", "emotion_intensity": 4, "keywords": ["공원"]},
-        {"date": "2026-12-02", "dates": ["2026-12-02"], "emotion": "평온", "emotion_intensity": 2, "keywords": ["책"]},
-        {"date": "2026-12-03", "dates": ["2026-12-03"], "emotion": "기대", "emotion_intensity": 3, "keywords": ["바다"]},
-        {"date": "2026-12-04", "dates": ["2026-12-04"], "emotion": "편안", "emotion_intensity": 3, "keywords": ["음악"]},
+        {"date": f"2026-12-0{index}", "dates": [f"2026-12-0{index}"], "diary_summaries": [
+            {"date": f"2026-12-0{index}", "summary": f"documented scene {index}", "emotion": f"Emotion {index}", "emotion_rate": index, "keywords": [f"keyword {index}"]}
+        ]}
+        for index in range(1, 5)
     ]
     hallucinated = WeeklyComicAnalysis(
         summary="검증 요약",
@@ -117,6 +113,7 @@ def test_scene_json_is_grounded_to_source_analysis() -> None:
                 location="파리",
                 action="새로운 사건",
                 mood="과장된 분위기",
+                display_summary="새로운 사건이 있었어요.",
             )
             for index in range(1, 5)
         ],
@@ -125,9 +122,9 @@ def test_scene_json_is_grounded_to_source_analysis() -> None:
     grounded = weekly_comic_analyzer._validate_and_ground_analysis(hallucinated, sources)
 
     assert [panel.event_date for panel in grounded.panels] == [date(2026, 12, index) for index in range(1, 5)]
-    assert [panel.emotion for panel in grounded.panels] == ["기쁨", "평온", "기대", "편안"]
-    assert [panel.keywords for panel in grounded.panels] == [["공원"], ["책"], ["바다"], ["음악"]]
-    assert all(panel.characters == ["diary_author_avatar"] for panel in grounded.panels)
+    assert [panel.emotion for panel in grounded.panels] == ["Emotion 1", "Emotion 2", "Emotion 3", "Emotion 4"]
+    assert [panel.keywords for panel in grounded.panels] == [["keyword 1"], ["keyword 2"], ["keyword 3"], ["keyword 4"]]
+    assert all(panel.characters == [] for panel in grounded.panels)
     assert all(panel.location == "unspecified" for panel in grounded.panels)
     assert all("새로운 사건" not in panel.action for panel in grounded.panels)
     assert "새로운 사건" not in grounded.summary

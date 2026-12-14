@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatDateRange, getWeekOfMonth } from '../../utils/date.js';
 import ComicModal from './ComicModal.jsx';
 
@@ -11,8 +11,20 @@ export default function ComicGrid({
   emptyMessage = '한 주 동안 일기를 쓰면 만화가 만들어져요.',
   onVisibilityChange,
   onDelete,
+  onRegenerate,
+  openComicId = null,
+  onModalOpened,
 }) {
   const [modalIndex, setModalIndex] = useState(null);
+
+  useEffect(() => {
+    if (!openComicId) return;
+    const index = comics.findIndex((comic) => comic.id === openComicId);
+    if (index >= 0) {
+      setModalIndex(index);
+      onModalOpened?.();
+    }
+  }, [openComicId, comics, onModalOpened]);
 
   if (comics.length === 0) {
     return (
@@ -50,6 +62,7 @@ export default function ComicGrid({
         onClose={() => setModalIndex(null)}
         onVisibilityChange={onVisibilityChange}
         onDelete={onDelete}
+        onRegenerate={onRegenerate ? (comic) => { setModalIndex(null); onRegenerate(comic); } : undefined}
       />
     </>
   );

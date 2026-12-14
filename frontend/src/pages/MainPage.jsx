@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
@@ -11,7 +12,7 @@ import FriendDiaryList from '../components/main/FriendDiaryList.jsx';
 import TodayComment from '../components/main/TodayComment.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
 import useWriteDiary from '../hooks/useWriteDiary.js';
-import { formatMonthDayWeekday, todayKey } from '../utils/date.js';
+import { formatMonthDayWeekday, startOfWeek, todayKey } from '../utils/date.js';
 
 const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
 
@@ -26,6 +27,22 @@ export default function MainPage() {
   const navigate = useNavigate();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
   const selectedDate = useSelector((state) => state.diary.selectedDate);
+  const [comicCreateOpen, setComicCreateOpen] = useState(false);
+  const diaryWeeks = useMemo(() => {
+    const weeks = new Map();
+    for (const diary of diaries) {
+      const monday = startOfWeek(diary.date);
+      const week = weeks.get(monday) || { count: 0, latestDate: diary.date };
+      week.count += 1;
+      if (diary.date > week.latestDate) week.latestDate = diary.date;
+      weeks.set(monday, week);
+    }
+    return [...weeks.entries()].sort(([a], [b]) => b.localeCompare(a));
+  }, [diaries]);
+  const selectedWeek = selectedDate ? diaryWeeks.find(([monday]) => monday === startOfWeek(selectedDate))?.[1] : null;
+  const latestWeek = diaryWeeks[0]?.[1] ?? null;
+  const comicDiaryCount = selectedWeek?.count ?? latestWeek?.count ?? 0;
+  const comicInitialDate = selectedWeek?.count ? selectedDate : latestWeek?.latestDate ?? selectedDate;
 
   // 일기 쓰기 (미래 날짜·이미 쓴 날·그림 생성 횟수 확인 후 이동)
   const { write: handleWrite, checking: checkingQuota } = useWriteDiary(diaries);
@@ -70,19 +87,37 @@ export default function MainPage() {
 
         {/* 한주 만화 */}
         <section aria-labelledby="comic-title" className="flex flex-col">
-          <div className="mb-5 flex h-12 items-center justify-between">
+          <div className="mb-5 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2">
             <h2 id="comic-title" className={sectionTitle}>
               한주 만화
             </h2>
             <button
               type="button"
+              onClick={() => setComicCreateOpen(true)}
+              disabled={comicDiaryCount === 0}
+              className="rounded-full bg-brown px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              한주만화 그리기
+            </button>
+            <p className="text-sm text-ink-soft">
+              {comicDiaryCount > 0
+                ? `${comicDiaryCount}개의 일기가 쌓였어요! 한주만화를 그려보세요!`
+                : '일기를 쓰면 한주만화를 그릴 수 있어요.'}
+            </p>
+            <button
+              type="button"
               onClick={() => navigate('/mypage?tab=comics')}
-              className="rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
+              className="ml-auto rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
             >
               전체 보기
             </button>
           </div>
-          <ComicSlider className="aspect-[10/7]" />
+          <ComicSlider
+            className="aspect-[10/7]"
+            createOpen={comicCreateOpen}
+            initialDate={comicInitialDate}
+            onCreateClose={() => setComicCreateOpen(false)}
+          />
         </section>
 
         {/* 친구의 일기 */}

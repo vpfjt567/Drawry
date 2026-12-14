@@ -35,6 +35,7 @@ function fromApiJob(raw) {
     sceneJson: raw.scene_json ?? null,
     finalPrompt: raw.final_prompt ?? null,
     finalWarning: raw.final_warning ?? null,
+    imageDataUri: raw.image_data_uri ?? null,
   };
 }
 
@@ -54,14 +55,40 @@ export async function getWeeklyComicWeek(date) {
   };
 }
 
-export async function createWeeklyComic(date) {
-  const { data } = await client.post('/weekly-comics/jobs', { week_date: date });
+export async function analyzeWeeklyComic(date) {
+  const { data } = await client.post('/weekly-comics/analysis', { week_date: date });
+  return {
+    startDate: data.start_date,
+    endDate: data.end_date,
+    diaryCount: data.diary_count,
+    analysis: data.analysis,
+    sourceDiaries: data.source_diaries ?? [],
+  };
+}
+
+export async function createWeeklyComic({ date, themeId, visibility, analysis, sourceDiaries }) {
+  const { data } = await client.post('/weekly-comics/jobs', {
+    week_date: date,
+    theme_id: themeId,
+    visibility,
+    analysis,
+    source_diaries: sourceDiaries,
+  });
   return fromApiJob(data);
 }
 
 export async function getWeeklyComicJob(jobId) {
   const { data } = await client.get(`/weekly-comics/jobs/${jobId}`);
   return fromApiJob(data);
+}
+
+export async function saveWeeklyComic(jobId) {
+  const { data } = await client.post(`/weekly-comics/jobs/${jobId}/save`);
+  return fromApiComic(data);
+}
+
+export async function cancelWeeklyComicJob(jobId) {
+  await client.delete(`/weekly-comics/jobs/${jobId}`);
 }
 
 export async function updateWeeklyComicVisibility(id, visibility) {

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { listWeeklyComics } from '../../api/weeklyComicApi.js';
 import { formatShortDate } from '../../utils/date.js';
 import ComicModal from '../comic/ComicModal.jsx';
+import WeeklyComicCreateModal from '../comic/WeeklyComicCreateModal.jsx';
 import Slider from './Slider.jsx';
 
 /** 한주 만화 슬라이드 (최신 주가 첫 번째). 만화를 누르면 한주 만화 팝업이 열린다 */
-export default function ComicSlider({ className = '' }) {
+export default function ComicSlider({ className = '', createOpen, initialDate, onCreateClose }) {
   const [comics, setComics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -87,6 +88,16 @@ export default function ComicSlider({ className = '' }) {
           // 팝업에서 본 주로 메인 슬라이드도 맞춘다
           if (modalIndex !== null) setIndex(modalIndex);
           setModalIndex(null);
+        }}
+      />
+      <WeeklyComicCreateModal
+        open={createOpen}
+        initialDate={initialDate}
+        onClose={onCreateClose}
+        onSaved={(comic) => {
+          setComics((items) => [comic, ...items.filter((item) => item.id !== comic.id && item.startDate !== comic.startDate)]);
+          onCreateClose();
+          setModalIndex(0);
         }}
       />
     </>
