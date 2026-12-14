@@ -210,8 +210,8 @@ def analyze_week_for_user(db: Session, user_id: uuid.UUID, reference_date: date)
     user = db.get(User, user_id)
     profile = {}
     if user:
-        if user.gender:
-            profile["gender"] = "female" if user.gender == "female" else "male"
+        if user.gender in {"male", "female"}:
+            profile["gender"] = user.gender
         if user.birth_year:
             profile["age"] = max(0, today_kst().year - user.birth_year)
     diary_ids = [diary.id for diary in diaries]
@@ -524,6 +524,9 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         if not diaries:
             raise ValueError("선택한 주차의 일기를 찾을 수 없습니다.")
 
+        db_user = db.get(User, user_id)
+        user_gender = db_user.gender if db_user and db_user.gender in {"male", "female"} else None
+
         analyses = db.scalars(
             select(DiaryAnalysisResult).where(
                 DiaryAnalysisResult.diary_id.in_([diary.id for diary in diaries])
@@ -561,7 +564,11 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         canonical_sources, english_theme_name, english_theme_style = translate_weekly_sources(
             db_diary_sources, theme.img_type or "", theme.type_style or "",
         )
-        analysis = ground_weekly_analysis(analysis, canonical_sources)
+        analysis = ground_weekly_analysis(
+            analysis,
+            canonical_sources,
+            user_gender=user_gender,
+        )
         job["source_diaries"] = canonical_sources
         _update_job(
             job_id,

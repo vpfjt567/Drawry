@@ -40,7 +40,9 @@ def review_weekly_comic_image(
                 "Theme consistency is page-level: tolerate modest panel-to-panel color and rendering differences, fail only for a visibly mixed style. "
                 "For protagonist consistency, tolerate small face, hair, clothing, or body-detail changes; fail only when a recurring person "
                 "clearly changes identity or an undocumented person is depicted as the diary's protagonist. If identity/appearance is unspecified, "
-                "do not guess or penalize it. Score structure and core-event fidelity most heavily; do not lower the score for harmless details. "
+                "do not guess or penalize it. If the expected protagonist description specifies male- or female-presenting, keep that gender "
+                "presentation stable across all panels; fail a clear sudden change, without inferring gender from appearance alone. "
+                "Score structure and core-event fidelity most heavily; do not lower the score for harmless details. "
                 "Set visible_text_or_dates=true for visible lettering, numbers, or dates. Return concise issues about material defects only, at most eight. "
                 "Do not suggest adding facts or changing the panel events."
             ),

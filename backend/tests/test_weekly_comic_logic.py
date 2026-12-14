@@ -73,8 +73,36 @@ def test_prompt_contains_four_panel_layout_theme_and_no_text_rules() -> None:
     assert "Style: Watercolor" in prompt
     assert "No writing, numbers, bubbles" in prompt
     assert "Show only the diary's documented park visit" in prompt
+    assert "Apply the selected theme identically across all four panels" in prompt
+    assert "Style: Watercolor; Soft watercolor illustration" in prompt
     assert "mood=" not in prompt and "characters=" not in prompt and "location=" not in prompt
     assert len(prompt) <= 2048
+
+
+@pytest.mark.parametrize(
+    ("gender", "expected_phrase"),
+    [
+        ("male", "male-presenting"),
+        ("female", "female-presenting"),
+        (None, "gender-neutral"),
+    ],
+)
+def test_database_gender_is_consistent_or_neutral_in_all_panels(
+    monkeypatch: pytest.MonkeyPatch,
+    gender: str | None,
+    expected_phrase: str,
+) -> None:
+    monkeypatch.setattr(weekly_comic_analyzer.settings, "use_mock_llm", True)
+    profile = {"gender": gender} if gender else {}
+    result = weekly_comic_analyzer.analyze_weekly_diaries(
+        [{"date": date(2026, 12, 1), "ai_summary": "Ate breakfast.", "emotion": "Calm"}],
+        profile,
+    )
+    prompt = build_weekly_comic_prompt(result, "Watercolor", "Soft watercolor")
+
+    assert expected_phrase in result.protagonist_description
+    assert "in every panel" in result.protagonist_description
+    assert prompt.count("Apply the selected theme identically across all four panels") == 1
 
 
 @pytest.mark.parametrize("length", [2047, 2048])
@@ -287,3 +315,5 @@ def test_quality_review_sends_image_and_expected_json(monkeypatch: pytest.Monkey
     assert "expected prompt" in content[0]["text"]
     assert "Allow ordinary background details" in captured["instructions"]
     assert "only if an unsupported event or person becomes central" in captured["instructions"]
+    assert "do not require every keyword" in captured["instructions"]
+    assert "keep that gender presentation stable across all panels" in captured["instructions"]

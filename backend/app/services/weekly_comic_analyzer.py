@@ -39,6 +39,8 @@ class _TranslationFidelity(BaseModel):
     names_and_relationships_preserved: bool
     negation_and_time_preserved: bool
     emotions_and_keywords_preserved: bool
+    theme_name_preserved: bool
+    theme_style_preserved: bool
     unsupported_facts: bool
     issues: list[str] = Field(default_factory=list, max_length=8)
 
@@ -167,7 +169,15 @@ def translate_weekly_sources(
                     "keywords_translation": translated_entry.keywords,
                 }
                 for original, translated_entry in zip(source_entries, translated.entries, strict=True)
-            ]
+            ],
+            "selected_theme_source": {
+                "name": theme_name.strip(),
+                "style": theme_style.strip(),
+            },
+            "selected_theme_translation": {
+                "name": translated.theme_name,
+                "style": translated.theme_style,
+            },
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -185,6 +195,8 @@ def translate_weekly_sources(
                 "Compare each English translation with its Korean source. Check exact event facts, named people, "
                 "relationships, actions, objects, food, places, causes, negation, and time/order. "
                 "Also verify each emotion and keyword keeps its meaning and remains linked to the same date. "
+                "Verify the translated theme name and visual style preserve the selected source theme, especially its medium, material, "
+                "line treatment, texture, and palette; do not replace it with another style. "
                 "A concise paraphrase that omits a fact is not faithful. Do not infer missing meaning. "
                 "Set unsupported_facts=true for any added or changed fact. Return concise issues."
             ),
@@ -205,6 +217,8 @@ def translate_weekly_sources(
         and fidelity.names_and_relationships_preserved
         and fidelity.negation_and_time_preserved
         and fidelity.emotions_and_keywords_preserved
+        and fidelity.theme_name_preserved
+        and fidelity.theme_style_preserved
         and not fidelity.unsupported_facts
     ):
         raise WeeklyComicAnalysisError("영어 번역에서 일기 사실이 누락되거나 변경되어 분석을 중단했습니다.")
@@ -233,7 +247,11 @@ def analyze_weekly_diaries(entries: list[dict], user_profile: dict | None = None
     groups = _four_chronological_groups(normalized)
     sources = [_group_source(group) for group in groups]
     if settings.use_mock_llm:
-        return _validate_and_ground_analysis(_mock_analysis(sources), sources)
+        return _validate_and_ground_analysis(
+            _mock_analysis(sources),
+            sources,
+            user_gender=(user_profile or {}).get("gender"),
+        )
 
     # 날짜별 요약은 사건의 근거, 감정·키워드는 시각화 단서로 전달한다.
     input_text = json.dumps(
@@ -270,7 +288,8 @@ instructions=(
     "- Use emotion, intensity and keywords only for visual expression; copy them from the selected diary. They cannot establish facts.\n"
     "- For each panel, write a distinct, concise Korean display_summary describing that panel's actual event; do not use a generic repeated sentence. Keep the weekly summary grounded too.\n"
     "- Keep image actions concise English. Return protagonist description in concise English.\n"
-    "- Use supplied gender and age only when present; do not guess missing profile details. Keep recurring people consistent.\n"
+    "- If the diary author appears, use the supplied gender consistently in all panels; if absent, keep the author gender-neutral. Never guess missing profile details.\n"
+    "- Keep documented recurring people consistent; do not invent appearance traits.\n"
     "- One landscape 10:7 page, four equal panels in a 2x2 grid, chronological order. No text, dates, numbers, logos, watermark, or speech/thought bubbles."
 ),
             input=input_text,
@@ -285,12 +304,17 @@ instructions=(
         analysis = WeeklyComicAnalysis.model_validate(response.output_parsed)
     except ValidationError as error:
         raise WeeklyComicAnalysisError("주간 장면 JSON 형식이 올바르지 않습니다.") from error
-    return _validate_and_ground_analysis(analysis, sources)
+    return _validate_and_ground_analysis(
+        analysis,
+        sources,
+        user_gender=(user_profile or {}).get("gender"),
+    )
 
 
 def _validate_and_ground_analysis(
     analysis: WeeklyComicAnalysis,
     sources: list[dict],
+    user_gender: str | None = None,
 ) -> WeeklyComicAnalysis:
     """날짜를 정확히 대조하고, 장면 사실과 분석 보조값을 원본 일기에서 고정한다."""
     entries_by_date = {
@@ -350,7 +374,11 @@ def _validate_and_ground_analysis(
             display_summary=display_summary[:180],
         ))
 
-    protagonist = "Show only people named in each panel's diary summary; use a simple consistent appearance without invented traits."
+    gender = user_gender if user_gender in {"male", "female"} else None
+    if gender:
+        protagonist = f"If shown, diary author is {gender}-presenting in every panel; no stereotypes or unsupported traits."
+    else:
+        protagonist = "If shown, diary author is gender-neutral in every panel; do not assign gender or add an unrecorded person."
     summary = analysis.summary.strip()[:300] or "이번 주 일기에 기록된 장면을 담았어요."
     return WeeklyComicAnalysis(summary=summary, panels=panels, protagonist_description=protagonist)
 
@@ -392,6 +420,7 @@ def _mock_analysis(sources: list[dict]) -> WeeklyComicAnalysis:
 def ground_weekly_analysis(
     analysis: WeeklyComicAnalysis,
     entries: list[dict],
+    user_gender: str | None = None,
 ) -> WeeklyComicAnalysis:
     """다시 조회한 DB 요약에 분석 결과를 맞추고 날짜·사실·보조값을 정규화한다."""
     normalized = _normalize_entries(entries)
@@ -399,4 +428,5 @@ def ground_weekly_analysis(
     return _validate_and_ground_analysis(
         analysis,
         [_group_source(group) for group in groups],
+        user_gender=user_gender,
     )

@@ -55,10 +55,10 @@ def build_weekly_comic_prompt(
             "10:7 landscape; four equal 2x2 panels, clear borders. "
             "Use diary facts only; add no people, actions, objects, food or places. "
             "Keep key event visible; avoid accidental cropping. "
+            f"Apply the selected theme identically across all four panels. Style: {theme_name}; {style}. "
             f"People consistent; no invented traits. {protagonist}. "
             "Emotion/keywords affect mood only. Source dates are context only; never draw dates. "
-            "No writing, numbers, bubbles, dates, logos or watermark. "
-            f"Style: {theme_name}; {style}.\r\n"
+            "No writing, numbers, bubbles, dates, logos or watermark.\r\n"
         )
         panel_prompts = []
         for panel, position in zip(analysis.panels, PANEL_POSITIONS, strict=True):
