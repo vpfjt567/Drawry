@@ -16,6 +16,7 @@ class WeeklyComicAnalysisPanel(BaseModel):
     location: str = Field(default="unspecified", max_length=120)
     action: str = Field(min_length=1, max_length=220)
     mood: str = Field(min_length=1, max_length=120)
+    display_summary: str = Field(min_length=1, max_length=180)
 
 
 class WeeklyComicAnalysis(BaseModel):
@@ -57,8 +58,24 @@ class WeeklyComicQualityReview(BaseModel):
         )
 
 
+class WeeklyComicAnalysisRequest(BaseModel):
+    week_date: date
+
+
+class WeeklyComicAnalysisResponse(BaseModel):
+    start_date: date
+    end_date: date
+    diary_count: int
+    analysis: WeeklyComicAnalysis
+    source_diaries: list[dict]
+
+
 class WeeklyComicRequest(BaseModel):
     week_date: date
+    theme_id: int = Field(ge=1)
+    visibility: bool
+    analysis: WeeklyComicAnalysis
+    source_diaries: list[dict] = Field(default_factory=list, max_length=7)
 
 
 class WeeklyComicVisibilityUpdate(BaseModel):
@@ -98,6 +115,7 @@ class WeeklyComicJobResponse(BaseModel):
     scene_json: WeeklyComicAnalysis | None = None
     final_prompt: str | None = None
     final_warning: str | None = None
+    image_data_uri: str | None = None
 
 
 class WeeklyComicWeekResponse(BaseModel):

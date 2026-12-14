@@ -10,7 +10,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../icons.jsx';
  * [심볼] 이번 주 이야기 / 요약
  * 몇째 주인지는 목요일이 속한 주를 기준으로 센다 (getWeekOfMonth).
  */
-export default function ComicModal({ comics, index, onIndexChange, onClose, onVisibilityChange, onDelete }) {
+export default function ComicModal({ comics, index, onIndexChange, onClose, onVisibilityChange, onDelete, onRegenerate }) {
   const dialogRef = useRef(null);
   const open = index !== null && Boolean(comics[index]);
   const comic = open ? comics[index] : null;
@@ -97,8 +97,17 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
             </div>
           </section>
 
-          {(onVisibilityChange || onDelete) && (
+          {(onVisibilityChange || onDelete || onRegenerate) && (
             <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+              {onRegenerate && (
+                <button
+                  type="button"
+                  onClick={() => onRegenerate(comic)}
+                  className="rounded-full border border-line bg-white px-4 py-2 text-sm text-ink transition hover:bg-slide"
+                >
+                  다시 그리기
+                </button>
+              )}
               {onVisibilityChange && (
                 <button
                   type="button"

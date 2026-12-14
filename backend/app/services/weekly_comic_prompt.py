@@ -14,6 +14,7 @@ def build_weekly_comic_prompt(
 ) -> str:
     theme_name = theme_name.strip()[:100]
     theme_style = theme_style.strip()[:350]
+    protagonist = analysis.protagonist_description.strip().rstrip(" .")
     if not theme_name or not theme_style:
         raise ValueError("DB에 저장된 테마 이름과 스타일이 필요합니다.")
     if len(analysis.panels) != 4:
@@ -26,16 +27,20 @@ def build_weekly_comic_prompt(
             "Landscape comic page, 10:7; four equal 2x2 panels in reading order, clear borders. "
             "Depict only each panel's documented diary event; do not invent or replace details. "
             "Show each depicted person fully head-to-toe, all limbs visible inside the panel, with safe margins. "
+            f"Protagonist: {protagonist}. "
             "Keep documented recurring people consistent; do not invent appearances. No writing, numbers, bubbles, logos, or watermark. "
             f"Style: {theme_name}; {style}.\r\n"
         )
         panel_prompts = []
         for panel, position in zip(analysis.panels, PANEL_POSITIONS, strict=True):
             action = panel.action.strip()
-            if any("\uac00" <= char <= "\ud7a3" for char in action):
+            visual_details = [action, panel.emotion, panel.mood, *panel.keywords]
+            if any(any("\uac00" <= char <= "\ud7a3" for char in value) for value in visual_details):
                 raise ValueError("이미지 생성 장면 프롬프트에 한국어가 포함되어 있습니다.")
+            keywords = ", ".join(panel.keywords[:8])
             panel_prompts.append(
-                f"{panel.panel_number} {position}: {action}."
+                f"{panel.panel_number} {position}: {action}. Emotion: {panel.emotion}, intensity {panel.emotion_intensity}/5; "
+                f"visual mood: {panel.mood}. Key details: {keywords}."
             )
         correction_text = ""
         if quality_corrections:
@@ -46,7 +51,7 @@ def build_weekly_comic_prompt(
             )
         return common + "\r\n".join(panel_prompts) + correction_text
 
-    if any("\uac00" <= char <= "\ud7a3" for char in theme_name + theme_style):
+    if any("\uac00" <= char <= "\ud7a3" for char in theme_name + theme_style + analysis.protagonist_description):
         raise ValueError("이미지 생성 테마 프롬프트에 한국어가 포함되어 있습니다.")
 
     # Source-grounded scene details stay intact; only style text is shortened to fit.

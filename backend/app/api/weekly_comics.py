@@ -11,6 +11,8 @@ from backend.app.core.database import get_db
 from backend.app.core.errors import AppError
 from backend.app.models.user import User
 from backend.app.schemas.weekly_comics import (
+    WeeklyComicAnalysisRequest,
+    WeeklyComicAnalysisResponse,
     WeeklyComicJobResponse,
     WeeklyComicListResponse,
     WeeklyComicRequest,
@@ -19,6 +21,7 @@ from backend.app.schemas.weekly_comics import (
     WeeklyComicWeekResponse,
 )
 from backend.app.services import weekly_comic_service as service
+from backend.app.services.weekly_comic_analyzer import WeeklyComicAnalysisError
 
 router = APIRouter(prefix="/weekly-comics", tags=["weekly-comics"])
 friend_router = APIRouter(prefix="/friends", tags=["weekly-comics"])
@@ -47,6 +50,27 @@ def read_week(
     return WeeklyComicWeekResponse(**result)
 
 
+@router.post("/analysis", response_model=WeeklyComicAnalysisResponse)
+def analyze_week(
+    body: WeeklyComicAnalysisRequest,
+    user: User = Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+) -> WeeklyComicAnalysisResponse:
+    try:
+        result = service.analyze_week_for_user(db, user.id, body.week_date)
+    except WeeklyComicAnalysisError as error:
+        code = "WEEKLY_COMIC_SUMMARY_MISSING" if "ai_summaries" in str(error) else "WEEKLY_COMIC_ANALYSIS_FAILED"
+        status_code = 422 if code == "WEEKLY_COMIC_SUMMARY_MISSING" else 502
+        raise AppError(code, str(error), status_code) from error
+    return WeeklyComicAnalysisResponse(
+        start_date=result["start_date"],
+        end_date=result["end_date"],
+        diary_count=result["diary_count"],
+        analysis=result["analysis"],
+        source_diaries=result["source_diaries"],
+    )
+
+
 @router.post("/jobs", response_model=WeeklyComicJobResponse, status_code=status.HTTP_202_ACCEPTED)
 def start_weekly_comic_job(
     body: WeeklyComicRequest,
@@ -54,10 +78,30 @@ def start_weekly_comic_job(
     user: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> WeeklyComicJobResponse:
-    job = service.create_or_resume_job(db, user, body.week_date)
+    job = service.create_or_resume_job(
+        db, user, body.week_date, body.theme_id, body.visibility, body.analysis, body.source_diaries,
+    )
     if job["status"] == "queued":
         background_tasks.add_task(service.run_weekly_comic_job, job["job_id"])
     return WeeklyComicJobResponse.model_validate(service._job_payload(job))
+
+
+@router.post("/jobs/{job_id}/save", response_model=WeeklyComicResponse)
+def save_weekly_comic_job(
+    job_id: uuid.UUID,
+    user: User = Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+) -> WeeklyComicResponse:
+    return WeeklyComicResponse(**service.save_completed_job(db, user.id, job_id))
+
+
+@router.delete("/jobs/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+def cancel_weekly_comic_job(
+    job_id: uuid.UUID,
+    user: User = Depends(get_current_db_user),
+) -> Response:
+    service.cancel_my_job(user.id, job_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/jobs/{job_id}", response_model=WeeklyComicJobResponse)
