@@ -1,7 +1,7 @@
-import { isLargeFont, toCssFontFamily } from '../../api/fontApi.js';
 import { SITE_NAME_MAX_LENGTH } from '../../api/friendApi.js';
 
 // 가입 설정(/onboarding)과 계정 설정(/mypage/settings)이 같이 쓰는 입력 칸·선택 버튼
+// 선택 버튼 모양(optionClass)은 일기 글씨체·그림체 버튼(components/diary/DiaryStyleOptions.jsx)도 같이 쓴다
 
 export const CURRENT_YEAR = new Date().getFullYear();
 
@@ -115,63 +115,5 @@ export function GenderField({ value, onChange }) {
         ))}
       </div>
     </fieldset>
-  );
-}
-
-/** 일기 글씨체 버튼들 (각 버튼은 그 글씨체로 보여 준다). fonts: useStyleOptions().fonts */
-export function FontOptions({ fonts, value, onChange, onRetry, className = 'mt-6' }) {
-  if (fonts.status === 'loading') return <p className={`${className} text-[15px] text-ink-soft`}>글씨체를 불러오는 중…</p>;
-  if (fonts.status === 'error') return <LoadError className={className} label="글씨체" onRetry={onRetry} />;
-  return (
-    <div className={`${className} grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4`}>
-      {fonts.items.map((font) => (
-        <button
-          key={font.id}
-          type="button"
-          aria-pressed={value === font.id}
-          onClick={() => onChange(font.id)}
-          style={{ fontFamily: toCssFontFamily(font.family) }}
-          className={`${optionClass(value === font.id)} ${isLargeFont(font.family) ? 'text-[24px]' : 'text-[17px]'} !font-normal`}
-        >
-          {font.name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** 그림체 버튼들. themes: useStyleOptions().themes */
-export function ThemeOptions({ themes, value, onChange, onRetry, className = 'mt-6' }) {
-  if (themes.status === 'loading') return <p className={`${className} text-[15px] text-ink-soft`}>그림체를 불러오는 중…</p>;
-  if (themes.status === 'error') return <LoadError className={className} label="그림체" onRetry={onRetry} />;
-  return (
-    <div className={`${className} grid grid-cols-3 gap-3 sm:grid-cols-5 sm:gap-4`}>
-      {themes.items.map((theme) => (
-        <button
-          key={theme.id}
-          type="button"
-          aria-pressed={value === theme.id}
-          onClick={() => onChange(theme.id)}
-          className={`${optionClass(value === theme.id)} text-[16px] sm:text-[17px]`}
-        >
-          {theme.img_type}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function LoadError({ label, onRetry, className }) {
-  return (
-    <div className={`${className} flex flex-wrap items-center gap-3`}>
-      <p className="text-[15px] text-accent">{label}를 불러오지 못했어요.</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="h-10 rounded-full border border-line bg-white px-4 text-[15px] text-ink hover:border-ink-soft"
-      >
-        다시 시도
-      </button>
-    </div>
   );
 }

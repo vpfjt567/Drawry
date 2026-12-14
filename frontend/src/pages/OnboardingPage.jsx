@@ -1,27 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { updateMe } from '../api/userApi.js';
 import {
   BirthYearField,
-  FontOptions,
   GenderField,
   isValidBirthYear,
   NicknameField,
-  ThemeOptions,
 } from '../components/account/AccountFields.jsx';
 import { useAlert } from '../components/AlertDialog.jsx';
 import Footer from '../components/Footer.jsx';
 import useSiteNameCheck from '../hooks/useSiteNameCheck.js';
-import useStyleOptions from '../hooks/useStyleOptions.js';
 import { profileUpdated } from '../store/authSlice.js';
-
-const DEFAULT_THEME_NAME = '수채화'; // 시안 기본 선택
 
 /**
  * 가입 설정 (/onboarding) — 소셜 로그인 후 처음 한 번.
- * 1 기본 정보(닉네임·태어난 해·성별) 2 일기 글씨체 3 그림체 → [Drewary 시작하기]
- * 저장: PATCH /users/me { site_name, birth_year, gender, theme_id, font_id, onboarding_completed: true }
+ * 1 기본 정보(닉네임·태어난 해·성별) → [Drewary 시작하기]
+ * 저장: PATCH /users/me { site_name, birth_year, gender, onboarding_completed: true }
+ * 일기 글씨체·그림체 선택은 뺐다 (그림체는 일기 쓰기 화면에서 고름, 글씨체도 나중에 일기 쓰기 화면에서 고를 예정)
+ * 주의: 기본 그림체(theme_id)를 저장하지 않아서, 백엔드가 바뀌기 전까지 새 사용자는 주간 만화 생성 시 테마 오류가 난다
  * 입력 칸·선택 버튼은 계정 설정 화면과 같이 쓴다 (components/account/AccountFields.jsx)
  */
 export default function OnboardingPage() {
@@ -34,23 +31,7 @@ export default function OnboardingPage() {
   const nameCheck = useSiteNameCheck(siteName);
   const [birthYear, setBirthYear] = useState(profile?.birth_year ? String(profile.birth_year) : '');
   const [gender, setGender] = useState(profile?.gender ?? null);
-  const { fonts, themes, reloadFonts, reloadThemes } = useStyleOptions();
-  const [fontId, setFontId] = useState(profile?.font_id ?? null);
-  const [themeId, setThemeId] = useState(profile?.theme_id ?? null);
   const [submitting, setSubmitting] = useState(false);
-
-  // 목록을 받으면 기본 선택: 글씨체는 첫 번째(고운바탕), 그림체는 수채화
-  useEffect(() => {
-    if (fonts.status !== 'done') return;
-    setFontId((current) => (fonts.items.some((item) => item.id === current) ? current : (fonts.items[0]?.id ?? null)));
-  }, [fonts]);
-  useEffect(() => {
-    if (themes.status !== 'done') return;
-    setThemeId((current) => {
-      if (themes.items.some((item) => item.id === current)) return current;
-      return (themes.items.find((item) => item.img_type === DEFAULT_THEME_NAME) ?? themes.items[0])?.id ?? null;
-    });
-  }, [themes]);
 
   // 이미 가입 설정을 마친 사용자는 메인으로
   if (profile?.onboarding_completed) return <Navigate to="/" replace />;
@@ -59,8 +40,6 @@ export default function OnboardingPage() {
     nameCheck.status === 'available' &&
     isValidBirthYear(birthYear) &&
     gender &&
-    fontId !== null &&
-    themeId !== null &&
     !submitting;
 
   async function handleSubmit(event) {
@@ -72,8 +51,6 @@ export default function OnboardingPage() {
         site_name: siteName.trim(),
         birth_year: Number(birthYear),
         gender,
-        theme_id: themeId,
-        font_id: fontId,
         onboarding_completed: true,
       });
       dispatch(profileUpdated(updated));
@@ -116,19 +93,6 @@ export default function OnboardingPage() {
             </div>
           </Section>
 
-          <hr className="my-10 border-line sm:my-[60px]" />
-
-          {/* 2 일기 글씨체 */}
-          <Section step={2} title="일기 글씨체" description="일기를 읽고 쓸 때 보이는 글씨체예요.">
-            <FontOptions fonts={fonts} value={fontId} onChange={setFontId} onRetry={reloadFonts} />
-          </Section>
-
-          <hr className="my-10 border-line sm:my-[60px]" />
-
-          {/* 3 그림체 */}
-          <Section step={3} title="그림체" description="일기 그림과 한 주 만화가 이 그림체로 그려져요.">
-            <ThemeOptions themes={themes} value={themeId} onChange={setThemeId} onRetry={reloadThemes} />
-          </Section>
 
           <button
             type="submit"
@@ -137,9 +101,6 @@ export default function OnboardingPage() {
           >
             {submitting ? '저장하는 중…' : 'Drewary 시작하기'}
           </button>
-          <p className="mt-6 text-center text-[14px] text-ink-soft sm:text-[16px]">
-            글씨체와 그림체는 마이페이지 › 계정 설정에서 언제든 바꿀 수 있어요.
-          </p>
         </form>
       </main>
 

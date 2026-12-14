@@ -60,7 +60,6 @@ frontend/
     │   └── diaryApi.js        # 일기: /diaries (나의 일기 목록·조회·저장·수정)
     ├── hooks/
     │   ├── useSiteNameCheck.js # 닉네임 형식·중복 확인 (가입 설정·계정 설정)
-    │   ├── useStyleOptions.js # 글씨체·그림체 목록
     │   ├── useMyDiaries.js    # 나의 일기 목록 (처음 쓰는 화면에서 한 번 불러옴)
     │   ├── useWriteDiary.js   # 일기 쓰기로 이동 (미래 날짜·이미 쓴 날·그림 생성 횟수 확인)
     │   └── useReturnTo.js     # 일기 화면에서 돌아갈 곳 (메인·마이페이지)
@@ -87,13 +86,14 @@ frontend/
     │   ├── diary/
     │   │   ├── DiaryEditor.jsx # 일기 쓰기·수정 본문 (제목·내용 → 그림 생성 → 저장)
     │   │   ├── DatePicker.jsx  # 날짜 선택 버튼 + 펼쳐지는 달력
+    │   │   ├── DiaryStyleOptions.jsx # 일기 글씨체·그림체 선택 버튼 (FontOptions·ThemeOptions)
     │   │   ├── DiaryCalendar.jsx # 일기 달력 (메인·마이페이지 공용, size="large"는 마이페이지)
     │   │   └── DiaryLoadState.jsx # 일기 목록 불러오는 중·실패 안내
     │   ├── comic/
     │   │   ├── ComicModal.jsx  # 한주 만화 팝업 (메인·마이페이지 공용)
     │   │   └── ComicGrid.jsx   # 한주 만화 모아 보기 (마이페이지 주간 만화 탭)
     │   ├── account/
-    │   │   └── AccountFields.jsx # 닉네임·태어난 해·성별·글씨체·그림체 입력 (가입 설정·계정 설정 공용)
+    │   │   └── AccountFields.jsx # 닉네임·태어난 해·성별 입력 (가입 설정·계정 설정 공용). 선택 버튼 모양 optionClass
     │   ├── profile/
     │   │   ├── ProfileCard.jsx # 마이페이지 프로필 카드 (나·친구 공용)
     │   │   └── ProfileTabs.jsx # 마이페이지 탭
@@ -123,13 +123,13 @@ frontend/
 | 경로 | 페이지 | 로그인 필요 | 비고 |
 |---|---|---|---|
 | `/login` | LoginPage | X | 이미 로그인했으면 `/`로 이동 |
-| `/onboarding` | OnboardingPage | O | 가입 설정 (닉네임·태어난 해·성별·일기 글씨체·그림체). 소셜 로그인 후 처음 한 번 |
+| `/onboarding` | OnboardingPage | O | 가입 설정 (닉네임·태어난 해·성별). 소셜 로그인 후 처음 한 번 |
 | `/` | MainPage | O | 메인 (나의 일기·달력·코멘트·한주 만화·친구의 일기) |
 | `/diary/new?date=YYYY-MM-DD` | DiaryWritePage | O | 일기 쓰기. 그 날짜에 일기가 있으면 수정 화면으로 이동 |
 | `/diary/:diaryId` | DiaryDetailPage | O | 일기 상세 (제목·본문·그림·오늘의 코멘트, 수정하기·삭제하기). 없는 일기면 `/`로 이동 |
 | `/diary/:diaryId/edit` | DiaryEditPage | O | 일기 수정. 없는 일기면 `/`로 이동 |
 | `/mypage` | MyPage | O | 나의 마이페이지 (`?tab=comics`: 주간 만화 탭) |
-| `/mypage/settings` | AccountSettingsPage | O | 계정 설정 (기본 정보·테마 수정) |
+| `/mypage/settings` | AccountSettingsPage | O | 계정 설정 (기본 정보 수정) |
 | `/mypage/friends` | FriendListPage | O | 친구 목록 (친구 삭제) |
 | `/friends/:friendId` | FriendProfilePage | O | 친구 마이페이지 (친구의 공개 일기 달력) |
 | 그 외 | - | - | `/`로 이동 |
@@ -278,10 +278,7 @@ Tailwind v4 `@theme`으로 정의해 `text-ink`, `bg-card`, `font-serif`처럼 �
 ┌ ① 기본 정보 ───────────────────────────────┐
 │ 닉네임 [홍길동                       3/10] │
 │ 태어난 해 [1999  년]  성별 [여성] [남성]   │
-│ ② 일기 글씨체  [고운바탕][프리텐다드][나눔펜][고운돋움] │
-│ ③ 그림체  [크레파스][수채화][파스텔][색연필][유화]      │
 │ [        Drewary 시작하기        ]          │
-│ 글씨체와 그림체는 마이페이지 › 계정 설정에서 … │
 └────────────────────────────────────────────┘
 ```
 
@@ -292,10 +289,10 @@ Tailwind v4 `@theme`으로 정의해 `text-ink`, `bg-card`, `font-serif`처럼 �
   - 형식이 맞으면 입력을 멈추고 0.4초 뒤 `GET /users/site-name/check?name=` → "사용할 수 있는 닉네임이에요."(초록) / 이미 사용 중이면 백엔드 메시지(붉은 글씨)
 - **태어난 해**: 숫자만 4자리, 1900~올해. 벗어나면 "1900~올해 사이로 입력해 주세요."
 - **성별**: 여성 `female` / 남성 `male`. 선택한 버튼은 진한 갈색
-- **일기 글씨체**: `GET /fonts` 목록(고운바탕·프리텐다드·나눔펜·고운돋움, 백엔드 0014에서 입력). 기본 선택은 첫 번째(고운바탕). 버튼 글자를 백엔드 `font_family` 글씨체로 보여 줌 (구글 폰트 Gowun Dodum, Nanum Pen Script 추가. `Pretendard`는 가변 글꼴 `Pretendard Variable`로 연결). 불러오지 못하면 "다시 시도"
-- **그림체**: `GET /themes` 목록. 기본 선택은 수채화(없으면 첫 번째). 불러오지 못하면 "다시 시도"
-- **Drewary 시작하기**: 닉네임 사용 가능 + 태어난 해 + 성별 + 글씨체 + 그림체가 모두 있어야 눌림
-  - `PATCH /users/me {site_name, birth_year, gender, theme_id, font_id, onboarding_completed: true}` 한 번에 저장 → 프로필 갱신 → 메인으로
+- **일기 글씨체·그림체 선택은 뺌** (2026-12-14). 그림체는 일기 쓰기 화면에서 고르고, 글씨체도 나중에 일기 쓰기 화면에서 고를 예정(일기마다 `font_id` 저장, 백엔드 필요). 버튼 아래 안내 문구 "글씨체와 그림체는 마이페이지 › 계정 설정에서 …"도 뺌
+  - ⚠ 기본 그림체(`theme_id`)를 저장하지 않아서, 새 사용자는 **주간 만화 생성 시 백엔드 오류**(`WEEKLY_COMIC_THEME_REQUIRED`, "기본 그림 테마를 먼저 선택해 주세요")가 남. 백엔드가 주간 만화 그림체를 따로 정하도록 바뀌어야 함
+- **Drewary 시작하기**: 닉네임 사용 가능 + 태어난 해 + 성별이 모두 있어야 눌림
+  - `PATCH /users/me {site_name, birth_year, gender, onboarding_completed: true}` 한 번에 저장 → 프로필 갱신 → 메인으로
   - 실패하면 알림창. 닉네임이 그사이 사용 중이 되면(409 `SITE_NAME_TAKEN`) 닉네임 아래에도 표시
 
 ---
@@ -473,7 +470,7 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 
 ## 4. 일기 쓰기·수정 (`/diary/new?date=`, `/diary/:diaryId/edit`)
 
-파일: `src/pages/DiaryWritePage.jsx`, `src/components/diary/DiaryEditor.jsx`, `src/components/diary/DatePicker.jsx`
+파일: `src/pages/DiaryWritePage.jsx`, `src/components/diary/DiaryEditor.jsx`, `src/components/diary/DatePicker.jsx`, `src/components/diary/DiaryStyleOptions.jsx`
 
 ### 4-1. 화면 구성 (시안 기준)
 
@@ -484,6 +481,8 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 │ 내용                                             │
 │ [퇴근길에 올해 첫눈이 내렸다. …                ] │
 │                                        134 / 1000│
+│ 일기 글씨체  [고운바탕][프리텐다드][나눔펜][고운돋움] │
+│ 그림체  [크레파스][수채화][파스텔][색연필][유화]      │
 └──────────────────────────────────────────────────┘
 그림 생성 전:                              취소  [✎ 생성하기]
 그림 생성 후:                                   [✎ 다시 생성하기]
@@ -496,6 +495,15 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - 로고(`/img/logo-main.png`), 한지 배경(`/img/hanji-texture.png`), 오른쪽 메뉴, 푸터는 메인과 같은 `MainLayout`
 - 본문 최대 너비 820px(다른 페이지와 같게), 가운데 정렬. 제목 50자, 내용 1000자까지 (글자 수는 제목·내용 모두 입력 칸 아래 오른쪽에 표시)
 - 일기 수정은 **그림 생성 후 화면과 같은 상태**로 시작 (제목·내용·그림이 채워져 있고, 머리 제목만 "일기 수정")
+
+### 4-1-2. 일기 글씨체·그림체 (새 일기 쓰기에서만, 2026-12-14)
+
+- 가입 설정·계정 설정에서 뺀 선택 버튼을 일기 쓰기 카드의 내용 아래로 옮김 (`FontOptions`·`ThemeOptions`, `src/components/diary/DiaryStyleOptions.jsx`로 분리. 버튼 모양은 `AccountFields.jsx`의 `optionClass`를 같이 씀. 목록 불러오기 훅 `useStyleOptions.js`는 삭제하고 일기 쓰기 화면에서 직접 불러옴). 예전 "그림 테마" 드롭다운(select)을 대신함
+- **일기 글씨체**: `GET /fonts`. 기본 선택은 내 프로필 `font_id`, 없으면 첫 번째(고운바탕). 안내 문구 "일기를 저장한 뒤 읽을 때 보이는 글씨체예요." **쓰는 동안 내용 입력 칸은 기본 글씨체(프리텐다드) 그대로**, 고른 글씨체는 상세에서 읽을 때 쓸 예정
+  - ⚠ 일기마다 글씨체를 저장하는 API가 아직 없어서 **저장은 안 됨** (백엔드에 일기 `font_id` 저장·응답 요청 필요)
+- **그림체**: 안내 문구 없음. `GET /themes`. 기본 선택은 내 프로필 `theme_id`, 없으면 첫 번째. 고른 그림체로 `POST /diaries/image-preview {content, theme_id}` 요청. 그림을 만든 뒤 그림체를 바꾸면 만든 그림은 지워지고 다시 생성해야 함
+- 그림을 그리는 중·저장하는 중에는 버튼을 누를 수 없음. 목록을 못 불러오면 "다시 시도"
+- 일기 **수정** 화면에는 없음 (수정 화면의 그림 다시 생성은 아직 mock)
 
 ### 4-1-1. 친구 비공개 스위치 (시안 기준, "제목" 줄 오른쪽)
 
@@ -511,12 +519,13 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 | 생성하기 | 제목·내용이 비었으면 알림창 + 그 칸으로 이동. 그림을 만드는 동안 "그리는 중…" → 끝나면 다시 생성하기·그림·저장하기가 나타남 |
 | 다시 생성하기 | 그림을 다시 만듦 (그리는 동안 그림 위에 "그림을 다시 그리고 있어요…") |
 | 저장하기 | 새 일기 `POST /api/v1/diaries`, 수정 `PATCH /api/v1/diaries/{id}` (제목·내용) → 메인으로 이동, 저장한 일기가 선택된 상태. 저장 중에는 "저장 중…". 같은 날짜에 이미 있으면(409) "이미 일기가 있어요", 그 밖의 실패는 "저장하지 못했어요" 알림창 |
-| 취소, `<` | 저장하지 않고 메인으로 |
+| 취소, `<` | 저장하지 않고 연 화면(메인·마이페이지)으로. **새 일기를 작성 중**(제목·내용을 적었거나 그림을 만듦)이면 디자인 확인창(`useConfirm`): "작성을 그만할까요?" / "작성 중인 내용과 생성한 그림이 사라져요." [계속 쓰기] [나가기(붉은색)]. 나가면 만든 그림 미리보기도 지움 (예전에는 브라우저 기본 확인창 `window.confirm`) |
 
 - 새 일기는 생성하기·저장하기 때 **하루 3개 제한**을 다시 확인 (수정은 제한 없음)
 - 그림 생성은 지금 **mock**(`mockGenerateDiaryImage`, 1.2초 뒤 예시 그림). 백엔드 그림 생성 API가 나오면 교체
 - **그림은 저장되지 않습니다.** 백엔드 저장·수정 API가 아직 그림 주소(`img_url`)를 받지 않기 때문입니다. 그래서 수정 화면은 그림이 없어도 그림 생성 후 화면으로 시작하고, 그림 자리에 "아직 그림이 없어요. 다시 생성하기를 눌러 그려 보세요."가 나옵니다
 - 쓰기·수정·상세 화면은 일기 목록을 받은 뒤에 열립니다 (받는 중·실패 안내 카드)
+- 작성 중 새로고침·탭 닫기·주소 이동은 브라우저가 "사이트에서 나가시겠습니까?" 창을 띄움(`beforeunload`, 문구·디자인은 바꿀 수 없음). **브라우저 뒤로 가기 버튼은 아직 막지 않아** 확인 없이 나가짐
 
 ### 4-3. 날짜 선택 (오른쪽 위)
 
@@ -637,8 +646,6 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
  │ 로그인 방식 / 이메일 / 가입일        │
  ├ 기본 정보 (수정) ────────────────┤
  │ 닉네임 (n/10)  태어난 해  성별       │
- ├ 테마 (수정) ─────────────────────┤
- │ 일기 글씨체 4개 / 그림체 5개          │
  │                    [변경 사항 저장] │
  └──────────────────────────────────┘
                               회원 탈퇴
@@ -650,9 +657,9 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
   - 로그인 방식: `providers[0]` → 카카오(K, 노랑)·네이버(N, 초록)·Google(G)
   - 이메일: `selectEmail`
   - 가입일: 백엔드 응답에 없어서 **로그인 세션(Supabase 사용자 생성 시각)**에서 가져옴. 백엔드 `users.created_at`이 응답에 생기면 그 값으로 바꾸는 게 정확함
-- 기본 정보·테마: 가입 설정과 같은 입력 칸·버튼 (`src/components/account/AccountFields.jsx`, `useSiteNameCheck`, `useStyleOptions` 공용)
+- 기본 정보: 가입 설정과 같은 입력 칸·버튼 (`src/components/account/AccountFields.jsx`, `useSiteNameCheck` 공용)
   - 닉네임: 지금 내 닉네임과 같으면 확인 없이 통과, 바꾸면 중복 확인
-  - 글씨체를 아직 고르지 않은 사용자(`font_id` 없음)는 아무것도 선택 안 된 채로 보임
+- **테마(일기 글씨체·그림체) 섹션은 뺌** (2026-12-14, 가입 설정과 같은 이유). 이미 저장된 `theme_id`·`font_id`는 그대로 남음
 - [변경 사항 저장]: 바뀐 값이 있고 모두 올바를 때만 누를 수 있음. `PATCH /users/me`에 **바뀐 값만** 보냄 → 프로필 갱신 후 **마이페이지로 이동**하고 "저장했어요" 알림창. 실패하면 계정 설정에 그대로 남아 다시 저장할 수 있음. 닉네임이 그사이 사용 중이 되면(`SITE_NAME_TAKEN`) 닉네임 아래에 표시
 - 회원 탈퇴: 확인창("정말 탈퇴할까요?", [취소] [탈퇴하기]) → `DELETE /users/me` → 이 브라우저 로그아웃(`signOut({ scope: 'local' })`) → 로그인 화면 + "탈퇴했어요" 알림창. 실패하면 "탈퇴하지 못했어요"
   - 계정·프로필·일기가 모두 영구 삭제됨. 백엔드 TODO: 그림 파일(Storage) 삭제는 그림 기능이 생기면 추가 예정
@@ -714,8 +721,11 @@ Redux `diary` 상태의 `selectedDate`(선택한 날짜)와 `selectedDiaryId`(�
 - [ ] 챗봇 화면
 - [x] 가입 설정 화면 (2-1)
 - [x] 가입 설정에서 글씨체(`font_id`) 저장 (백엔드 `GET /fonts` 추가됨)
-- [ ] 선택한 글씨체를 일기 쓰기·상세 화면 본문에 적용 (`profile.font_id`)
-- [x] 마이페이지 › 계정 설정에서 글씨체·그림체 변경
+- [ ] 일기에 저장된 글씨체를 일기 쓰기·상세 화면 본문에 적용 (일기마다 `font_id`, 백엔드 필요)
+- [x] ~~마이페이지 › 계정 설정에서 글씨체·그림체 변경~~ → 가입 설정·계정 설정에서 글씨체·그림체 선택을 뺌 (2026-12-14)
+- [x] 일기 쓰기 화면에서 글씨체·그림체 고르기 (화면만. 글씨체는 내용 칸에만 적용)
+- [ ] 고른 글씨체를 일기와 함께 저장 (일기마다 `font_id`, 백엔드 필요)
+- [ ] 백엔드: 새 사용자도 주간 만화를 만들 수 있게 주간 만화 그림체 정하는 방법 변경 (지금은 사용자 `theme_id` 없으면 오류)
 - [x] 화면의 내 이름 표시(오른쪽 메뉴 "OO님")를 `site_name`으로. 아직 정하기 전이면 소셜 이름(`nickname`) → 로그인 계정 이름 → "드루어리 사용자"
 - [x] 나의 일기 목록·조회·저장·수정 API 연결 (`/api/v1/diaries`)
 - [ ] 로그인한 상태에서 실제 백엔드로 일기 저장·수정 확인 (지금은 가짜 응답으로만 확인)
