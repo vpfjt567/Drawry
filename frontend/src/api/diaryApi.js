@@ -19,6 +19,8 @@ export function fromApiDiary(raw) {
     content: raw.content,
     visibility: raw.visibility,
     status: raw.status ?? 'completed',
+    fontId: raw.font_id ?? null,
+    fontFamily: raw.font_family ?? null,
     imageUrl: raw.image_url ?? null,
     createdAt: toDateKey(new Date(raw.created_at)),
     comment: raw.ai_review ?? null,
@@ -60,24 +62,26 @@ export async function getDiary(id) {
 }
 
 /** 새 일기 저장. 같은 날짜에 이미 일기가 있으면 409 (code: DIARY_ALREADY_EXISTS) */
-export async function createDiary({ date, title, content, visibility, imagePreviewId }) {
+export async function createDiary({ date, title, content, visibility, imagePreviewId, fontId }) {
   const { data } = await client.post('/diaries', {
     diary_date: date,
     title,
     content,
     visibility, // true: 친구 공개, false: 비공개
     image_preview_id: imagePreviewId,
+    font_id: fontId,
   });
   return fromApiDiary(data);
 }
 
 /** 작성 중인 일기를 임시 저장한다. */
-export async function saveDiaryDraft({ date, title, content, visibility }) {
+export async function saveDiaryDraft({ date, title, content, visibility, fontId }) {
   const { data } = await client.put('/diaries/draft', {
     diary_date: date,
     title: title.trim() || null,
     content,
     visibility,
+    font_id: fontId,
   });
   return fromApiDiary(data);
 }
@@ -103,8 +107,14 @@ export async function getDiaryImageUsage() {
 }
 
 /** 일기 수정 (제목·내용·공개 범위). 날짜는 바꿀 수 없다 */
-export async function updateDiary(id, { title, content, visibility }) {
-  const { data } = await client.patch(`/diaries/${id}`, { title, content, visibility });
+export async function updateDiary(id, { title, content, visibility, fontId, imagePreviewId }) {
+  const { data } = await client.patch(`/diaries/${id}`, {
+    title,
+    content,
+    visibility,
+    font_id: fontId,
+    image_preview_id: imagePreviewId,
+  });
   return fromApiDiary(data);
 }
 

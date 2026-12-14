@@ -62,6 +62,7 @@ def create_diary(
     diary.visibility = body.visibility
     diary.img_url = img_url
     diary.status = "completed"
+    diary.font_id = body.font_id
 
     save_analysis(db, diary_id, image_draft)
 
@@ -108,6 +109,7 @@ def save_diary_draft(db: Session, user_id: uuid.UUID, body: DiaryDraftSave) -> D
             visibility=body.visibility,
             img_url=None,
             status="draft",
+            font_id=body.font_id,
         )
         db.add(diary)
     else:
@@ -115,6 +117,7 @@ def save_diary_draft(db: Session, user_id: uuid.UUID, body: DiaryDraftSave) -> D
         diary.content = body.content
         diary.visibility = body.visibility
         diary.status = "draft"
+        diary.font_id = body.font_id
         diary.updated_at = func.now()
     try:
         db.commit()
@@ -167,7 +170,7 @@ def list_my_diary_calendar(
     ).all()
 
 
-def update_diary(db: Session, diary: Diary, body: DiaryUpdate) -> Diary:
+def update_diary(db: Session, diary: Diary, body: DiaryUpdate, *, img_url: str | None = None, image_draft=None) -> Diary:
     content_changed = (
         "content" in body.model_fields_set
         and body.content is not None
@@ -175,14 +178,19 @@ def update_diary(db: Session, diary: Diary, body: DiaryUpdate) -> Diary:
     )
 
     for field in body.model_fields_set:
+        if field == "image_preview_id":
+            continue
         value = getattr(body, field)
         if field in ("content", "visibility") and value is None:
             continue  # 필수 컬럼은 null로 바꾸지 않는다
         setattr(diary, field, value)
 
+    if image_draft is not None:
+        diary.img_url = img_url
+
     if content_changed:
         try:
-            analysis, _ = image_pipeline._analyze(diary.content)
+            analysis = image_draft.analysis if image_draft is not None else image_pipeline._analyze(diary.content)[0]
         except image_pipeline.PipelineError as error:
             db.rollback()
             status_code = (

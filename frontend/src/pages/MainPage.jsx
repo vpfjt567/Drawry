@@ -8,7 +8,7 @@ import ChatbotButton from '../components/main/ChatbotButton.jsx';
 import ComicSlider from '../components/main/ComicSlider.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
 import DiarySlider from '../components/main/DiarySlider.jsx';
-import FriendDiaryList from '../components/main/FriendDiaryList.jsx';
+import FriendNewsList from '../components/main/FriendNewsList.jsx';
 import TodayComment from '../components/main/TodayComment.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
 import useWriteDiary from '../hooks/useWriteDiary.js';
@@ -120,14 +120,14 @@ export default function MainPage() {
           />
         </section>
 
-        {/* 친구의 일기 */}
+        {/* 친구 소식 (친구의 일기 + 주간 만화 완성 + 친구 수락) */}
         <section aria-labelledby="friend-title" className="flex flex-col">
           <div className="mb-5 flex h-12 items-center">
             <h2 id="friend-title" className={sectionTitle}>
-              친구의 일기
+              친구 소식
             </h2>
           </div>
-          <FriendDiaryList className="xl:flex-1" />
+          <FriendNewsList className="xl:flex-1" />
         </section>
       </div>
 

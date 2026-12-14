@@ -142,7 +142,7 @@ function SearchPanel({ onGoRequests }) {
   const requestIdRef = useRef(0);
 
   // 입력을 멈추면 검색 (늦게 도착한 이전 검색 결과는 버린다)
-  // 정확히 일치 검색이라 닉네임 형식(한글 2~10자)이 맞을 때만 요청한다
+  // 닉네임 일부(한글 2~10자)로 검색한다
   useEffect(() => {
     const keyword = query.trim();
     const requestId = ++requestIdRef.current;
@@ -157,8 +157,8 @@ function SearchPanel({ onGoRequests }) {
       }
       setResult((prev) => ({ ...prev, status: 'loading' }));
       try {
-        const user = await searchUserBySiteName(keyword);
-        if (requestId === requestIdRef.current) setResult({ status: 'done', users: user ? [user] : [] });
+        const users = await searchUserBySiteName(keyword);
+        if (requestId === requestIdRef.current) setResult({ status: 'done', users });
       } catch (error) {
         console.error('[Drewary] 친구 검색 실패', error);
         if (requestId === requestIdRef.current) setResult({ status: 'error', users: [] });
@@ -199,7 +199,7 @@ function SearchPanel({ onGoRequests }) {
           autoCorrect="off"
           spellCheck={false}
           maxLength={SITE_NAME_MAX_LENGTH}
-          placeholder="친구의 닉네임을 정확히 입력해 주세요"
+          placeholder="친구 닉네임 일부를 입력해 주세요 (2자 이상)"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="h-14 w-full rounded-xl border border-line bg-white pl-13 pr-4 text-[17px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-brown focus:ring-1 focus:ring-brown"
@@ -211,7 +211,7 @@ function SearchPanel({ onGoRequests }) {
           {result.status === 'loading' ? (
             <p className="text-[15px] text-ink-soft">검색 중…</p>
           ) : result.status === 'invalid' ? (
-            <p className="text-[15px] text-ink-soft">닉네임은 한글 2~10자예요. 띄어쓰기 없이 정확히 입력해 주세요.</p>
+            <p className="text-[15px] text-ink-soft">검색어는 한글 2~10자로 입력해 주세요.</p>
           ) : result.status === 'error' ? (
             <p className="text-[15px] text-ink-soft">검색하지 못했어요. 잠시 후 다시 시도해 주세요.</p>
           ) : (
@@ -220,7 +220,7 @@ function SearchPanel({ onGoRequests }) {
                 검색 결과 <span className="font-medium text-ink">{result.users.length}</span>
               </p>
               {result.users.length === 0 ? (
-                <p className="py-10 text-center text-[15px] text-ink-soft">일치하는 친구가 없어요.</p>
+                <p className="py-10 text-center text-[15px] text-ink-soft">검색 결과가 없어요.</p>
               ) : (
                 <ul className="mt-1">
                   {result.users.map((user) => (

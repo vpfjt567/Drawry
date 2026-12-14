@@ -8,9 +8,10 @@ from sqlalchemy import (
     Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func,
 )
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.database import Base
+from backend.app.models.font import Font
 
 class Diary(Base):
     __tablename__ = "diaries"
@@ -31,6 +32,7 @@ class Diary(Base):
     font_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("fonts.font_id", ondelete="SET NULL"), nullable=True
     )
+    font: Mapped[Font | None] = relationship(lazy="joined")
     visibility: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")  # 게시 여부
 
     img_url: Mapped[str | None] = mapped_column(Text, nullable=True)  # Storage 경로 (done일 때만)
@@ -38,3 +40,7 @@ class Diary(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # 사용자가 일기를 고칠 때만 서비스 코드에서 갱신한다 (그림 상태 변경으로는 바뀌지 않게 onupdate를 두지 않음)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def font_family(self) -> str | None:
+        return self.font.font_family if self.font is not None else None

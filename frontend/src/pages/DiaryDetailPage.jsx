@@ -54,7 +54,7 @@ export default function DiaryDetailPage() {
 
   const headerActions = (
     <>
-      <Link to={`/diary/${diary.id}/edit`} state={back.state} className={`${detailPillClass} text-ink hover:border-ink-soft`}>
+      <Link to={`/diary/new?date=${diary.date}`} state={back.state} className={`${detailPillClass} text-ink hover:border-ink-soft`}>
         <PencilIcon className="h-[18px] w-[18px]" />
         수정하기
       </Link>
