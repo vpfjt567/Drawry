@@ -74,6 +74,7 @@ def diary_count(db: Session, user_id: uuid.UUID, start_date: date, end_date: dat
     return db.scalar(
         select(func.count()).select_from(Diary).where(
             Diary.user_id == user_id,
+            Diary.status == "completed",
             Diary.diary_date >= start_date,
             Diary.diary_date <= end_date,
         )
@@ -395,6 +396,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             select(Diary)
             .where(
                 Diary.user_id == user_id,
+                Diary.status == "completed",
                 Diary.diary_date >= start_date,
                 Diary.diary_date <= end_date,
             )
@@ -528,7 +530,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                 if attempt < MAX_QUALITY_GENERATIONS:
                     if not _set_stage(job_id, "retrying"):
                         return
-                else:
+                else:   
                     raise ValueError(
                         "최대 3회 생성 후에도 4컷 구성·감정·문자 금지·일기 내용 검증을 통과하지 못해 저장하지 않았습니다."
                     )

@@ -6,11 +6,13 @@ import {
   deleteDiaryImagePreview,
   getDiaryImageUsage,
   listDiaryThemes,
+  saveDiaryDraft,
 } from '../../api/diaryApi.js';
 import useReturnTo from '../../hooks/useReturnTo.js';
+import useOpenDiaryDraft from '../../hooks/useOpenDiaryDraft.js';
 import { mockGenerateDiaryImage } from '../../mocks/mainMock.js';
 import { IMAGE_QUOTA_ALERT, saveDiary } from '../../store/diarySlice.js';
-import { useAlert } from '../AlertDialog.jsx';
+import { useAlert, useConfirm } from '../AlertDialog.jsx';
 import { ChevronLeftIcon, PencilIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
 
@@ -31,19 +33,21 @@ const primaryClass =
  * - 수정(diary 있음): 그림이 생성된 뒤의 화면 그대로 시작
  * - 오른쪽 위 날짜 선택: 일기 있는 날 → 그 일기 수정 / 없는 날 → 일기 쓰기
  */
-export default function DiaryEditor({ date, diary = null, initialContent = '' }) {
+export default function DiaryEditor({ date, diary = null, initialTitle = '', initialContent = '', initialVisibility }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const back = useReturnTo(); // 연 화면(메인·마이페이지)으로 돌아가기
+  const openDiaryDraft = useOpenDiaryDraft();
   const showAlert = useAlert();
+  const confirm = useConfirm();
   const diaries = useSelector((state) => state.diary.diaries);
   const profileThemeId = useSelector((state) => state.auth.profile?.theme_id ?? null);
 
   const isEdit = Boolean(diary);
-  const [title, setTitle] = useState(diary?.title ?? '');
+  const [title, setTitle] = useState(diary?.title ?? initialTitle);
   const [content, setContent] = useState(diary?.content ?? initialContent);
   // 공개 여부 (백엔드 visibility). 시안 기준 새 일기는 스위치 꺼짐 = 친구 공개로 시작
-  const [visibility, setVisibility] = useState(diary?.visibility ?? true);
+  const [visibility, setVisibility] = useState(diary?.visibility ?? initialVisibility ?? true);
   const [imageUrl, setImageUrl] = useState(diary?.imageUrl ?? null);
   const [imagePreviewId, setImagePreviewId] = useState(null);
   const [remainingGenerations, setRemainingGenerations] = useState(null);
@@ -226,15 +230,45 @@ export default function DiaryEditor({ date, diary = null, initialContent = '' })
     }
   }
 
-  function handleCancel() {
-    if (hasUnsavedDraft && !window.confirm('작성 중인 내용과 생성한 그림이 사라져요. 작성을 종료할까요?')) return;
+  async function handleCancel() {
+    if (isEdit) {
+      navigate(back.returnTo);
+      return;
+    }
+    if (saving || generating) return;
+    const hasDraftContent = Boolean(title.trim() || content.trim());
+    if (!hasDraftContent) {
+      if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
+      navigate('/');
+      return;
+    }
+    const shouldLeave = await confirm({
+      title: '작성하던 일기를 그만둘까요?',
+      message: '작성한 내용은 임시 저장됩니다.',
+      confirmLabel: '그만두기',
+      cancelLabel: '계속 작성',
+    });
+    if (!shouldLeave) return;
+    setSaving(true);
+    try {
+      await saveDiaryDraft({ date, title, content, visibility });
+    } catch (error) {
+      console.error('[Drewary] 일기 임시 저장 실패', error);
+      showAlert({ title: '임시 저장하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });
+      if (mountedRef.current) setSaving(false);
+      return;
+    }
     if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
-    navigate(back.returnTo);
+    navigate('/');
   }
 
   /** 날짜 변경: 일기 있는 날 → 수정, 없는 날 → 쓰기 */
   function handleDateChange(key) {
     const existing = diaries.find((item) => item.date === key);
+    if (existing?.status === 'draft') {
+      openDiaryDraft(existing, back.returnTo);
+      return;
+    }
     if (existing && isEdit) {
       navigate(`/diary/${existing.id}/edit`, { state: back.state });
       return;

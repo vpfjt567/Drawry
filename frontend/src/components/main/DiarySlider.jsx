@@ -1,6 +1,7 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { selectDiary } from '../../store/diarySlice.js';
+import useOpenDiaryDraft from '../../hooks/useOpenDiaryDraft.js';
 import { formatMonthDayWeekday } from '../../utils/date.js';
 import { PencilIcon } from '../icons.jsx';
 import Slider from './Slider.jsx';
@@ -15,6 +16,7 @@ import Slider from './Slider.jsx';
 export default function DiarySlider({ onWrite, className = '' }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const openDiaryDraft = useOpenDiaryDraft();
   const { diaries, selectedDiaryId, selectedDate } = useSelector((state) => state.diary);
 
   const index = diaries.findIndex((diary) => diary.id === selectedDiaryId);
@@ -38,11 +40,14 @@ export default function DiarySlider({ onWrite, className = '' }) {
         <button
           type="button"
           tabIndex={isCurrent ? 0 : -1}
-          onClick={() => navigate(`/diary/${diary.id}`)}
-          aria-label={`${formatMonthDayWeekday(diary.date)} 일기 보기`}
+          onClick={() => diary.status === 'draft' ? openDiaryDraft(diary) : navigate(`/diary/${diary.id}`)}
+          aria-label={`${formatMonthDayWeekday(diary.date)} ${diary.status === 'draft' ? '임시 저장 일기 이어 쓰기' : '일기 보기'}`}
           className="block h-full w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-brown"
         >
           <figure className="relative h-full w-full">
+            {diary.status === 'draft' && (
+              <span className="absolute left-5 top-5 z-10 h-3 w-3 rounded-full bg-brown ring-2 ring-white" aria-hidden="true" />
+            )}
             {diary.imageUrl ? (
               <img
                 src={diary.imageUrl}

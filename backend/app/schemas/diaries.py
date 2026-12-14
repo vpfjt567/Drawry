@@ -35,6 +35,13 @@ class DiaryCreate(BaseModel):
         return _check_not_blank(value)
 
 
+class DiaryDraftSave(BaseModel):
+    diary_date: date
+    title: str | None = Field(default=None, max_length=TITLE_MAX_LENGTH)
+    content: str = Field(default="", max_length=CONTENT_MAX_LENGTH)
+    visibility: bool = True
+
+
 class DiaryUpdate(BaseModel):
     """보낸 필드만 바꾼다. 날짜는 바꿀 수 없다."""
 
@@ -62,6 +69,8 @@ class DiaryResponse(BaseModel):
     title: str | None
     content: str
     visibility: bool
+    status: str = "completed"
+    font_id: int | None = None
     img_url: str | None
     image_url: str | None = None
     ai_review: str | None = None
@@ -80,6 +89,7 @@ class DiaryCalendarItemResponse(BaseModel):
     id: uuid.UUID
     diary_date: date
     title: str | None
+    status: str = "completed"
     image_url: str | None = None
 
 
