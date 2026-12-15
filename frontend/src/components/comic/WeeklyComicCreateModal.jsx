@@ -5,6 +5,7 @@ import {
   cancelWeeklyComicJob,
   createWeeklyComic,
   getWeeklyComicJob,
+  getWeeklyComicWeek,
   saveWeeklyComic,
 } from '../../api/weeklyComicApi.js';
 import { addDays, addMonths, formatDateRange, getCalendarDays, startOfWeek, todayKey, toMonthKey, WEEKDAYS } from '../../utils/date.js';
@@ -26,7 +27,6 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
   const dialogRef = useRef(null);
   const requestVersion = useRef(0);
   const activeJobId = useRef(null);
-  const savedRef = useRef(false);
   const [step, setStep] = useState('calendar');
   const [month, setMonth] = useState(toMonthKey(initialDate || todayKey()));
   const [selectedDate, setSelectedDate] = useState('');
@@ -73,8 +73,6 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
 
   useEffect(() => () => {
     requestVersion.current += 1;
-    const jobId = activeJobId.current;
-    if (jobId && !savedRef.current) cancelWeeklyComicJob(jobId).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -95,7 +93,6 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
     setAnalyzing(false);
     setGenerating(false);
     setSaving(false);
-    savedRef.current = false;
     let active = true;
     setThemesLoading(true);
     listDiaryThemes()
@@ -107,24 +104,27 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
 
   useEffect(() => {
     if (!open || !analyzeImmediately || !initialDate) return undefined;
-    const version = ++requestVersion.current;
     let active = true;
     setSelectedDate(initialDate);
     setAnalyzing(true);
     setError('');
-    analyzeWeeklyComic(initialDate)
-      .then((result) => {
+    (async () => {
+      try {
+        if (await restoreWeek(initialDate) || !active) return;
+        const version = requestVersion.current;
+        const result = await analyzeWeeklyComic(initialDate);
         if (!active || requestVersion.current !== version) return;
         setAnalysis(result.analysis);
         setSourceDiaries(result.sourceDiaries);
         setAnalyzedDiaryCount(result.diaryCount);
         setSelectedDate(result.startDate);
         setStep('setup');
-      })
-      .catch((err) => {
-        if (active && requestVersion.current === version) setError(err?.message || '이번 주 일기를 분석하지 못했어요. 다시 시도해 주세요.');
-      })
-      .finally(() => active && requestVersion.current === version && setAnalyzing(false));
+      } catch (err) {
+        if (active) setError(err?.message || '이번 주 일기를 분석하지 못했어요. 다시 시도해 주세요.');
+      } finally {
+        if (active) setAnalyzing(false);
+      }
+    })();
     return () => { active = false; };
   }, [open, analyzeImmediately, initialDate, analysisRetry]);
 
@@ -142,10 +142,57 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
   function close() {
     if (saving) return;
     requestVersion.current += 1;
-    const jobId = activeJobId.current;
     activeJobId.current = null;
-    if (jobId && !savedRef.current) cancelWeeklyComicJob(jobId).catch(() => {});
     onClose();
+  }
+
+  async function restoreWeek(date) {
+    const version = ++requestVersion.current;
+    try {
+      const week = await getWeeklyComicWeek(date);
+      if (requestVersion.current !== version || !week.job || !['queued', 'processing', 'completed'].includes(week.job.status)) return false;
+      let current = await getWeeklyComicJob(week.job.id);
+      if (requestVersion.current !== version) return;
+      activeJobId.current = current.id;
+      setSelectedDate(week.startDate || date);
+      setJob(current);
+      if (current.sceneJson) setAnalysis(current.sceneJson);
+      setAnalyzedDiaryCount(week.diaryCount || 0);
+      if (current.status === 'completed') {
+        const image = current.imageDataUri || current.imageUrl;
+        if (!image) return false;
+        setPreviewUrl(image);
+        setStep('preview');
+        return true;
+      }
+      setStep('generating');
+      setGenerating(true);
+      while (current.status !== 'completed' && current.status !== 'failed') {
+        await delay(1600);
+        if (requestVersion.current !== version) return;
+        current = await getWeeklyComicJob(current.id);
+        setJob(current);
+      }
+      if (requestVersion.current !== version) return;
+      if (current.status === 'failed') {
+        setError(current.errorMessage || '그림 생성에 실패했어요. 다시 시도해 주세요.');
+        setStep('setup');
+        return;
+      }
+      if (current.sceneJson) setAnalysis(current.sceneJson);
+      const image = current.imageDataUri || current.imageUrl;
+      if (image) {
+        setPreviewUrl(image);
+        setStep('preview');
+        return true;
+      }
+      return false;
+    } catch {
+      // The user can still select the week and start a fresh analysis if restore fails.
+      return false;
+    } finally {
+      if (requestVersion.current === version) setGenerating(false);
+    }
   }
 
   async function analyze() {
@@ -185,7 +232,6 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
         sourceDiaries,
       });
       if (requestVersion.current !== version) {
-        cancelWeeklyComicJob(created.id).catch(() => {});
         return;
       }
       activeJobId.current = created.id;
@@ -230,7 +276,6 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
     setError('');
     try {
       const comic = await saveWeeklyComic(job.id);
-      savedRef.current = true;
       activeJobId.current = null;
       onSaved(comic);
       close();
@@ -283,7 +328,7 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
                     key={key}
                     type="button"
                     disabled={!count || key > todayKey()}
-                    onClick={() => { setSelectedDate(key); setError(''); }}
+                    onClick={() => { setSelectedDate(key); setError(''); restoreWeek(key); }}
                     aria-label={`${key}, 해당 주 일기 ${count}개`}
                     aria-pressed={selected}
                     className={`relative flex min-h-[76px] flex-col items-center justify-start gap-1 border-y border-transparent py-1 text-sm transition disabled:cursor-default disabled:opacity-35 ${inSelectedWeek ? 'border-y-[#f0c7b4] bg-[#fbede5]' : ''} ${selected ? 'z-[1] rounded-lg bg-[#a95e3d] text-white shadow-sm disabled:opacity-100' : 'hover:bg-slide'} ${!inMonth ? 'opacity-55' : ''}`}
@@ -355,7 +400,7 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
           <div className="flex min-h-[330px] flex-col items-center justify-center gap-4 text-center">
             <span className="h-10 w-10 animate-spin rounded-full border-4 border-[#ead8cb] border-t-brown" />
             <p aria-live="polite" className="font-medium">{STAGES[job?.stage] || '이번 주의 이야기를 그림으로 그리고 있어요…'}</p>
-            <p className="text-sm text-ink-soft">창을 닫으면 생성 작업이 취소됩니다.</p>
+            <p className="text-sm text-ink-soft">창을 닫아도 서버가 켜져 있는 동안 생성 결과를 임시 보관해요.</p>
           </div>
         )}
 

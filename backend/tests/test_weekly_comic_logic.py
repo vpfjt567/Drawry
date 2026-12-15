@@ -1,8 +1,10 @@
 import base64
 from datetime import date, timedelta
+from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 from backend.app.core.errors import AppError
 from backend.app.schemas.weekly_comics import (
@@ -68,13 +70,13 @@ def test_prompt_contains_four_panel_layout_theme_and_no_text_rules() -> None:
     prompt = build_weekly_comic_prompt(_analysis(), "Watercolor", "Soft watercolor illustration")
     assert "10:7" in prompt
     assert "four equal 2x2 panels" in prompt
-    assert "1 TOP-LEFT" in prompt
-    assert "4 BOTTOM-RIGHT" in prompt
-    assert "Style: Watercolor" in prompt
-    assert "No writing, numbers, bubbles" in prompt
+    assert "1TL" in prompt
+    assert "4BR" in prompt
+    assert "never render dates, text, numbers, bubbles" in prompt
     assert "Show only the diary's documented park visit" in prompt
-    assert "Apply the selected theme identically across all four panels" in prompt
-    assert "Style: Watercolor; Soft watercolor illustration" in prompt
+    assert "공원에 다녀왔어요." not in prompt
+    assert "One DB theme across all panels" in prompt
+    assert prompt.count("Soft watercolor illustration") == 1
     assert "mood=" not in prompt and "characters=" not in prompt and "location=" not in prompt
     assert len(prompt) <= 2048
 
@@ -102,26 +104,52 @@ def test_database_gender_is_consistent_or_neutral_in_all_panels(
 
     assert expected_phrase in result.protagonist_description
     assert "in every panel" in result.protagonist_description
-    assert prompt.count("Apply the selected theme identically across all four panels") == 1
+    assert prompt.count("One DB theme across all panels") == 1
 
 
 @pytest.mark.parametrize("length", [2047, 2048])
-def test_prompt_length_boundary_accepts_up_to_2048(length: int) -> None:
+def test_weekly_prompt_length_boundary_accepts_up_to_2048(length: int) -> None:
     assert validate_weekly_comic_prompt("a" * length) == length
 
 
-def test_prompt_length_boundary_rejects_2049() -> None:
+def test_weekly_prompt_length_boundary_rejects_2049() -> None:
     with pytest.raises(ValueError, match="2,048"):
         validate_weekly_comic_prompt("a" * 2049)
 
 
-def test_long_theme_style_is_compacted_without_cutting_scene_facts() -> None:
+def test_long_theme_style_is_not_modified_and_over_limit_prompt_is_rejected() -> None:
     style = "Crayon paper texture; " + "soft decorative flourishes " * 200
-    prompt = build_weekly_comic_prompt(_analysis(), "Crayon", style)
+    with pytest.raises(ValueError, match="2,048"):
+        build_weekly_comic_prompt(_analysis(), "Crayon", style)
 
-    assert len(prompt) <= 2048
-    assert "Crayon paper texture" in prompt
-    assert "Show only the diary's documented park visit" in prompt
+
+def test_database_theme_style_is_inserted_verbatim_once() -> None:
+    style = "  Crayon paper texture; soft colored strokes.  "
+    prompt = build_weekly_comic_prompt(_analysis(), "", style)
+
+    assert prompt.count(style) == 1
+    assert "One DB theme across all panels" in prompt
+
+
+def test_quality_retry_ignores_layout_score_but_keeps_material_story_checks() -> None:
+    review = WeeklyComicQualityReview(
+        ratio_10_7=False,
+        exactly_four_panels=False,
+        layout_2x2=False,
+        equal_panel_sizes=False,
+        clear_panel_borders=False,
+        theme_consistent=True,
+        protagonist_consistent=True,
+        emotion_and_keywords_match=True,
+        visible_text_or_dates=False,
+        speech_bubbles=False,
+        unsupported_elements=False,
+        score=25,
+    )
+    assert not weekly_comic_service._quality_requires_retry(review)
+    assert weekly_comic_service._quality_requires_retry(
+        review.model_copy(update={"unsupported_elements": True})
+    )
 
 
 def test_invalid_prompt_is_blocked_before_image_api(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -136,6 +164,66 @@ def test_invalid_prompt_is_blocked_before_image_api(monkeypatch: pytest.MonkeyPa
         _generate_image_after_preflight("a" * 2049)
 
     assert calls == []
+
+
+def test_weekly_preflight_sends_valid_prompt_to_generator(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured = []
+
+    def fake_generator(prompt):
+        captured.append(prompt)
+        return SimpleNamespace(image_data_uri="mock", api_retries=0)
+
+    monkeypatch.setattr(weekly_comic_service, "generate_image_with_retries", fake_generator)
+    _generate_image_after_preflight("a" * 2000)
+
+    assert len(captured) == 1
+    assert len(captured[0]) == 2000
+
+
+def test_weekly_translation_preserves_korean_people_names_and_nicknames(monkeypatch: pytest.MonkeyPatch) -> None:
+    parsed_results = iter([
+        weekly_comic_analyzer._EnglishWeeklySources(entries=[
+            weekly_comic_analyzer._EnglishDiarySummary(
+                date="2026-12-01",
+                summary="Had fun with 형승이.",
+                emotion="Joy",
+                keywords=["형승"],
+                emotion_rate=4,
+            )
+        ]),
+        weekly_comic_analyzer._TranslationFidelity(
+            facts_preserved=True,
+            names_and_relationships_preserved=True,
+            non_name_text_is_english=True,
+            negation_and_time_preserved=True,
+            emotions_and_keywords_preserved=True,
+            unsupported_facts=False,
+        ),
+    ])
+    captured_instructions = []
+
+    def fake_parse(**kwargs):
+        captured_instructions.append(kwargs["instructions"])
+        return SimpleNamespace(output_parsed=next(parsed_results))
+
+    monkeypatch.setattr(weekly_comic_analyzer, "gpt_num_tokens", lambda *_args: 1)
+    monkeypatch.setattr(
+        weekly_comic_analyzer,
+        "client",
+        SimpleNamespace(responses=SimpleNamespace(parse=fake_parse)),
+    )
+    result = weekly_comic_analyzer.translate_weekly_sources([{
+        "date": date(2026, 12, 1),
+        "ai_summary": "형승이랑 재미있게 놀았다.",
+        "emotion": "기쁨",
+        "keywords": ["형승"],
+        "emotion_rate": 4,
+    }])
+
+    assert result[0]["ai_summary"] == "Had fun with 형승이."
+    assert result[0]["keywords"] == ["형승"]
+    assert "do not translate or romanize" in captured_instructions[0]
+    assert "may remain in their original Korean spelling" in captured_instructions[1]
 
 
 def test_sparse_week_expands_one_diary_to_four_panels_without_new_events(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -246,7 +334,9 @@ def test_quality_gate_keeps_material_style_identity_and_story_checks() -> None:
 
 
 def test_image_api_retries_transient_error_and_counts_retry(monkeypatch: pytest.MonkeyPatch) -> None:
-    payload = {"result": {"image": base64.b64encode(b"mock-image").decode("ascii")}}
+    output = BytesIO()
+    Image.new("RGB", (20, 14), "white").save(output, format="PNG")
+    payload = {"result": {"image": base64.b64encode(output.getvalue()).decode("ascii")}}
     calls = iter([
         theme_image_generator.ThemeGenerationError("temporary", retryable=True),
         payload,
@@ -257,7 +347,18 @@ def test_image_api_retries_transient_error_and_counts_retry(monkeypatch: pytest.
     generated = theme_image_generator.generate_image_with_retries("prompt")
 
     assert generated.api_retries == 1
-    assert generated.image_data_uri.startswith("data:image/jpeg;base64,")
+    assert generated.image_data_uri.startswith("data:image/png;base64,")
+
+
+def test_weekly_image_validation_preserves_original_png_bytes_and_ratio() -> None:
+    output = BytesIO()
+    Image.new("RGB", (1280, 896), "white").save(output, format="PNG")
+    encoded = base64.b64encode(output.getvalue()).decode("ascii")
+    data_uri = f"data:image/png;base64,{encoded}"
+
+    from backend.app.services.weekly_comic_image import normalize_weekly_comic_image
+
+    assert normalize_weekly_comic_image(data_uri) == data_uri
 
 
 def test_image_api_reports_retry_count_when_all_attempts_fail(monkeypatch: pytest.MonkeyPatch) -> None:

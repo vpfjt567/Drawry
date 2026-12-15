@@ -30,17 +30,14 @@ class _EnglishDiarySummary(BaseModel):
 
 class _EnglishWeeklySources(BaseModel):
     entries: list[_EnglishDiarySummary]
-    theme_name: str = Field(default="", max_length=120)
-    theme_style: str = Field(default="", max_length=1200)
 
 
 class _TranslationFidelity(BaseModel):
     facts_preserved: bool
     names_and_relationships_preserved: bool
+    non_name_text_is_english: bool
     negation_and_time_preserved: bool
     emotions_and_keywords_preserved: bool
-    theme_name_preserved: bool
-    theme_style_preserved: bool
     unsupported_facts: bool
     issues: list[str] = Field(default_factory=list, max_length=8)
 
@@ -92,13 +89,11 @@ def _group_source(group: list[dict]) -> dict:
     }
 
 
-def translate_weekly_sources(
-    entries: list[dict], theme_name: str = "", theme_style: str = "",
-) -> tuple[list[dict], str, str]:
-    """DB 일기 요약과 선택 테마를 사실을 보태지 않고 영어로 옮긴다."""
+def translate_weekly_sources(entries: list[dict]) -> list[dict]:
+    """DB 일기 요약만 사실을 보태지 않고 영어로 옮긴다."""
     normalized = _normalize_entries(entries)
     source_entries = [row for row in normalized if row["ai_summary"]]
-    if not source_entries and not (theme_name.strip() or theme_style.strip()):
+    if not source_entries:
         raise WeeklyComicAnalysisError(
             "diaries_ai_analysis.analyzed_data.ai_summaries에 주간 요약이 없습니다."
         )
@@ -111,8 +106,6 @@ def translate_weekly_sources(
             }
             for row in source_entries
         ],
-        "theme_name": theme_name.strip(),
-        "theme_style": theme_style.strip(),
     }
     input_text = json.dumps(request_data, ensure_ascii=False, separators=(",", ":"))
     try:
@@ -127,11 +120,11 @@ def translate_weekly_sources(
         response = client.responses.parse(
             model=model.advanced,
             instructions=(
-                "Translate every supplied Korean diary summary, emotion, keyword, and theme field into concise, natural English. "
-                "This is translation only: preserve names, actions, objects, places, and meaning exactly; "
+                "Translate every supplied Korean diary summary, emotion, and keyword into concise, natural English. "
+                "Keep every person's name and nickname exactly as written in the source; do not translate or romanize them. "
+                "Translate all other text. This is translation only: preserve actions, objects, places, and meaning exactly; "
                 "do not infer, explain, omit, or add any fact. Keep dates and emotion_rate unchanged. "
-                "Keep keyword count and order unchanged. "
-                "Return all text fields in English, including romanized Korean names when needed."
+                "Keep keyword count and order unchanged. All non-name text must be English."
             ),
             input=input_text,
             text_format=_EnglishWeeklySources,
@@ -170,14 +163,6 @@ def translate_weekly_sources(
                 }
                 for original, translated_entry in zip(source_entries, translated.entries, strict=True)
             ],
-            "selected_theme_source": {
-                "name": theme_name.strip(),
-                "style": theme_style.strip(),
-            },
-            "selected_theme_translation": {
-                "name": translated.theme_name,
-                "style": translated.theme_style,
-            },
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -195,8 +180,8 @@ def translate_weekly_sources(
                 "Compare each English translation with its Korean source. Check exact event facts, named people, "
                 "relationships, actions, objects, food, places, causes, negation, and time/order. "
                 "Also verify each emotion and keyword keeps its meaning and remains linked to the same date. "
-                "Verify the translated theme name and visual style preserve the selected source theme, especially its medium, material, "
-                "line treatment, texture, and palette; do not replace it with another style. "
+                "Person names and nicknames may remain in their original Korean spelling; do not require their translation or romanization. "
+                "Set non_name_text_is_english=false only if non-name content remains untranslated Korean. "
                 "A concise paraphrase that omits a fact is not faithful. Do not infer missing meaning. "
                 "Set unsupported_facts=true for any added or changed fact. Return concise issues."
             ),
@@ -215,30 +200,19 @@ def translate_weekly_sources(
     if not (
         fidelity.facts_preserved
         and fidelity.names_and_relationships_preserved
+        and fidelity.non_name_text_is_english
         and fidelity.negation_and_time_preserved
         and fidelity.emotions_and_keywords_preserved
-        and fidelity.theme_name_preserved
-        and fidelity.theme_style_preserved
         and not fidelity.unsupported_facts
     ):
         raise WeeklyComicAnalysisError("영어 번역에서 일기 사실이 누락되거나 변경되어 분석을 중단했습니다.")
-    english_text = [row.summary for row in translated.entries]
-    english_text.extend(row.emotion for row in translated.entries)
-    english_text.extend(keyword for row in translated.entries for keyword in row.keywords)
-    english_text.extend((translated.theme_name, translated.theme_style))
-    if any(re.search(r"[\uac00-\ud7a3]", value) for value in english_text):
-        raise WeeklyComicAnalysisError("영어 주간 요약 또는 테마에 한국어가 남아 있습니다.")
-    return (
-        [
+    return [
             {
                 "date": row.date, "ai_summary": row.summary, "emotion": row.emotion,
                 "keywords": row.keywords, "emotion_rate": row.emotion_rate,
             }
             for row in translated.entries
-        ],
-        translated.theme_name,
-        translated.theme_style,
-    )
+        ]
 
 
 def analyze_weekly_diaries(entries: list[dict], user_profile: dict | None = None) -> WeeklyComicAnalysis:
@@ -251,6 +225,7 @@ def analyze_weekly_diaries(entries: list[dict], user_profile: dict | None = None
             _mock_analysis(sources),
             sources,
             user_gender=(user_profile or {}).get("gender"),
+            user_age=(user_profile or {}).get("age"),
         )
 
     # 날짜별 요약은 사건의 근거, 감정·키워드는 시각화 단서로 전달한다.
@@ -280,16 +255,16 @@ def analyze_weekly_diaries(entries: list[dict], user_profile: dict | None = None
         response = client.responses.parse(
             model=model.advanced,
 instructions=(
-    "Create exactly four chronological comic panels from the supplied English diary summaries.\n"
+    "Create exactly four chronological comic panels from the supplied English diary summaries. Korean personal names and nicknames may remain unchanged.\n"
     "- Diary summaries alone define every fact: people, relationships, actions, objects, food, places, events, causes and time. Never invent, replace or infer facts.\n"
     "- Each panel uses exactly one supplied diary date; return that exact date. Never merge dates.\n"
     "- With four or more diary dates, choose four distinct dates and rank meaningful documented events. With fewer dates, reuse dates as needed.\n"
     "- For a reused date, depict only the same recorded event with a different camera framing; do not imply a new action, moment or setting.\n"
     "- Use emotion, intensity and keywords only for visual expression; copy them from the selected diary. They cannot establish facts.\n"
-    "- For each panel, write a distinct, concise Korean display_summary describing that panel's actual event; do not use a generic repeated sentence. Keep the weekly summary grounded too.\n"
-    "- Keep image actions concise English. Return protagonist description in concise English.\n"
+    "- display_summary is a distinct, concise Korean caption for the UI only. Do not repeat a generic caption. Keep the weekly summary grounded.\n"
+    "- action is a concise English description used only in the image prompt; preserve source spelling of names/nicknames. Never use display_summary as image input. Return protagonist description in concise English.\n"
     "- If the diary author appears, use the supplied gender consistently in all panels; if absent, keep the author gender-neutral. Never guess missing profile details.\n"
-    "- Keep documented recurring people consistent; do not invent appearance traits.\n"
+    "- Do not force people appearing on different dates to have identical appearances. Keep only the diary author's supplied gender consistent.\n"
     "- One landscape 10:7 page, four equal panels in a 2x2 grid, chronological order. No text, dates, numbers, logos, watermark, or speech/thought bubbles."
 ),
             input=input_text,
@@ -308,6 +283,7 @@ instructions=(
         analysis,
         sources,
         user_gender=(user_profile or {}).get("gender"),
+        user_age=(user_profile or {}).get("age"),
     )
 
 
@@ -315,6 +291,7 @@ def _validate_and_ground_analysis(
     analysis: WeeklyComicAnalysis,
     sources: list[dict],
     user_gender: str | None = None,
+    user_age: int | None = None,
 ) -> WeeklyComicAnalysis:
     """날짜를 정확히 대조하고, 장면 사실과 분석 보조값을 원본 일기에서 고정한다."""
     entries_by_date = {
@@ -357,7 +334,7 @@ def _validate_and_ground_analysis(
         keywords = [value[:40] for value in source_entry.get("keywords", []) if value][:8]
         display_summary = panel.display_summary.strip()
         if not display_summary:
-            display_summary = source_summary[:180]
+            display_summary = f"{index}컷에 일기 속 장면을 담았어요."
         location = panel.location.strip()
         if not location or location.casefold() == "unspecified" or location.casefold() not in source_summary.casefold():
             location = "unspecified"
@@ -375,10 +352,11 @@ def _validate_and_ground_analysis(
         ))
 
     gender = user_gender if user_gender in {"male", "female"} else None
+    age_clause = f" age {user_age}" if isinstance(user_age, int) and 0 <= user_age <= 120 else ""
     if gender:
-        protagonist = f"If shown, diary author is {gender}-presenting in every panel; no stereotypes or unsupported traits."
+        protagonist = f"If shown, diary author is{age_clause} {gender}-presenting in every panel; no stereotypes or unsupported traits."
     else:
-        protagonist = "If shown, diary author is gender-neutral in every panel; do not assign gender or add an unrecorded person."
+        protagonist = f"If shown, diary author is{age_clause} gender-neutral in every panel; do not assign gender or add an unrecorded person."
     summary = analysis.summary.strip()[:300] or "이번 주 일기에 기록된 장면을 담았어요."
     return WeeklyComicAnalysis(summary=summary, panels=panels, protagonist_description=protagonist)
 
@@ -421,6 +399,7 @@ def ground_weekly_analysis(
     analysis: WeeklyComicAnalysis,
     entries: list[dict],
     user_gender: str | None = None,
+    user_age: int | None = None,
 ) -> WeeklyComicAnalysis:
     """다시 조회한 DB 요약에 분석 결과를 맞추고 날짜·사실·보조값을 정규화한다."""
     normalized = _normalize_entries(entries)
@@ -429,4 +408,5 @@ def ground_weekly_analysis(
         analysis,
         [_group_source(group) for group in groups],
         user_gender=user_gender,
+        user_age=user_age,
     )

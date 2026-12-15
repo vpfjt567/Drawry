@@ -46,6 +46,25 @@ def _credentials() -> tuple[str, str]:
     return account_id, api_token
 
 
+def _image_data_uri(encoded: str) -> str:
+    """Label Cloudflare's original image bytes with their detected supported format."""
+    try:
+        image = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError) as error:
+        raise ThemeGenerationError("Cloudflare 이미지 응답의 데이터 형식이 올바르지 않습니다.", retryable=True) from error
+    if image.startswith(b"\xff\xd8\xff") and image.endswith(b"\xff\xd9"):
+        mime = "image/jpeg"
+    elif image.startswith(b"\x89PNG\r\n\x1a\n") and image.endswith(b"IEND\xaeB`\x82"):
+        mime = "image/png"
+    elif image.startswith(b"RIFF") and image[8:12] == b"WEBP":
+        mime = "image/webp"
+    elif image.startswith((b"GIF87a", b"GIF89a")) and image.endswith(b"\x3b"):
+        mime = "image/gif"
+    else:
+        raise ThemeGenerationError("Cloudflare가 지원하지 않거나 손상된 이미지 형식을 반환했습니다.", retryable=True)
+    return f"data:{mime};base64,{encoded}"
+
+
 def _post_model(model: str, payload: dict, timeout: float) -> dict:
     account_id, api_token = _credentials()
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
@@ -125,13 +144,7 @@ def generate_image_with_retries(prompt: str, max_retries: int = 2) -> GeneratedI
             image = result.get("image") if isinstance(result, dict) else None
             if not isinstance(image, str) or not image:
                 raise ThemeGenerationError("Cloudflare 이미지 응답에 그림 데이터가 없습니다.", retryable=True)
-            try:
-                base64.b64decode(image, validate=True)
-            except (ValueError, TypeError) as error:
-                raise ThemeGenerationError(
-                    "Cloudflare 이미지 응답의 데이터 형식이 올바르지 않습니다.", retryable=True
-                ) from error
-            return GeneratedImage(f"data:image/jpeg;base64,{image}", api_retries)
+            return GeneratedImage(_image_data_uri(image), api_retries)
         except ThemeGenerationError as error:
             if not error.retryable or attempt >= max_retries:
                 raise ThemeGenerationError(
@@ -157,8 +170,4 @@ def generate_image(prompt: str) -> str:
     image = result.get("image") if isinstance(result, dict) else None
     if not isinstance(image, str) or not image:
         raise ThemeGenerationError("Cloudflare 이미지 응답에 그림 데이터가 없습니다.")
-    try:
-        base64.b64decode(image, validate=True)
-    except (ValueError, TypeError) as error:
-        raise ThemeGenerationError("Cloudflare 이미지 응답의 데이터 형식이 올바르지 않습니다.") from error
-    return f"data:image/jpeg;base64,{image}"
+    return _image_data_uri(image)
