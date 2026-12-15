@@ -19,6 +19,7 @@ from backend.app.models.friendship import Friendship
 from backend.app.models.theme import Theme
 from backend.app.models.user import User
 from backend.app.models.weekly_comic import WeeklyComic, WeeklyComicDiary
+from backend.app.services.notification_service import COMIC, notify_accepted_friends
 from backend.app.services.storage_service import (
     StorageConfigurationError,
     StorageError,
@@ -826,6 +827,7 @@ def save_completed_job(db: Session, user_id: uuid.UUID, job_id: uuid.UUID) -> di
             .with_for_update()
         )
         old_path = prior_comic.img_url if prior_comic else None
+        was_public = bool(prior_comic and prior_comic.visibility)
         analysis = WeeklyComicAnalysis.model_validate(job["analysis"])
         if prior_comic is None:
             comic = WeeklyComic(
@@ -851,6 +853,8 @@ def save_completed_job(db: Session, user_id: uuid.UUID, job_id: uuid.UUID) -> di
         db.execute(delete(WeeklyComicDiary).where(WeeklyComicDiary.comic_id == comic.id))
         diary_ids = job.get("diary_ids", [])
         db.add_all([WeeklyComicDiary(comic_id=comic.id, diary_id=diary_id) for diary_id in diary_ids])
+        if comic.visibility and not was_public:
+            notify_accepted_friends(db, user_id, COMIC, comic.id)
         db.commit()
         db.refresh(comic)
     except Exception:

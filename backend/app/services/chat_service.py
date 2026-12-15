@@ -117,7 +117,7 @@ def get_latest_chat_history(db: Session, user_id: uuid.UUID) -> ChatHistoryRespo
         .join(ChatLog, ChatLog.id == ChatMessage.conversation_id)
         .where(ChatLog.user_id == user_id)
         .group_by(ChatMessage.conversation_id)
-        .order_by(func.max(ChatMessage.created_at).desc())
+        .order_by(func.max(ChatMessage.created_at).desc(), ChatMessage.conversation_id.desc())
         .limit(1)
     )
     if latest_conversation_id is None:
@@ -127,7 +127,7 @@ def get_latest_chat_history(db: Session, user_id: uuid.UUID) -> ChatHistoryRespo
         db.scalars(
             select(ChatMessage)
             .where(ChatMessage.conversation_id == latest_conversation_id)
-            .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+            .order_by(ChatMessage.sequence.desc())
             .limit(HISTORY_MESSAGE_LIMIT)
         ).all()
     )
@@ -186,12 +186,25 @@ def create_chat_response(
             select(ChatLog).where(
                 ChatLog.id == request.conversation_id,
                 ChatLog.user_id == user_id,
-            )
+            ).with_for_update()
         )
         if conversation is None:
             raise AppError("CHAT_NOT_FOUND", "대화를 찾을 수 없습니다.", status_code=404)
 
-    user_message = ChatMessage(conversation_id=conversation.id, role="user", content=content)
+    next_sequence = (
+        db.scalar(
+            select(func.coalesce(func.max(ChatMessage.sequence), 0) + 1).where(
+                ChatMessage.conversation_id == conversation.id
+            )
+        )
+        or 1
+    )
+    user_message = ChatMessage(
+        conversation_id=conversation.id,
+        sequence=next_sequence,
+        role="user",
+        content=content,
+    )
     db.add(user_message)
     db.flush()
 
@@ -199,7 +212,7 @@ def create_chat_response(
         db.scalars(
             select(ChatMessage)
             .where(ChatMessage.conversation_id == conversation.id)
-            .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc())
+            .order_by(ChatMessage.sequence.desc())
             .limit(CONTEXT_MESSAGE_LIMIT)
         ).all()
     )
@@ -255,7 +268,12 @@ def create_chat_response(
             f"{target_date}은 아직 지나지 않은 날이라 일기를 미리 작성할 수 없어. "
             "그날이 지난 뒤 실제 있었던 일을 들려주면 함께 일기로 정리해줄게."
         )
-        db.add(ChatMessage(conversation_id=conversation.id, role="assistant", content=reply))
+        db.add(ChatMessage(
+            conversation_id=conversation.id,
+            sequence=next_sequence + 1,
+            role="assistant",
+            content=reply,
+        ))
         db.commit()
         return ChatResponse(conversation_id=conversation.id, reply=reply, actions=[])
 
@@ -444,6 +462,11 @@ def create_chat_response(
                 diary_id=selected_diary["diary_id"],
             )
         )
-    db.add(ChatMessage(conversation_id=conversation.id, role="assistant", content=reply))
+    db.add(ChatMessage(
+        conversation_id=conversation.id,
+        sequence=next_sequence + 1,
+        role="assistant",
+        content=reply,
+    ))
     db.commit()
     return ChatResponse(conversation_id=conversation.id, reply=reply, actions=actions)

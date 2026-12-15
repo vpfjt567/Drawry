@@ -259,8 +259,8 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     }
     const shouldLeave = await confirm({
       title: '작성하던 일기를 그만둘까요?',
-      message: '작성한 내용은 임시 저장됩니다.',
-      confirmLabel: '그만두기',
+      message: '작성한 제목과 내용은 임시 저장되지만, 생성한 그림은 저장되지 않습니다.',
+      confirmLabel: '임시 저장 후 나가기',
       cancelLabel: '계속 작성',
     });
     if (!shouldLeave) return;

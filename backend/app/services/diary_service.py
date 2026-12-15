@@ -16,6 +16,7 @@ from backend.app.schemas.diaries import DiaryCreate, DiaryDraftSave, DiaryUpdate
 from backend.app.services import image_pipeline
 from backend.app.services.embedding_service import save_diary_embedding
 from backend.app.services.diary_draft_service import save_analysis
+from backend.app.services.notification_service import DIARY, notify_accepted_friends
 
 KST = timezone(timedelta(hours=9))
 logger = logging.getLogger(__name__)
@@ -63,6 +64,8 @@ def create_diary(
     diary.img_url = img_url
     diary.status = "completed"
     diary.font_id = body.font_id
+    if diary.visibility:
+        notify_accepted_friends(db, user_id, DIARY, diary.id)
 
     save_analysis(db, diary_id, image_draft)
 
@@ -171,6 +174,7 @@ def list_my_diary_calendar(
 
 
 def update_diary(db: Session, diary: Diary, body: DiaryUpdate, *, img_url: str | None = None, image_draft=None) -> Diary:
+    was_public = diary.visibility
     content_changed = (
         "content" in body.model_fields_set
         and body.content is not None
@@ -187,6 +191,9 @@ def update_diary(db: Session, diary: Diary, body: DiaryUpdate, *, img_url: str |
 
     if image_draft is not None:
         diary.img_url = img_url
+
+    if not was_public and diary.visibility:
+        notify_accepted_friends(db, diary.user_id, DIARY, diary.id)
 
     if content_changed:
         try:
