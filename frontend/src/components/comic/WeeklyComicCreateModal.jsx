@@ -9,8 +9,8 @@ import {
 } from '../../api/weeklyComicApi.js';
 import { addDays, addMonths, formatDateRange, getCalendarDays, startOfWeek, todayKey, toMonthKey, WEEKDAYS } from '../../utils/date.js';
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../icons.jsx';
+import { themeIcon } from '../../utils/themeIcons.js';
 
-const MATERIAL_ICONS = { 크레파스: '🖍️', 수채화: '🎨', 색연필: '✏️', 파스텔: '🟣', 유화: '🖌️' };
 const STAGES = {
   queued: '생성을 준비하고 있어요…',
   composing: '그림 구성을 준비하고 있어요…',
@@ -328,7 +328,7 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
                     <label key={theme.id} className="cursor-pointer">
                       <input type="radio" name="weekly-theme" value={theme.id} checked={themeId === theme.id} onChange={() => setThemeId(theme.id)} className="peer sr-only" />
                       <span className="flex min-h-[96px] flex-col items-center justify-center gap-2 rounded-[14px] border border-[#e4ddd4] bg-white p-3 text-center transition hover:border-brown peer-checked:border-brown peer-checked:bg-[#fbede5] peer-checked:text-[#8d472b] peer-checked:shadow-[0_0_0_1px_#a95e3d] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-brown">
-                        <span aria-hidden="true" className="text-2xl">{MATERIAL_ICONS[theme.img_type] || '🎨'}</span>
+                        <span aria-hidden="true" className="text-2xl">{themeIcon(theme.img_type)}</span>
                         <strong className="text-sm">{theme.img_type}</strong>
                       </span>
                     </label>
