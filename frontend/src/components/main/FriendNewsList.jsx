@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { listFriendDiaryFeed } from '../../api/friendApi.js';
-import { listFriendNewsMock } from '../../api/friendNewsMock.js';
+import { listFriendNews, markFriendNewsRead } from '../../api/friendApi.js';
 import { getWeekOfMonth } from '../../utils/date.js';
 import { UserCheckIcon } from '../icons.jsx';
 
@@ -18,8 +17,7 @@ function formatTimeAgo(createdAt) {
 
 /**
  * 친구 소식 목록 (예전 "친구의 일기"). 친구의 새 일기·주간 만화 완성·친구 수락을 최신순으로 섞어 보여 준다.
- * - 일기: 실제 API (GET /friends/diaries) → 누르면 친구 일기 상세
- * - 주간 만화·친구: ⚠ 임시 데이터 (api/friendNewsMock.js, 백엔드 API 없음) → 누르면 친구 마이페이지(주간 만화 탭)
+ * - 알림은 notifications 테이블에서 읽지 않은 항목만 가져온다.
  *
  * 넓은 화면(xl, 1280px 이상)에서는 목록 상자 높이를 옆의 "한주 만화" 슬라이드와 똑같이 맞춘다.
  *  - 목록이 짧아도(예: 3개) 상자는 같은 높이를 유지하고,
@@ -112,19 +110,10 @@ export default function FriendNewsList({ className = '' }) {
     let active = true;
     setLoading(true);
     setError(null);
-    Promise.all([
-      listFriendDiaryFeed(),
-      // 임시 데이터는 실패해도 일기 목록은 보여 준다
-      listFriendNewsMock().catch((mockError) => {
-        console.error('[Drewary] 임시 친구 소식 실패', mockError);
-        return [];
-      }),
-    ])
-      .then(([diaries, others]) => {
+    listFriendNews()
+      .then((items) => {
         if (!active) return;
-        const merged = [...diaries.map((item) => ({ ...item, type: 'diary' })), ...others];
-        merged.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); // 최신순
-        setNews(merged);
+        setNews(items);
       })
       .catch((loadError) => {
         if (active) setError(loadError?.message || '친구 소식을 불러오지 못했어요.');
@@ -136,6 +125,19 @@ export default function FriendNewsList({ className = '' }) {
       active = false;
     };
   }, [retryKey]);
+
+  async function openNews(item) {
+    try {
+      await markFriendNewsRead(item.notificationId);
+      setNews((current) => current.filter((newsItem) => newsItem.notificationId !== item.notificationId));
+    } catch (readError) {
+      // 읽음 저장에 실패하면 다음 조회 때 다시 노출되도록 둔다.
+      console.error('[Drewary] 친구 소식 읽음 처리 실패', readError);
+    }
+    navigate(newsPath(item), {
+      state: { from: location.pathname + location.search },
+    });
+  }
 
   return (
     <div className={`relative rounded-[20px] border border-line bg-card ${className}`}>
@@ -168,9 +170,7 @@ export default function FriendNewsList({ className = '' }) {
               <li key={`${item.type}-${item.id}`} className="xl:min-h-0">
                 <button
                   type="button"
-                  onClick={() => navigate(newsPath(item), {
-                    state: { from: location.pathname + location.search },
-                  })}
+                  onClick={() => openNews(item)}
                   className="flex h-[84px] w-full items-center gap-4 rounded-xl px-3 text-left transition hover:bg-slide/50 focus-visible:outline-2 focus-visible:outline-brown xl:h-full"
                 >
                   <NewsBadge item={item} />

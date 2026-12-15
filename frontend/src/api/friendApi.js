@@ -39,6 +39,27 @@ export async function searchUserBySiteName(siteName) {
   return data.map((user) => ({ ...fromApiUser(user), friendshipStatus: user.friendship_status }));
 }
 
+/** 읽지 않은 친구 소식 알림 목록 */
+export async function listFriendNews() {
+  const { data } = await client.get('/notifications/friend-news');
+  return data.map((item) => ({
+    notificationId: item.notification_id,
+    id: item.id,
+    type: item.type,
+    authorId: item.author_id,
+    name: item.name,
+    title: item.title,
+    createdAt: item.created_at,
+    diaryDate: item.diary_date ?? null,
+    weekStartDate: item.week_start_date ?? null,
+  }));
+}
+
+/** 친구 소식을 열었을 때 읽음으로 처리한다. */
+export async function markFriendNewsRead(notificationId) {
+  await client.patch(`/notifications/${notificationId}/read`);
+}
+
 /** 친구 요청 보내기 (상대 닉네임으로). 내 닉네임이 없으면 400 SITE_NAME_REQUIRED */
 export async function sendFriendRequest(siteName) {
   const { data } = await client.post('/friends/requests', { site_name: siteName });

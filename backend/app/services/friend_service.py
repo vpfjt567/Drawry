@@ -14,6 +14,7 @@ from backend.app.core.errors import AppError
 from backend.app.models.diary import Diary
 from backend.app.models.friendship import Friendship
 from backend.app.models.user import User
+from backend.app.services.notification_service import FRIEND_ACCEPTED, notify_user
 from backend.app.schemas.user import is_valid_site_name, normalize_site_name
 from backend.app.schemas.friends import (
     FriendRequestResponse,
@@ -167,6 +168,7 @@ def accept_request(db: Session, me: User, friendship_id: uuid.UUID) -> FriendReq
         raise _request_not_found()
     fs.status = "accepted"
     fs.accepted_at = datetime.now(timezone.utc)
+    notify_user(db, fs.requester_id, me.id, FRIEND_ACCEPTED, fs.id)
     db.commit()
     requester = db.get(User, fs.requester_id)
     return FriendRequestResponse(
