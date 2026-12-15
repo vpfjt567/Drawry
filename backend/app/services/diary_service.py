@@ -186,7 +186,7 @@ def update_diary(db: Session, diary: Diary, body: DiaryUpdate, *, img_url: str |
     )
 
     for field in body.model_fields_set:
-        if field == "image_preview_id":
+        if field in ("image_preview_id", "remove_image"):
             continue
         value = getattr(body, field)
         if field in ("content", "visibility") and value is None:
@@ -195,6 +195,9 @@ def update_diary(db: Session, diary: Diary, body: DiaryUpdate, *, img_url: str |
 
     if image_draft is not None:
         diary.img_url = img_url
+    elif body.remove_image:
+        # 텍스트 일기로 변경: DB의 그림 경로만 비운다 (Storage 파일은 저장이 끝난 뒤 API에서 지움)
+        diary.img_url = None
 
     if not was_public and diary.visibility:
         notify_accepted_friends(db, diary.user_id, DIARY, diary.id)

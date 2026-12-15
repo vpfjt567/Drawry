@@ -53,6 +53,8 @@ class DiaryUpdate(BaseModel):
     visibility: bool | None = None
     font_id: int | None = Field(default=None, ge=1)
     image_preview_id: str | None = None
+    # true면 저장된 그림을 지우고 텍스트 일기로 바꾼다 (AI 코멘트·감정 분석은 유지)
+    remove_image: bool = False
 
     @field_validator("content")
     @classmethod
@@ -63,6 +65,8 @@ class DiaryUpdate(BaseModel):
     def at_least_one_field(self) -> "DiaryUpdate":
         if not self.model_fields_set:
             raise ValueError("수정할 내용이 없습니다.")
+        if self.remove_image and self.image_preview_id:
+            raise ValueError("그림 삭제(remove_image)와 새 그림(image_preview_id)은 함께 보낼 수 없습니다.")
         return self
 
 
