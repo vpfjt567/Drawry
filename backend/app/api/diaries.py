@@ -3,6 +3,7 @@ import logging
 import time
 import uuid
 from datetime import date
+from types import SimpleNamespace
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, Response, status
@@ -26,7 +27,7 @@ from backend.app.schemas.diaries import (
 from backend.app.core.errors import AppError
 from backend.app.models.diary_analysis import DiaryAnalysisResult
 from backend.app.models.diary import Diary
-from backend.app.services import diary_draft_service, diary_service
+from backend.app.services import diary_draft_service, diary_service, image_pipeline
 from backend.app.services.emotion_category import to_emotion_category
 from backend.app.services.storage_service import (
     StorageError,
@@ -129,8 +130,17 @@ def create_diary(
     user: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> DiaryResponse:
-    """사용자가 저장을 누른 뒤에만 Storage와 DB에 일기·이미지를 보관한다."""
-    draft = diary_draft_service.get_image_draft(body.image_preview_id, user.id, body.content)
+    """사용자가 저장을 누른 뒤에만 Storage와 DB에 일기·이미지를 보관한다.
+    image_preview_id가 없으면 그림 없이 글만 저장한다. 이때도 AI 코멘트·감정 분석은 한다
+    (그림 생성 횟수는 쓰지 않음). 분석에 실패해도 일기 원문은 저장한다.
+    """
+    draft = (
+        diary_draft_service.get_image_draft(body.image_preview_id, user.id, body.content)
+        if body.image_preview_id
+        else None
+    )
+    # 글만 저장: 그림 없이 분석만. save_analysis가 draft.analysis를 읽으므로 같은 모양으로 넘긴다
+    analysis_source = draft if draft is not None else SimpleNamespace(analysis=_analyze_text_only(body.content))
     existing_draft = db.scalar(
         select(Diary).where(
             Diary.user_id == user.id,
@@ -143,7 +153,9 @@ def create_diary(
     image_url: str | None = None
 
     try:
-        if draft.image_data_uri:
+        if draft is None:
+            img_url = None
+        elif draft.image_data_uri:
             stored = upload_image_data_uri(
                 draft.image_data_uri,
                 object_path_prefix=f"diaries/{user.id}/{diary_id}",
@@ -162,7 +174,7 @@ def create_diary(
             body,
             diary_id=diary_id,
             img_url=img_url,
-            image_draft=draft,
+            image_draft=analysis_source,
         )
     except StorageError as error:
         raise AppError("IMAGE_STORAGE_FAILED", str(error), status_code=502) from error
@@ -175,14 +187,27 @@ def create_diary(
                 logger.error("DB 저장 실패 후 이미지 정리 실패: error=%s", type(cleanup_error).__name__)
         raise
 
-    diary_draft_service.mark_image_draft_saved(body.image_preview_id, user.id)
+    if draft is not None:
+        diary_draft_service.mark_image_draft_saved(body.image_preview_id, user.id)
+    analysis = analysis_source.analysis
     return _diary_response(
         diary,
         image_url=image_url,
-        ai_review=(draft.analysis.ai_review if draft.analysis else None),
-        emotion=(draft.analysis.emotion if draft.analysis else None),
-        emotion_rate=(draft.analysis.emotion_rate if draft.analysis else None),
+        ai_review=(analysis.ai_review if analysis else None),
+        emotion=(analysis.emotion if analysis else None),
+        emotion_rate=(analysis.emotion_rate if analysis else None),
     )
+
+
+def _analyze_text_only(content: str):
+    """글만 저장할 때의 AI 분석 (코멘트·감정·검색용). 실패하면 None → 일기는 분석 없이 저장된다.
+    일기 본문은 로그에 남기지 않는다."""
+    try:
+        analysis, _safety_flag = image_pipeline._analyze(content)
+        return analysis
+    except Exception as error:
+        logger.warning("글만 저장 - 일기 분석 실패: %s", getattr(error, "code", type(error).__name__))
+        return None
 
 
 @router.get("", response_model=DiaryListResponse)
@@ -366,7 +391,7 @@ def update_diary(
             diary,
             body,
             img_url=img_url,
-            image_draft=draft,
+            image_draft=analysis_source,
         )
     except StorageError as error:
         db.rollback()

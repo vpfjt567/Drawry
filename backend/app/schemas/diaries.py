@@ -20,7 +20,8 @@ class DiaryCreate(BaseModel):
     title: str = Field(min_length=1, max_length=TITLE_MAX_LENGTH)
     content: str = Field(min_length=1, max_length=CONTENT_MAX_LENGTH)
     visibility: bool = False  # 게시 여부 (기본 비공개)
-    image_preview_id: str
+    # 그림 미리보기 ID. 없으면(null) 그림 없이 글만 저장한다 (2026-12-15, 그림 생성 횟수 제한 대응)
+    image_preview_id: str | None = None
     font_id: int | None = Field(default=None, ge=1)
 
     @field_validator("title")

@@ -43,9 +43,10 @@ def create_diary(
     body: DiaryCreate,
     *,
     diary_id: uuid.UUID,
-    img_url: str,
+    img_url: str | None,
     image_draft,
 ) -> Diary:
+    """image_draft.analysis가 None이면(글만 저장 + 분석 실패) 분석·검색 벡터 없이 원문만 저장한다."""
     if body.diary_date > _today_kst():
         raise AppError("INVALID_DIARY_DATE", "미래 날짜의 일기는 쓸 수 없습니다.", status_code=400)
     diary = db.scalar(
@@ -67,7 +68,9 @@ def create_diary(
     if diary.visibility:
         notify_accepted_friends(db, user_id, DIARY, diary.id)
 
-    save_analysis(db, diary_id, image_draft)
+    analysis = getattr(image_draft, "analysis", None)
+    if analysis is not None:
+        save_analysis(db, diary_id, image_draft)
 
     try:
         db.commit()
@@ -75,18 +78,19 @@ def create_diary(
         # uq_diaries_user_date 위반 = 같은 날짜에 이미 일기가 있음
         db.rollback()
         raise AppError("DIARY_ALREADY_EXISTS", "이 날짜에는 이미 일기가 있습니다.", status_code=409)
-    #임베딩 처리 시도 추가
-    try:
-        save_diary_embedding(
-            db,
-            diary_id,
-            image_draft.analysis.ai_summaries,
-            image_draft.analysis.ai_review,
-        )
-        db.commit()
-    except Exception:
-        db.rollback()
-        logger.exception("일기 임베딩 저장 실패: diary_id=%s", diary_id)
+    #임베딩 처리 시도 추가 (분석이 없으면 만들 재료가 없어 건너뜀)
+    if analysis is not None:
+        try:
+            save_diary_embedding(
+                db,
+                diary_id,
+                analysis.ai_summaries,
+                analysis.ai_review,
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("일기 임베딩 저장 실패: diary_id=%s", diary_id)
 
     db.refresh(diary)
     return diary
