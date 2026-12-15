@@ -8,13 +8,15 @@ import ChatbotModal from './ChatbotModal.jsx';
  *   1808px부터 여백이 104px 이상이라 80px 버튼이 들어간다.
  * - 그보다 좁으면: 본문 오른쪽 끝에 맞춰 내용 위에 겹쳐 뜬다.
  * - 1024px 미만: 하단 메뉴 바 위에 뜬다.
+ * - top과 bottom을 함께 줘서 본문이 짧아도 화면 아래에 붙는다 (top = 화면 높이 - bottom 여백 - 버튼 높이).
+ *   MainLayout의 <main>이 화면 높이를 채워야 동작한다.
  */
 export default function ChatbotButton() {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <div className="pointer-events-none sticky bottom-[calc(88px+env(safe-area-inset-bottom))] mt-10 flex justify-end lg:bottom-8">
+      <div className="pointer-events-none sticky top-[calc(100dvh_-_88px_-_env(safe-area-inset-bottom)_-_64px)] bottom-[calc(88px+env(safe-area-inset-bottom))] mt-10 flex justify-end lg:top-[calc(100dvh_-_32px_-_80px)] lg:bottom-8">
         <button
           type="button"
           aria-label="AI 챗봇과 대화하기"
