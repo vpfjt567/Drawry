@@ -1,4 +1,5 @@
 """사용자 조회·생성·수정·탈퇴 로직."""
+import logging
 import secrets
 import string
 import uuid
@@ -23,6 +24,7 @@ from backend.app.schemas.user import (
     normalize_site_name,
 )
 
+logger = logging.getLogger(__name__)
 DEFAULT_NICKNAME = "드루어리 사용자"
 NICKNAME_MAX_LENGTH = 30
 USER_CODE_ALPHABET = string.ascii_uppercase + string.digits
@@ -142,43 +144,144 @@ def update_me(db: Session, user: User, body: UserUpdateRequest) -> User:
     return user
 
 
+SOCIAL_PROVIDERS = ("kakao", "google", "naver")
+
+
+def _unlink_kakao(access_token: str | None) -> None:
+    """카카오 연결 해제 (형승 구현을 함수로 분리). 토큰이 없거나 해제에 실패하면 탈퇴를 막는다."""
+    if not access_token:
+        raise AppError(
+            "KAKAO_UNLINK_TOKEN_MISSING",
+            "카카오 연결 해제 정보를 가져오지 못했어요. 카카오로 다시 로그인한 뒤 탈퇴해 주세요.",
+            status_code=400,
+        )
+    try:
+        unlink_response = requests.post(
+            "https://kapi.kakao.com/v1/user/unlink",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=(5, 15),
+        )
+    except requests.RequestException:
+        raise AppError(
+            "KAKAO_UNLINK_FAILED",
+            "카카오 연결을 해제하지 못했어요. 잠시 후 다시 시도해 주세요.",
+            status_code=502,
+        ) from None
+    if not unlink_response.ok:
+        raise AppError(
+            "KAKAO_UNLINK_FAILED",
+            "카카오 연결을 해제하지 못했어요. 다시 로그인한 뒤 재시도해 주세요.",
+            status_code=502,
+        )
+
+
+def _revoke_google(access_token: str | None) -> None:
+    """구글 앱 권한(토큰) 취소. 토큰이 없으면 건너뛴다.
+    구글은 이미 만료·취소된 토큰이면 400(invalid_token)을 주는데, 취소할 권한이 남아 있지 않다는 뜻이라 성공으로 본다.
+    """
+    if not access_token:
+        return
+    try:
+        response = requests.post(
+            "https://oauth2.googleapis.com/revoke",
+            data={"token": access_token},
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=(5, 15),
+        )
+    except requests.RequestException:
+        raise AppError(
+            "GOOGLE_REVOKE_FAILED",
+            "구글 연결을 해제하지 못했어요. 잠시 후 다시 시도해 주세요.",
+            status_code=502,
+        ) from None
+    if response.ok or response.status_code == 400:
+        return
+    raise AppError(
+        "GOOGLE_REVOKE_FAILED",
+        "구글 연결을 해제하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        status_code=502,
+    )
+
+
+def _unlink_naver(access_token: str | None) -> None:
+    """네이버 연결 해제 (네이버 토큰 삭제 API: grant_type=delete, service_provider=NAVER 필수).
+    - 토큰이 없으면 건너뛴다 (구글과 같음)
+    - 서버에 네이버 키가 없으면 경고만 남기고 건너뛴다 (탈퇴 자체는 막지 않음)
+    - 해제에 실패하면 카카오처럼 탈퇴를 막고 다시 로그인하도록 안내한다
+    """
+    if not access_token:
+        return
+    client_id = settings.naver_client_id.strip()
+    client_secret = settings.naver_client_secret.strip()
+    if not client_id or not client_secret:
+        logger.warning("NAVER_CLIENT_ID/SECRET 미설정: 네이버 연결 해제를 건너뜀")
+        return
+
+    failed = AppError(
+        "NAVER_UNLINK_FAILED",
+        "네이버 연결을 해제하지 못했어요. 네이버로 다시 로그인한 뒤 탈퇴해 주세요.",
+        status_code=502,
+    )
+    try:
+        response = requests.post(
+            "https://nid.naver.com/oauth2.0/token",
+            data={
+                "grant_type": "delete",
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "access_token": access_token,
+                "service_provider": "NAVER",
+            },
+            timeout=(5, 15),
+        )
+        body = response.json()
+    except (requests.RequestException, ValueError):
+        raise failed from None
+    # 성공 응답: {"access_token": "...", "result": "success"} / 실패: {"error": "...", "error_description": "..."}
+    if not response.ok or body.get("result") != "success":
+        logger.warning("네이버 연결 해제 실패: error=%s", body.get("error"))
+        raise failed
+
+
+def _resolve_login_provider(linked: list[str], login_provider: str | None) -> str | None:
+    """이번 탈퇴 요청의 토큰이 어느 소셜 것인지 정한다.
+    브라우저는 '이번에 로그인한 수단'의 토큰 하나만 가지고 있으므로, 그 수단만 연결 해제할 수 있다.
+    """
+    if login_provider:
+        if login_provider not in linked:
+            raise AppError(
+                "PROVIDER_NOT_LINKED", "이 계정에 연결되지 않은 로그인 수단입니다.", status_code=400
+            )
+        return login_provider
+    # provider를 보내지 않는 이전 프론트 호환: 로그인 수단이 하나면 그것, 아니면 기존 동작(카카오)
+    if len(linked) == 1:
+        return linked[0]
+    if "kakao" in linked:
+        return "kakao"
+    return None
+
+
 def delete_account(
     user_id: uuid.UUID,
     *,
-    kakao_access_token: str | None = None,
-    kakao_linked: bool = False,
+    linked_providers: list[str],
+    login_provider: str | None = None,
+    provider_access_token: str | None = None,
 ) -> None:
     """회원 탈퇴 (완전 삭제).
 
-    카카오 계정이면 먼저 카카오 연결을 해제한 뒤 Supabase Auth Admin API로
-    로그인 계정을 삭제한다. 관리자 키는 서버 설정에서만 읽는다.
+    1) 이번에 로그인한 소셜 수단의 연결을 해제한다 (카카오: unlink / 구글: 토큰 취소 / 네이버: 토큰 삭제)
+    2) Supabase Auth Admin API로 로그인 계정을 삭제한다 → 외래키로 users, 일기 등이 함께 지워진다
+    관리자 키는 서버 설정에서만 읽는다.
     TODO: 그림 기능이 생기면 Storage의 이미지 파일도 여기서 먼저 지울 것.
     """
-    if kakao_linked:
-        if not kakao_access_token:
-            raise AppError(
-                "KAKAO_UNLINK_TOKEN_MISSING",
-                "카카오 연결 해제 정보를 가져오지 못했어요. 카카오로 다시 로그인한 뒤 탈퇴해 주세요.",
-                status_code=400,
-            )
-        try:
-            unlink_response = requests.post(
-                "https://kapi.kakao.com/v1/user/unlink",
-                headers={"Authorization": f"Bearer {kakao_access_token}"},
-                timeout=(5, 15),
-            )
-        except requests.RequestException:
-            raise AppError(
-                "KAKAO_UNLINK_FAILED",
-                "카카오 연결을 해제하지 못했어요. 잠시 후 다시 시도해 주세요.",
-                status_code=502,
-            ) from None
-        if not unlink_response.ok:
-            raise AppError(
-                "KAKAO_UNLINK_FAILED",
-                "카카오 연결을 해제하지 못했어요. 다시 로그인한 뒤 재시도해 주세요.",
-                status_code=502,
-            )
+    provider = _resolve_login_provider(linked_providers, login_provider)
+    if provider == "kakao":
+        _unlink_kakao(provider_access_token)
+    elif provider == "google":
+        _revoke_google(provider_access_token)
+    elif provider == "naver":
+        _unlink_naver(provider_access_token)
 
     supabase_url = settings.supabase_url.rstrip("/")
     service_key = settings.supabase_service_role_key.strip()

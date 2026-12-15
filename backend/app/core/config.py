@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     supabase_signed_url_ttl_seconds: int = 3600
     jwt_audience: str = "authenticated"
 
+    # 네이버 로그인 앱 키 (회원 탈퇴 시 네이버 연결 해제에 사용). 백엔드 전용, 프론트에 전달하지 않는다
+    naver_client_id: str = ""
+    naver_client_secret: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

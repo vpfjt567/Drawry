@@ -1,4 +1,6 @@
 """내 정보 API. 모든 엔드포인트는 로그인 필수."""
+from typing import Literal
+
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
@@ -13,6 +15,8 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 class DeleteMeRequest(BaseModel):
+    # 이번에 로그인한 소셜 수단과 그 토큰 (브라우저 세션의 provider_token). 그 수단의 연결만 해제할 수 있다
+    provider: Literal["kakao", "google", "naver"] | None = None
     provider_access_token: str | None = Field(default=None, min_length=1, max_length=8192)
 
 
@@ -64,12 +68,11 @@ def delete_me(
     body: DeleteMeRequest,
     auth_user: AuthUser = Depends(get_current_user),
 ) -> Response:
-    """회원 탈퇴. 카카오 연결을 해제한 뒤 로그인 계정과 앱 데이터를 삭제한다."""
+    """회원 탈퇴. 이번에 로그인한 소셜 수단의 연결을 해제한 뒤 로그인 계정과 앱 데이터를 삭제한다."""
     user_service.delete_account(
         auth_user.id,
-        kakao_access_token=body.provider_access_token
-        if "kakao" in user_service.normalize_providers(auth_user.providers)
-        else None,
-        kakao_linked="kakao" in user_service.normalize_providers(auth_user.providers),
+        linked_providers=user_service.normalize_providers(auth_user.providers),
+        login_provider=body.provider,
+        provider_access_token=body.provider_access_token,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
