@@ -83,7 +83,7 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
           {/* 이번 주 이야기 */}
           <section aria-labelledby="comic-story-title" className="mt-6 flex gap-4 rounded-2xl bg-[#F6F0E8] px-5 py-5 sm:px-6">
             <img
-              src="/img/drewary-symbol.png"
+              src="/img/drawy.png"
               alt=""
               className="h-12 w-12 shrink-0 rounded-full border border-line bg-white object-contain p-1.5"
             />

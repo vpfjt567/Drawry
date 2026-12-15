@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { toCssFontFamily } from '../../api/fontApi.js';
+import { isLargeFont, toCssFontFamily } from '../../api/fontApi.js';
 import { ChevronLeftIcon, LockIcon } from '../icons.jsx';
 import { formatFullDate, fromDateKey, WEEKDAYS } from '../../utils/date.js';
 
@@ -17,6 +17,7 @@ export default function DiaryDetailContent({
   const weekday = WEEKDAYS[fromDateKey(diary.date).getDay()];
   const isPrivate = diary.visibility === false;
   const fontFamily = diary.fontFamily ? toCssFontFamily(diary.fontFamily) : null;
+  const largeFont = diary.fontFamily ? isLargeFont(diary.fontFamily) : false; // 나눔펜처럼 작게 보이는 글씨체는 크게
 
   return (
     <div className="mx-auto w-full max-w-[820px]">
@@ -44,7 +45,7 @@ export default function DiaryDetailContent({
           <h1
             id="detail-title"
             style={fontFamily ? { fontFamily } : undefined}
-            className="min-w-0 break-keep font-serif text-[28px] font-bold leading-snug text-ink sm:text-[34px]"
+            className={`min-w-0 break-keep font-serif font-bold leading-snug text-ink ${largeFont ? 'text-[36px] sm:text-[42px]' : 'text-[28px] sm:text-[34px]'}`}
           >
             {diary.title || formatFullDate(diary.date)}
           </h1>
@@ -58,7 +59,7 @@ export default function DiaryDetailContent({
 
         <p
           style={fontFamily ? { fontFamily } : undefined}
-          className="ruled-lines mt-6 whitespace-pre-wrap break-words font-serif text-[17px] text-dark sm:mt-8 sm:text-[19px]"
+          className={`ruled-lines mt-6 whitespace-pre-wrap break-words font-serif text-dark sm:mt-8 ${largeFont ? 'text-[24px] sm:text-[27px]' : 'text-[17px] sm:text-[19px]'}`}
         >
           {diary.content}
         </p>
@@ -84,7 +85,7 @@ export default function DiaryDetailContent({
             className="mt-9 flex gap-4 rounded-2xl bg-[#F6F0E8] px-5 py-6 sm:px-6"
           >
             <img
-              src="/img/drewary-symbol.png"
+              src="/img/drawy.png"
               alt=""
               className="h-12 w-12 shrink-0 rounded-full border border-line bg-white object-contain p-1.5"
             />

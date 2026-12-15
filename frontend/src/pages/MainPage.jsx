@@ -95,7 +95,7 @@ export default function MainPage() {
               type="button"
               onClick={() => setComicCreateOpen(true)}
               disabled={comicDiaryCount === 0}
-              className="rounded-full bg-brown px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
+              className="rounded-full bg-brown sm:ml-2 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
             >
               한주만화 그리기
             </button>
