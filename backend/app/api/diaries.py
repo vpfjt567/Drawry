@@ -27,6 +27,7 @@ from backend.app.core.errors import AppError
 from backend.app.models.diary_analysis import DiaryAnalysisResult
 from backend.app.models.diary import Diary
 from backend.app.services import diary_draft_service, diary_service
+from backend.app.services.emotion_category import to_emotion_category
 from backend.app.services.storage_service import (
     StorageError,
     create_signed_image_url,
@@ -69,6 +70,8 @@ def _diary_response(
     image_url: str | None = None,
     ai_review: str | None = None,
     image_url_resolved: bool = False,
+    emotion: str | None = None,
+    emotion_rate: int | None = None,
 ) -> DiaryResponse:
     response = DiaryResponse.model_validate(diary)
     if image_url is None and diary.img_url and not image_url_resolved:
@@ -77,7 +80,15 @@ def _diary_response(
         except StorageError:
             # Storage가 잠시 응답하지 않아도 일기 텍스트·목록은 계속 표시한다.
             image_url = None
-    return response.model_copy(update={"image_url": image_url, "ai_review": ai_review})
+    return response.model_copy(
+        update={
+            "image_url": image_url,
+            "ai_review": ai_review,
+            "emotion": emotion,
+            "emotion_rate": emotion_rate,
+            "emotion_category": to_emotion_category(emotion),
+        }
+    )
 
 
 @router.get("/image-usage")
@@ -169,6 +180,8 @@ def create_diary(
         diary,
         image_url=image_url,
         ai_review=(draft.analysis.ai_review if draft.analysis else None),
+        emotion=(draft.analysis.emotion if draft.analysis else None),
+        emotion_rate=(draft.analysis.emotion_rate if draft.analysis else None),
     )
 
 
@@ -202,6 +215,7 @@ def list_diaries(
         analysis.diary_id: (analysis.analyzed_data or {}).get("ai_review")
         for analysis in analyses
     }
+    analysis_by_diary_id = {analysis.diary_id: analysis for analysis in analyses}
 
     image_sign_started = time.perf_counter()
     try:
@@ -220,6 +234,8 @@ def list_diaries(
                 image_url=image_urls_by_path.get(diary.img_url),
                 ai_review=reviews_by_diary_id.get(diary.id),
                 image_url_resolved=True,
+                emotion=getattr(analysis_by_diary_id.get(diary.id), "emotion", None),
+                emotion_rate=getattr(analysis_by_diary_id.get(diary.id), "emotion_rate", None),
             )
             for diary in items
         ],
@@ -303,6 +319,8 @@ def read_diary(
     return _diary_response(
         diary,
         ai_review=(analysis.analyzed_data or {}).get("ai_review") if analysis else None,
+        emotion=analysis.emotion if analysis else None,
+        emotion_rate=analysis.emotion_rate if analysis else None,
     )
 
 
@@ -392,6 +410,8 @@ def update_diary(
         diary,
         image_url=image_url,
         ai_review=(analysis.analyzed_data or {}).get("ai_review") if analysis else None,
+        emotion=analysis.emotion if analysis else None,
+        emotion_rate=analysis.emotion_rate if analysis else None,
     )
 
 
