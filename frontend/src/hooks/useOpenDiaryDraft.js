@@ -18,8 +18,10 @@ export default function useOpenDiaryDraft() {
       message: '이어서 작성할까요?',
       confirmLabel: '이어쓰기',
       cancelLabel: '새로 작성',
+      dismissValue: null,
     });
 
+    if (resume === null) return;
     if (resume) {
       navigate(`/diary/new?date=${diary.date}`, {
         state: { from: returnTo, resumedDraftId: diary.id },
