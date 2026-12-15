@@ -391,7 +391,7 @@ def update_diary(
             diary,
             body,
             img_url=img_url,
-            image_draft=analysis_source,
+            image_draft=draft,
         )
     except StorageError as error:
         db.rollback()
