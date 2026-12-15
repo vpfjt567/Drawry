@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { listFriends } from '../api/friendApi.js';
 import FriendComicTab from '../components/comic/FriendComicTab.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
@@ -25,6 +25,11 @@ const TABS = [
  */
 export default function FriendProfilePage() {
   const { friendId } = useParams();
+  const location = useLocation();
+  const from = location.state?.from;
+  const backTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')
+    ? from
+    : '/mypage/friends';
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'comics' ? 'comics' : 'diary';
   const [state, setState] = useState({ status: 'loading', friend: null }); // loading | done | notFound | error
@@ -47,7 +52,7 @@ export default function FriendProfilePage() {
     <MainLayout>
       <div className="mx-auto max-w-[820px]">
         <Link
-          to="/mypage/friends"
+          to={backTo}
           className="-ml-2 mb-5 inline-flex h-10 items-center gap-2 rounded-full px-2 text-[16px] text-ink-soft transition hover:text-ink focus-visible:outline-2 focus-visible:outline-brown lg:mb-6 lg:text-[17px]"
         >
           <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
@@ -93,8 +98,8 @@ export default function FriendProfilePage() {
             {state.status === 'notFound' && (
               <>
                 <p className="text-[16px] text-ink">친구가 아니거나 찾을 수 없는 사용자예요.</p>
-                <Link to="/mypage/friends" className="text-[15px] text-ink underline underline-offset-4">
-                  친구 목록으로 돌아가기
+                <Link to={backTo} className="text-[15px] text-ink underline underline-offset-4">
+                  돌아가기
                 </Link>
               </>
             )}
