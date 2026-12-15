@@ -106,6 +106,13 @@ export const CloseIcon = (props) => (
   </Icon>
 );
 
+/** 위쪽 화살표 (챗봇 보내기 버튼) */
+export const ArrowUpIcon = (props) => (
+  <Icon {...props}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </Icon>
+);
+
 export const CheckIcon = (props) => (
   <Icon {...props}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />

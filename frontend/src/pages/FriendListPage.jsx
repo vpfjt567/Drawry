@@ -4,7 +4,7 @@ import { listFriends, removeFriend } from '../api/friendApi.js';
 import { useAlert, useConfirm } from '../components/AlertDialog.jsx';
 import { ChevronLeftIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
-import ChatbotButton from '../components/main/ChatbotButton.jsx';
+import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 
 /**
  * 친구 목록 (/mypage/friends) — 마이페이지의 친구 수를 누르면

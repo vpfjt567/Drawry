@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { PencilIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
-import ChatbotButton from '../components/main/ChatbotButton.jsx';
+import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import ComicSlider from '../components/main/ComicSlider.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
 import DiarySlider from '../components/main/DiarySlider.jsx';

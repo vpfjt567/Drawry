@@ -12,7 +12,7 @@ import {
 import { useAlert, useConfirm } from '../components/AlertDialog.jsx';
 import { ChevronLeftIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
-import ChatbotButton from '../components/main/ChatbotButton.jsx';
+import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import useSiteNameCheck from '../hooks/useSiteNameCheck.js';
 import { profileUpdated, selectEmail } from '../store/authSlice.js';
 

@@ -5,7 +5,7 @@ import FriendComicTab from '../components/comic/FriendComicTab.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
 import { CheckIcon, ChevronLeftIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
-import ChatbotButton from '../components/main/ChatbotButton.jsx';
+import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import ProfileCard from '../components/profile/ProfileCard.jsx';
 import ProfileTabs, { ProfileTabPanel } from '../components/profile/ProfileTabs.jsx';
 

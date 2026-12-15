@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { BotIcon } from '../icons.jsx';
-import ChatbotModal from '../chat/ChatbotModal.jsx';
+import ChatbotModal from './ChatbotModal.jsx';
 
 /**
  * 오른쪽 아래 챗봇 버튼. 스크롤해도 화면 아래쪽에 따라온다(sticky).
@@ -20,9 +19,10 @@ export default function ChatbotButton() {
           type="button"
           aria-label="AI 챗봇과 대화하기"
           onClick={() => setOpen(true)}
-          className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full bg-brown text-white shadow-[0_8px_24px_rgba(59,42,32,0.28)] transition hover:scale-105 hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown lg:h-20 lg:w-20 min-[1808px]:translate-x-[calc((54px_+_(100vw_-_1708px)_/_2)_/_2_+_40px)]"
+          className="pointer-events-auto flex h-16 w-16 items-center justify-center rounded-full border border-line bg-paper shadow-[0_8px_24px_rgba(59,42,32,0.28)] transition hover:scale-105 hover:bg-slide focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown lg:h-20 lg:w-20 min-[1808px]:translate-x-[calc((54px_+_(100vw_-_1708px)_/_2)_/_2_+_40px)]"
         >
-          <BotIcon className="h-8 w-8 lg:h-9 lg:w-9" strokeWidth={1.8} />
+          {/* 챗봇 캐릭터 그림 (public/img/drawy.png) */}
+          <img src="/img/drawy.png" alt="" className="h-11 w-11 object-contain lg:h-14 lg:w-14" draggable={false} />
         </button>
       </div>
       {open && <ChatbotModal onClose={() => setOpen(false)} />}
