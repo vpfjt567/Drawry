@@ -35,7 +35,7 @@ const primaryClass =
  * - 일기 종류(제목 줄): [텍스트 일기 | 그림 일기]
  *   텍스트 일기: 그림체·그림 생성 없이 바로 [저장하기] (백엔드에 image_preview_id 없이 저장, AI 코멘트·감정 분석은 그대로)
  *   그림 일기: 기존 흐름. 기본은 그림 일기, 남은 그림 생성이 0회면 텍스트 일기로 시작
- *   그림이 있는 일기를 수정할 때는 그림 일기로 고정 (저장된 그림을 지우는 기능은 없음)
+ *   그림이 있는 일기를 텍스트 일기로 바꿔 저장하면 그림을 지운다 (remove_image: true, 되돌릴 수 없음)
  * - 오른쪽 위 날짜 선택: 일기 있는 날 → 그 일기 수정 / 없는 날 → 일기 쓰기
  */
 export default function DiaryEditor({ date, diary = null, initialTitle = '', initialContent = '', initialVisibility, initialFontId }) {
@@ -72,8 +72,8 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   const [mode, setMode] = useState(isEdit && !diary?.imageUrl ? 'text' : 'picture');
   const modeTouchedRef = useRef(false);
   const isTextMode = mode === 'text';
-  // 그림이 저장된 일기는 그림 일기로 고정 (텍스트로 바꿔도 저장된 그림은 지워지지 않으므로 헷갈리지 않게)
-  const modeLocked = isEdit && Boolean(diary?.imageUrl);
+  // 그림이 저장된 일기를 텍스트 일기로 바꿔 저장하면 그림을 지운다
+  const removeSavedImage = isEdit && isTextMode && Boolean(diary?.imageUrl);
 
   const titleRef = useRef(null);
   const contentRef = useRef(null);
@@ -172,8 +172,20 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
 
   /** 일기 종류 바꾸기. 새로 생성한 그림이 있는데 텍스트 일기로 바꾸면 확인 후 그 그림을 버린다 */
   async function handleModeChange(next) {
-    if (next === mode || generating || saving || modeLocked) return;
-    if (next === 'text' && imagePreviewId) {
+    if (next === mode || generating || saving) return;
+    if (next === 'text' && isEdit && diary?.imageUrl) {
+      const ok = await confirm({
+        title: '텍스트 일기로 바꿀까요?',
+        message: '저장하면 이 일기의 그림이 삭제되고 되돌릴 수 없어요. 사용한 그림 생성 횟수도 돌아오지 않아요.',
+        confirmLabel: '텍스트 일기로 바꾸기',
+        cancelLabel: '그림 일기 유지',
+        danger: true,
+      });
+      if (!ok) return;
+      if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
+      setImagePreviewId(null);
+      setImageUrl(diary.imageUrl);
+    } else if (next === 'text' && imagePreviewId) {
       const ok = await confirm({
         title: '텍스트 일기로 바꿀까요?',
         message: '방금 생성한 그림이 사라져요. 사용한 그림 생성 횟수는 돌아오지 않아요.',
@@ -263,6 +275,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           visibility,
           // 텍스트 일기는 그림 없이 저장 (백엔드가 AI 코멘트·감정 분석만 한다)
           imagePreviewId: isTextMode ? null : imagePreviewId,
+          removeImage: removeSavedImage,
           fontId: selectedFontId,
         }),
       ).unwrap();
@@ -376,7 +389,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
             제목
           </label>
           {/* 일기 종류: 텍스트 일기 / 그림 일기 */}
-          {!modeLocked && (
+          {(
             <div className="order-last flex basis-full justify-center sm:order-none sm:basis-auto">
             <div
               role="radiogroup"

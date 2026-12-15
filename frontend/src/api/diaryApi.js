@@ -107,13 +107,15 @@ export async function getDiaryImageUsage() {
 }
 
 /** 일기 수정 (제목·내용·공개 범위). 날짜는 바꿀 수 없다 */
-export async function updateDiary(id, { title, content, visibility, fontId, imagePreviewId }) {
+export async function updateDiary(id, { title, content, visibility, fontId, imagePreviewId, removeImage }) {
   const { data } = await client.patch(`/diaries/${id}`, {
     title,
     content,
     visibility,
     font_id: fontId,
     image_preview_id: imagePreviewId,
+    // 그림을 지우고 텍스트 일기로 바꿀 때만 보낸다
+    ...(removeImage && { remove_image: true }),
   });
   return fromApiDiary(data);
 }

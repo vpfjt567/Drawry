@@ -427,6 +427,12 @@ def update_diary(
                 delete_storage_object(previous_img_url)
             except StorageError as cleanup_error:
                 logger.error("새 그림 저장 후 이전 이미지 정리 실패: error=%s", type(cleanup_error).__name__)
+    elif body.remove_image and previous_img_url and not previous_img_url.startswith(("http://", "https://", "data:")):
+        # 텍스트 일기로 바꾼 뒤(저장 성공 후) Storage에 남은 그림 파일을 지운다. 실패해도 일기 저장은 유지
+        try:
+            delete_storage_object(previous_img_url)
+        except StorageError as cleanup_error:
+            logger.error("그림 삭제 후 Storage 정리 실패: error=%s", type(cleanup_error).__name__)
 
     analysis = db.scalar(
         select(DiaryAnalysisResult).where(DiaryAnalysisResult.diary_id == diary.id)

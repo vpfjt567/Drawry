@@ -34,10 +34,10 @@ export const fetchDiaries = createAsyncThunk(
  */
 export const saveDiary = createAsyncThunk(
   'diary/saveDiary',
-  async ({ id, date, title, content, visibility, imagePreviewId, fontId }, { rejectWithValue }) => {
+  async ({ id, date, title, content, visibility, imagePreviewId, fontId, removeImage }, { rejectWithValue }) => {
   try {
     return id
-      ? await updateDiary(id, { title, content, visibility, fontId, imagePreviewId })
+      ? await updateDiary(id, { title, content, visibility, fontId, imagePreviewId, removeImage })
       : await createDiary({ date, title, content, visibility, imagePreviewId, fontId });
   } catch (error) {
     return rejectWithValue(toErrorPayload(error));
