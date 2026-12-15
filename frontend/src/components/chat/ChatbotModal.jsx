@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getLatestChatHistory, sendChatMessage } from '../../api/chatApi.js';
-import { todayKey } from '../../utils/date.js';
+import { formatFullDate, formatMonthDayWeekday, toDateKey, todayKey } from '../../utils/date.js';
 import { ArrowUpIcon, CloseIcon } from '../icons.jsx';
 
 function extractDiaryDraft(reply) {
@@ -13,6 +13,18 @@ function extractDiaryDraft(reply) {
     .filter((line) => !/^\s*(?:\*\*|__)?\s*\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*(?:\*\*|__)?\s*$/.test(line))
     .join('\n')
     .trim();
+}
+
+const timeFormat = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' });
+
+/** 대화 시각 → 말풍선 옆 시간 '오후 3:24' */
+function formatChatTime(createdAt) {
+  return timeFormat.format(new Date(createdAt));
+}
+
+/** 날짜 구분선 '2026년 12월 15일 화요일' */
+function formatChatDate(dateKey) {
+  return `${formatFullDate(dateKey)} ${formatMonthDayWeekday(dateKey).split(' ').pop()}`;
 }
 
 export default function ChatbotModal({ onClose }) {
@@ -31,10 +43,11 @@ export default function ChatbotModal({ onClose }) {
       .then((history) => {
         if (!active) return;
         setConversationId(history.conversation_id);
-        setMessages(history.messages.map(({ role, content, message_id }) => ({
+        setMessages(history.messages.map(({ role, content, message_id, created_at }) => ({
           id: message_id,
           role,
           content,
+          createdAt: created_at,
           actions: [],
         })));
       })
@@ -74,7 +87,8 @@ export default function ChatbotModal({ onClose }) {
     const content = input.trim();
     if (!content || sending) return;
 
-    const userMessage = { id: `local-${Date.now()}`, role: 'user', content };
+    // 방금 보내고 받은 대화는 서버 응답에 시각이 없어서 브라우저 시각으로 표시한다 (창을 다시 열면 서버 저장 시각)
+    const userMessage = { id: `local-${Date.now()}`, role: 'user', content, createdAt: new Date().toISOString() };
     setMessages((current) => [...current, userMessage]);
     setInput('');
     setError('');
@@ -85,7 +99,13 @@ export default function ChatbotModal({ onClose }) {
       setConversationId(response.conversation_id);
       setMessages((current) => [
         ...current,
-        { id: `reply-${Date.now()}`, role: 'assistant', content: response.reply, actions: response.actions ?? [] },
+        {
+          id: `reply-${Date.now()}`,
+          role: 'assistant',
+          content: response.reply,
+          createdAt: new Date().toISOString(),
+          actions: response.actions ?? [],
+        },
       ]);
     } catch (sendError) {
       setMessages((current) => current.filter((message) => message.id !== userMessage.id));
@@ -125,8 +145,8 @@ export default function ChatbotModal({ onClose }) {
         <header className="chat-header">
           <div className="brand-mark"><img src="/img/drawy.png" alt="" /></div>
           <div className="brand-copy">
-            <p className="eyebrow">DREWARY CHAT</p>
-            <h1 id="chat-modal-title">마음 일기 챗봇</h1>
+            <p className="eyebrow">DREWARY CHATBOT</p>
+            <h1 id="chat-modal-title">드로리</h1>
           </div>
           <button
             type="button"
@@ -160,28 +180,44 @@ export default function ChatbotModal({ onClose }) {
             </div>
           ) : (
             <div className="message-list">
-              {messages.map((message) => (
-                <div className={`message-row ${message.role}`} key={message.id}>
-                  {message.role === 'assistant' && <div className="message-avatar"><img src="/img/drawy.png" alt="" /></div>}
-                  <div className="message-content">
-                    <div className="message-bubble">{message.content}</div>
-                    {message.actions?.length > 0 && (
-                      <div className="message-actions">
-                        {message.actions.map((action, index) => (
-                          <button
-                            type="button"
-                            className="message-action-button"
-                            key={`${action.type}-${action.diary_id ?? index}`}
-                            onClick={() => handleAction(action, message.content)}
-                          >
-                            {action.label}
-                          </button>
-                        ))}
+              {messages.map((message, index) => {
+                // 날짜가 바뀌는 곳(첫 대화 포함)에만 날짜 구분선
+                const dateKey = message.createdAt ? toDateKey(new Date(message.createdAt)) : null;
+                const prev = messages[index - 1];
+                const prevDateKey = prev?.createdAt ? toDateKey(new Date(prev.createdAt)) : null;
+                return (
+                  <Fragment key={message.id}>
+                    {dateKey && dateKey !== prevDateKey && <p className="message-date">{formatChatDate(dateKey)}</p>}
+                    <div className={`message-row ${message.role}`}>
+                      {message.role === 'assistant' && <div className="message-avatar"><img src="/img/drawy.png" alt="" /></div>}
+                      <div className="message-content">
+                        <div className="message-line">
+                          <div className="message-bubble">{message.content}</div>
+                          {message.createdAt && (
+                            <time className="message-time" dateTime={message.createdAt}>
+                              {formatChatTime(message.createdAt)}
+                            </time>
+                          )}
+                        </div>
+                        {message.actions?.length > 0 && (
+                          <div className="message-actions">
+                            {message.actions.map((action, actionIndex) => (
+                              <button
+                                type="button"
+                                className="message-action-button"
+                                key={`${action.type}-${action.diary_id ?? actionIndex}`}
+                                onClick={() => handleAction(action, message.content)}
+                              >
+                                {action.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                </div>
-              ))}
+                    </div>
+                  </Fragment>
+                );
+              })}
               {sending && (
                 <div className="message-row assistant">
                   <div className="message-avatar"><img src="/img/drawy.png" alt="" /></div>
