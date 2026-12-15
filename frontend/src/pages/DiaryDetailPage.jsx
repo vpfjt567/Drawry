@@ -6,7 +6,7 @@ import DiaryDetailContent, { detailPillClass } from '../components/diary/DiaryDe
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { PencilIcon, TrashIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
-import ChatbotButton from '../components/main/ChatbotButton.jsx';
+import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
 import useReturnTo from '../hooks/useReturnTo.js';
 import { removeDiary } from '../store/diarySlice.js';

@@ -7,7 +7,7 @@ import WeeklyComicTab from '../components/comic/WeeklyComicTab.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { SettingsIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
-import ChatbotButton from '../components/main/ChatbotButton.jsx';
+import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
 import ProfileCard from '../components/profile/ProfileCard.jsx';
 import ProfileTabs, { ProfileTabPanel } from '../components/profile/ProfileTabs.jsx';

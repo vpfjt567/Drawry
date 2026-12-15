@@ -4,7 +4,7 @@ import { getFriendDiary } from '../api/friendApi.js';
 import DiaryDetailContent from '../components/diary/DiaryDetailContent.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
-import ChatbotButton from '../components/main/ChatbotButton.jsx';
+import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import useReturnTo from '../hooks/useReturnTo.js';
 
 export default function FriendDiaryDetailPage() {

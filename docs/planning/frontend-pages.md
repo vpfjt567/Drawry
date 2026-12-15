@@ -101,13 +101,15 @@ frontend/
     │   ├── friend/
     │   │   ├── FriendAddModal.jsx # 친구 추가 팝업 (친구 요청 탭에 받은 요청 수)
     │   │   └── RequestBadge.jsx   # 받은 친구 요청 수 숫자 배지 (메뉴·팝업 탭 공용)
+    │   ├── chat/              # 챗봇 (형승님)
+    │   │   ├── ChatbotButton.jsx # 오른쪽 아래 챗봇 버튼 (2026-12-15 main/에서 옮김)
+    │   │   └── ChatbotModal.jsx  # 챗봇 대화창 (스타일은 App.css)
     │   └── main/
     │       ├── Slider.jsx         # 공통 슬라이드 (좌우 버튼 + 점)
     │       ├── DiarySlider.jsx    # 나의 일기 (달력과 연동)
     │       ├── ComicSlider.jsx    # 한주 만화
     │       ├── TodayComment.jsx   # 오늘의 코멘트
-    │       ├── FriendNewsList.jsx # 친구 소식 (친구의 일기 + 주간 만화 완성 + 친구 수락, 예전 FriendDiaryList.jsx)
-    │       └── ChatbotButton.jsx  # 챗봇 버튼
+    │       └── FriendNewsList.jsx # 친구 소식 (친구의 일기 + 주간 만화 완성 + 친구 수락, 예전 FriendDiaryList.jsx)
     └── pages/
         ├── LoginPage.jsx      # /login
         ├── OnboardingPage.jsx # /onboarding (가입 설정)

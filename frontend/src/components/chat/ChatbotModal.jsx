@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getLatestChatHistory, sendChatMessage } from '../../api/chatApi.js';
 import { todayKey } from '../../utils/date.js';
-import { BotIcon } from '../icons.jsx';
+import { ArrowUpIcon, CloseIcon } from '../icons.jsx';
 
 function extractDiaryDraft(reply) {
   const draftBlock = reply.match(/(?:^|\n)\s*---+\s*\n([\s\S]*?)\n\s*---+\s*(?:\n|$)/);
@@ -123,7 +123,7 @@ export default function ChatbotModal({ onClose }) {
         aria-labelledby="chat-modal-title"
       >
         <header className="chat-header">
-          <div className="brand-mark"><BotIcon className="h-6 w-6" /></div>
+          <div className="brand-mark"><img src="/img/drawy.png" alt="" /></div>
           <div className="brand-copy">
             <p className="eyebrow">DREWARY CHAT</p>
             <h1 id="chat-modal-title">마음 일기 챗봇</h1>
@@ -142,7 +142,7 @@ export default function ChatbotModal({ onClose }) {
             onClick={onClose}
             aria-label="챗봇 닫기"
           >
-            ×
+            <CloseIcon className="h-5 w-5" />
           </button>
         </header>
 
@@ -162,7 +162,7 @@ export default function ChatbotModal({ onClose }) {
             <div className="message-list">
               {messages.map((message) => (
                 <div className={`message-row ${message.role}`} key={message.id}>
-                  {message.role === 'assistant' && <div className="message-avatar">D</div>}
+                  {message.role === 'assistant' && <div className="message-avatar"><img src="/img/drawy.png" alt="" /></div>}
                   <div className="message-content">
                     <div className="message-bubble">{message.content}</div>
                     {message.actions?.length > 0 && (
@@ -184,7 +184,7 @@ export default function ChatbotModal({ onClose }) {
               ))}
               {sending && (
                 <div className="message-row assistant">
-                  <div className="message-avatar">D</div>
+                  <div className="message-avatar"><img src="/img/drawy.png" alt="" /></div>
                   <div className="message-bubble typing" aria-label="답변 작성 중">
                     <i /><i /><i />
                   </div>
@@ -214,7 +214,7 @@ export default function ChatbotModal({ onClose }) {
             disabled={loadingHistory || sending}
           />
           <button className="send-button" type="submit" disabled={!input.trim() || loadingHistory || sending} aria-label="메시지 보내기">
-            ↑
+            <ArrowUpIcon className="h-5 w-5" />
           </button>
           <span className="input-note">Enter 전송 · Shift+Enter 줄바꿈</span>
         </form>
