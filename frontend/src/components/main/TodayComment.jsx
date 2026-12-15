@@ -18,12 +18,13 @@ export default function TodayComment() {
         </h2>
       </div>
 
-      <div className="rounded-[20px] border border-line bg-card py-5 pl-6 pr-3 lg:py-6 lg:pl-7 xl:py-4">
+      <div className="rounded-[20px] border border-line bg-card py-5 pl-6 lg:py-6 lg:pl-7 xl:py-4">
         {/* 4줄(line-height 28px × 4, 1280~1439px는 × 3) 높이 고정 + 넘치면 스크롤. tabIndex로 키보드 스크롤도 가능 */}
+        {/* 스크롤바는 카드 오른쪽 끝에 붙고, 위아래 여백은 카드 안쪽 여백(py)이 대신한다 */}
         <p
           tabIndex={0}
           aria-label="AI 코멘트"
-          className="thin-scrollbar h-[112px] overflow-y-auto xl:max-[1439px]:h-[84px] pr-3 text-[16px] leading-[28px] text-dark focus-visible:outline-2 focus-visible:outline-brown lg:text-[17px]"
+          className="thin-scrollbar h-[112px] overflow-y-auto [--scrollbar-gap:0px] xl:max-[1439px]:h-[84px] pr-6 lg:pr-7 text-[16px] leading-[28px] text-dark focus-visible:outline-2 focus-visible:outline-brown lg:text-[17px]"
         >
           {diary
             ? diary.comment || 'AI 코멘트는 곧 만나볼 수 있어요.'

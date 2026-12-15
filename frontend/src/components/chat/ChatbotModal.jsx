@@ -168,7 +168,7 @@ export default function ChatbotModal({ onClose }) {
 
         <div className="connection-line"><span /> 대화는 계정에 자동 저장됩니다</div>
 
-        <div className="conversation" aria-live="polite" aria-busy={loadingHistory || sending}>
+        <div className="conversation thin-scrollbar" aria-live="polite" aria-busy={loadingHistory || sending}>
           {loadingHistory ? (
             <div className="welcome-card"><p className="welcome-hint">이전 대화를 불러오는 중이에요.</p></div>
           ) : messages.length === 0 ? (
@@ -235,6 +235,7 @@ export default function ChatbotModal({ onClose }) {
         <form className="composer" onSubmit={handleSubmit}>
           <label className="sr-only" htmlFor="chat-message-input">메시지</label>
           <textarea
+            className="thin-scrollbar"
             id="chat-message-input"
             value={input}
             onChange={(event) => setInput(event.target.value)}

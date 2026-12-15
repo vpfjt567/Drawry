@@ -37,15 +37,37 @@
   }
 }
 
-/* 얇은 스크롤바 (오늘의 코멘트, 친구의 일기 목록 등) */
-.thin-scrollbar {
+/*
+ * 사이트 공통 스크롤바 (2026-12-15 통일): 얇은 베이지색, 오른쪽 끝에 붙고 위아래는 여백(--scrollbar-gap, 기본 16px)을 둬서
+ * 둥근 모서리에 걸리지 않게 한다. 화살표(▲▼)도 없음.
+ * 쓰는 곳: .thin-scrollbar(오늘의 코멘트·친구 소식·일기 내용 칸·챗봇 대화·입력창), 팝업 전체(dialog.app-dialog)
+ * - 크롬·엣지·사파리: ::-webkit-scrollbar 방식 (표준 scrollbar-width/color를 쓰면 이 방식이 무시되므로 auto로 끈다)
+ * - 파이어폭스: 표준 방식(얇은 베이지). 위아래 여백은 지원하지 않아 끝까지 닿는다
+ * 여백을 바꾸려면 그 요소에 [--scrollbar-gap:8px] 처럼 지정
+ */
+.thin-scrollbar,
+dialog.app-dialog {
   scrollbar-width: thin;
   scrollbar-color: #d6c7b3 transparent;
 }
-.thin-scrollbar::-webkit-scrollbar {
+@supports selector(::-webkit-scrollbar) {
+  .thin-scrollbar,
+  dialog.app-dialog {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+.thin-scrollbar::-webkit-scrollbar,
+dialog.app-dialog::-webkit-scrollbar {
   width: 6px;
 }
-.thin-scrollbar::-webkit-scrollbar-thumb {
+.thin-scrollbar::-webkit-scrollbar-track,
+dialog.app-dialog::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: var(--scrollbar-gap, 16px);
+}
+.thin-scrollbar::-webkit-scrollbar-thumb,
+dialog.app-dialog::-webkit-scrollbar-thumb {
   background: #d6c7b3;
   border-radius: 999px;
 }
@@ -53,19 +75,6 @@
 /* 알림창(<dialog>) 뒤 배경 */
 dialog.app-dialog::backdrop {
   background: rgb(59 42 32 / 0.35);
-}
-
-/* 팝업(<dialog>) 내용이 화면보다 길 때 생기는 스크롤바: 브라우저 기본(굵은 회색) 대신 얇은 베이지색 (.thin-scrollbar와 같은 모양) */
-dialog.app-dialog {
-  scrollbar-width: thin;
-  scrollbar-color: #d6c7b3 transparent;
-}
-dialog.app-dialog::-webkit-scrollbar {
-  width: 6px;
-}
-dialog.app-dialog::-webkit-scrollbar-thumb {
-  background: #d6c7b3;
-  border-radius: 999px;
 }
 
 /* 한지 텍스처 배경 (1024px 타일 반복) */

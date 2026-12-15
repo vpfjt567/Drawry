@@ -395,7 +395,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           maxLength={CONTENT_MAX}
           placeholder="오늘 있었던 일을 자유롭게 적어 주세요. 적은 내용으로 그림을 그려 드려요."
           aria-describedby="diary-content-count"
-          className={`${fieldClass} mt-3 block h-[360px] resize-y px-4 py-4 leading-[2] sm:h-[460px] lg:h-[520px]`}
+          className={`${fieldClass} thin-scrollbar mt-3 block h-[360px] resize-y px-4 py-4 leading-[2] sm:h-[460px] lg:h-[520px]`}
         />
         {/* 글자 수: 제목처럼 입력 칸 아래 오른쪽 */}
         <p className="mt-1 text-right text-[13px] text-ink-soft" aria-hidden="true">
@@ -446,8 +446,9 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       </section>
 
       {!generated ? (
-        // 그림 생성 전: [취소] [생성하기]
-        actions(
+        <>
+        {/* 그림 생성 전: [취소] [생성하기] */}
+        {actions(
           <button
             type="button"
             onClick={handleGenerate}
@@ -457,7 +458,23 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
             <PencilIcon className="h-[18px] w-[18px]" />
             {generating ? '그리는 중…' : '생성하기'}
           </button>,
-        )
+        )}
+        {/* 첫 그림을 그리는 동안: 버튼 아래에 그림 칸이 생기고 그 안에 드로리 로딩 그림 (public/img/drori-loading.svg, 움직임은 파일 안에 있음) */}
+        {generating && (
+          <section aria-labelledby="diary-image-title" className="mt-7 rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11">
+            <h2 id="diary-image-title" className="text-[15px] font-semibold text-ink">
+              그림
+            </h2>
+            <div
+              role="status"
+              className="mt-3 flex aspect-square flex-col items-center justify-center gap-4 rounded-xl bg-slide px-6 text-center"
+            >
+              <img src="/img/drori-loading.svg" alt="" className="w-[min(60%,292px)]" draggable={false} />
+              <p className="text-[16px] text-ink-soft">드로리가 그림을 그리고 있어요…</p>
+            </div>
+          </section>
+        )}
+        </>
       ) : (
         <>
           {/* 그림 생성 후: [다시 생성하기] → 그림 → [취소] [저장하기] */}
@@ -485,9 +502,14 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
                   아직 그림이 없어요. 다시 생성하기를 눌러 그려 보세요.
                 </p>
               )}
+              {/* 다시 그리는 동안: 기존 그림 위에 드로리 로딩 그림 */}
               {generating && (
-                <div className="absolute inset-0 flex items-center justify-center bg-slide/80 text-[16px] text-ink-soft backdrop-blur-[2px]">
-                  그림을 다시 그리고 있어요…
+                <div
+                  role="status"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slide/85 px-6 text-center text-[16px] text-ink-soft backdrop-blur-[2px]"
+                >
+                  <img src="/img/drori-loading.svg" alt="" className="w-[min(60%,292px)]" draggable={false} />
+                  드로리가 그림을 다시 그리고 있어요…
                 </div>
               )}
             </div>

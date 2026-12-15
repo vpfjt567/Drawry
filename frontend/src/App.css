@@ -107,10 +107,9 @@ button, textarea { font: inherit; }
 .connection-line span { flex: 0 0 auto; width: 7px; height: 7px; background: #d49a4a; border-radius: 50%; }
 
 .conversation { flex: 1; min-height: 0; overflow: auto; padding: 28px 30px; }
-/* 대화·입력창 스크롤바: 사이트의 다른 스크롤(.thin-scrollbar)과 같은 얇은 베이지색 */
-.conversation, .composer textarea { scrollbar-width: thin; scrollbar-color: #d6c7b3 transparent; }
-.conversation::-webkit-scrollbar, .composer textarea::-webkit-scrollbar { width: 6px; }
-.conversation::-webkit-scrollbar-thumb, .composer textarea::-webkit-scrollbar-thumb { background: #d6c7b3; border-radius: 999px; }
+/* 대화·입력창 스크롤바는 사이트 공통 .thin-scrollbar (index.css). 대화는 위아래 8px, 입력창은 4px 여백 */
+.conversation { --scrollbar-gap: 8px; }
+.composer textarea { --scrollbar-gap: 4px; }
 .welcome-card { height: 100%; min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .welcome-sparkle { margin-bottom: 14px; color: #d49a4a; font-size: 24px; }
 .welcome-label { margin: 0 0 12px; color: var(--color-ink-soft); font-size: 13px; font-weight: 700; letter-spacing: .14em; }
