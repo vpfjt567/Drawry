@@ -10,6 +10,7 @@ import {
   todayKey,
   toMonthKey,
   WEEKDAYS,
+  weekendTextClass,
 } from '../../utils/date.js';
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../icons.jsx';
 
@@ -119,8 +120,8 @@ export default function DatePicker({ value, diaries, onSelect, disableExisting =
 
           <div role="grid" aria-label={`${year}년 ${month}월`} className="mt-4">
             <div role="row" className="grid grid-cols-7">
-              {WEEKDAYS.map((name) => (
-                <div key={name} role="columnheader" className="pb-[7px] text-center text-[13px] text-ink-soft">
+              {WEEKDAYS.map((name, index) => (
+                <div key={name} role="columnheader" className={`pb-[7px] text-center text-[13px] ${weekendTextClass(index) || 'text-ink-soft'}`}>
                   {name}
                 </div>
               ))}
@@ -162,9 +163,10 @@ function DayButton({ day, isToday, selected, hasDiary, thumbnailUrl, disableExis
     hasDiary ? ', 일기 있음' : future ? ', 아직 쓸 수 없는 날' : ''
   }`;
 
-  let tone = 'text-ink hover:bg-slide';
+  const weekend = weekendTextClass(day.key); // 일요일 빨강, 토요일 파랑
+  let tone = `${weekend || 'text-ink'} hover:bg-slide`;
   if (selected) tone = 'bg-brown font-bold text-white';
-  else if (future) tone = 'cursor-not-allowed text-ink-soft/50';
+  else if (future) tone = `cursor-not-allowed ${weekend || 'text-ink-soft/50'}`;
 
   return (
     <button

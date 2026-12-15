@@ -8,7 +8,7 @@ import {
   getWeeklyComicWeek,
   saveWeeklyComic,
 } from '../../api/weeklyComicApi.js';
-import { addDays, addMonths, formatDateRange, getCalendarDays, startOfWeek, todayKey, toMonthKey, WEEKDAYS } from '../../utils/date.js';
+import { addDays, addMonths, formatDateRange, getCalendarDays, startOfWeek, todayKey, toMonthKey, WEEKDAYS, weekendTextClass } from '../../utils/date.js';
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../icons.jsx';
 import { themeIcon } from '../../utils/themeIcons.js';
 
@@ -316,7 +316,7 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
               <button type="button" onClick={() => setMonth(addMonths(month, 1))} disabled={month >= currentMonth} aria-label="다음 달" className="rounded-full p-2 hover:bg-slide disabled:opacity-40"><ChevronRightIcon className="h-5 w-5" /></button>
             </div>
             <div className="mt-4 grid grid-cols-7 text-center text-sm text-ink-soft">
-              {WEEKDAYS.map((day) => <div key={day} className="py-2 font-semibold">{day}</div>)}
+              {WEEKDAYS.map((day, index) => <div key={day} className={`py-2 font-semibold ${weekendTextClass(index)}`}>{day}</div>)}
               {days.map(({ key, day, inMonth }) => {
                 const monday = startOfWeek(key);
                 const count = weekCounts.get(monday) || 0;
@@ -333,7 +333,7 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
                     aria-pressed={selected}
                     className={`relative flex min-h-[76px] flex-col items-center justify-start gap-1 border-y border-transparent py-1 text-sm transition disabled:cursor-default disabled:opacity-35 ${inSelectedWeek ? 'border-y-[#f0c7b4] bg-[#fbede5]' : ''} ${selected ? 'z-[1] rounded-lg bg-[#a95e3d] text-white shadow-sm disabled:opacity-100' : 'hover:bg-slide'} ${!inMonth ? 'opacity-55' : ''}`}
                   >
-                    <span>{day}</span>
+                    <span className={selected ? '' : weekendTextClass(key)}>{day}</span>
                     {diary?.imageUrl ? <img src={diary.imageUrl} alt="" className="h-9 w-9 rounded-md object-cover" /> : diary ? <span className="h-9 w-9 rounded-md bg-white/70" /> : null}
                   </button>
                 );

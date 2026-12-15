@@ -84,10 +84,12 @@ export default function DiaryDetailContent({
             aria-labelledby="detail-comment-title"
             className="mt-9 flex gap-4 rounded-2xl bg-[#F6F0E8] px-5 py-6 sm:px-6"
           >
+            {/* 일기 감정에 맞는 드로리 표정 (public/img/drori/{감정}.svg, 분석 전이면 평온). 흰 동그라미 없이 그림만 */}
             <img
-              src="/img/drawy.png"
-              alt=""
-              className="h-12 w-12 shrink-0 rounded-full border border-line bg-white object-contain p-1.5"
+              src={`/img/drori/${diary.emotionCategory ?? 'calm'}.svg`}
+              alt={diary.emotion ? `감정: ${diary.emotion}` : ''}
+              className="h-[76px] w-[76px] shrink-0 object-contain sm:h-24 sm:w-24"
+              draggable={false}
             />
             <div className="min-w-0">
               <h2 id="detail-comment-title" className="text-[15px] font-bold text-brown sm:text-[16px]">

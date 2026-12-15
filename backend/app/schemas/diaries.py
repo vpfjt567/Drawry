@@ -84,7 +84,7 @@ class DiaryResponse(BaseModel):
     img_url: str | None
     image_url: str | None = None
     ai_review: str | None = None
-    # AI가 분석한 감정 (원문 그대로)과 강도(1~5). 분석 전이거나 친구 일기면 null
+    # AI가 분석한 감정 (원문 그대로)과 강도(1~10). 분석 전이거나 친구 일기면 null
     emotion: str | None = None
     emotion_rate: int | None = None
     # 드로리 표정 분류: joy / sadness / anger / fear / disgust / anxiety / calm(기본) → /img/drori/{값}.svg

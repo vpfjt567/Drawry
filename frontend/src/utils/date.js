@@ -89,6 +89,17 @@ export function getCalendarDays(monthKey) {
 
 export { WEEKDAYS };
 
+/**
+ * 주말 글자색 (일반 달력처럼 일요일 빨강, 토요일 파랑). 평일이면 빈 문자열.
+ * 요일 번호(0=일 ... 6=토) 또는 'YYYY-MM-DD'를 받는다.
+ */
+export function weekendTextClass(dayOrKey) {
+  const weekday = typeof dayOrKey === 'number' ? dayOrKey : fromDateKey(dayOrKey).getDay();
+  if (weekday === 0) return 'text-[#d4493b]';
+  if (weekday === 6) return 'text-[#3a6fc4]';
+  return '';
+}
+
 /** 그 날짜가 속한 주의 월요일 (주는 월~일) */
 export function startOfWeek(key) {
   const day = fromDateKey(key).getDay(); // 0=일 ... 6=토

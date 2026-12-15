@@ -10,7 +10,7 @@ class WeeklyComicAnalysisPanel(BaseModel):
     panel_number: int = Field(ge=1, le=4)
     event_date: date
     emotion: str = Field(min_length=1, max_length=120)
-    emotion_intensity: int = Field(ge=1, le=5)
+    emotion_intensity: int = Field(ge=1, le=10)
     keywords: list[str] = Field(default_factory=list)
     characters: list[str] = Field(default_factory=list)
     location: str = Field(default="unspecified", max_length=120)

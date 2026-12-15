@@ -4,12 +4,16 @@ import { toDateKey } from '../utils/date.js';
 
 const PAGE_SIZE = 100; // 백엔드 최대값
 
+/** 드로리 표정 분류 (백엔드 emotion_category와 같음). 이미지: public/img/drori/{분류}.svg */
+export const EMOTION_CATEGORIES = ['joy', 'sadness', 'anger', 'fear', 'disgust', 'anxiety', 'calm'];
+
 /**
  * 백엔드 응답 → 화면에서 쓰는 모양
  * { id, diary_date, title, content, visibility, img_url, created_at, updated_at }
  *   → { id, date, title, content, visibility, imageUrl, createdAt, comment }
  * - createdAt: 작성 시각을 브라우저 현지 날짜('YYYY-MM-DD')로 (하루 3개 제한 계산용)
  * - comment: 분석 결과의 ai_review
+ * - emotion: AI가 쓴 감정 원문, emotionCategory: 드로리 표정 분류 (백엔드 emotion_category, 없거나 모르는 값이면 calm)
  */
 export function fromApiDiary(raw) {
   return {
@@ -24,6 +28,8 @@ export function fromApiDiary(raw) {
     imageUrl: raw.image_url ?? null,
     createdAt: toDateKey(new Date(raw.created_at)),
     comment: raw.ai_review ?? null,
+    emotion: raw.emotion ?? null,
+    emotionCategory: EMOTION_CATEGORIES.includes(raw.emotion_category) ? raw.emotion_category : 'calm',
   };
 }
 

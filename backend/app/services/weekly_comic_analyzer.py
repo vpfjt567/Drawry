@@ -25,7 +25,7 @@ class _EnglishDiarySummary(BaseModel):
     summary: str = Field(min_length=1, max_length=1500)
     emotion: str = Field(default="Not specified", max_length=120)
     keywords: list[str] = Field(default_factory=list, max_length=20)
-    emotion_rate: int = Field(default=3, ge=1, le=5)
+    emotion_rate: int = Field(default=3, ge=1, le=10)
 
 
 class _EnglishWeeklySources(BaseModel):
@@ -328,7 +328,7 @@ def _validate_and_ground_analysis(
         ][:8]
         emotion = source_entry.get("emotion") or "Not specified"
         try:
-            emotion_rate = min(5, max(1, int(source_entry.get("emotion_rate", 3))))
+            emotion_rate = min(10, max(1, int(source_entry.get("emotion_rate", 3))))
         except (TypeError, ValueError):
             emotion_rate = 3
         keywords = [value[:40] for value in source_entry.get("keywords", []) if value][:8]

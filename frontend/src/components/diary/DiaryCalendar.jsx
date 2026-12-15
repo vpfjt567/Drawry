@@ -14,6 +14,7 @@ import {
   todayKey,
   toMonthKey,
   WEEKDAYS,
+  weekendTextClass,
 } from '../../utils/date.js';
 import { useAlert } from '../AlertDialog.jsx';
 import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '../icons.jsx';
@@ -131,11 +132,11 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main', frien
       >
         <div role="grid" aria-labelledby={headingId} className="flex flex-1 flex-col">
           <div role="row" className={`grid grid-cols-7 ${fill ? 'gap-x-1.5 sm:gap-x-2' : 'gap-x-1.5 sm:gap-x-2.5'}`}>
-            {WEEKDAYS.map((weekday) => (
+            {WEEKDAYS.map((weekday, index) => (
               <div
                 key={weekday}
                 role="columnheader"
-                className={`pb-2 text-center text-ink ${fill ? 'text-[14px] xl:pb-1' : 'text-[14px] sm:text-[15px]'}`}
+                className={`pb-2 text-center ${weekendTextClass(index) || 'text-ink'} ${fill ? 'text-[14px] xl:pb-1' : 'text-[14px] sm:text-[15px]'}`}
               >
                 {weekday}
               </div>
@@ -185,6 +186,7 @@ function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
   }
 
   const future = isFuture(day.key);
+  const weekend = weekendTextClass(day.key); // 일요일 빨강, 토요일 파랑
   const diary = diaries?.[0]; // 날짜당 1개
   const sizeClass = fill
     ? 'max-w-[64px] xl:mt-1 xl:aspect-auto xl:min-h-[24px] xl:max-h-[64px] xl:flex-1'
@@ -192,7 +194,11 @@ function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
   const dayNumber = (
     <span
       className={`flex h-7 w-7 items-center justify-center rounded-full text-[14px] ${fill ? 'xl:h-6 xl:w-6 xl:text-[13px]' : ''} ${
-        isToday ? 'bg-brown font-bold text-white' : future ? 'text-ink-soft/70' : 'text-ink'
+        isToday
+          ? 'bg-brown font-bold text-white'
+          : future
+            ? weekend ? `${weekend} opacity-60` : 'text-ink-soft/70'
+            : weekend || 'text-ink'
       }`}
     >
       {day.day}
