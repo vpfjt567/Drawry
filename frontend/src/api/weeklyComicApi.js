@@ -36,6 +36,12 @@ function fromApiJob(raw) {
     finalPrompt: raw.final_prompt ?? null,
     finalWarning: raw.final_warning ?? null,
     imageDataUri: raw.image_data_uri ?? null,
+    panelResults: (raw.panel_results ?? []).map((panel) => ({
+      panelNumber: panel.panel_number,
+      status: panel.status,
+      retryCount: panel.retry_count ?? 0,
+      errorMessage: panel.error_message ?? null,
+    })),
   };
 }
 
@@ -79,6 +85,16 @@ export async function createWeeklyComic({ date, themeId, visibility, analysis, s
 
 export async function getWeeklyComicJob(jobId) {
   const { data } = await client.get(`/weekly-comics/jobs/${jobId}`);
+  return fromApiJob(data);
+}
+
+export async function getWeeklyComicPanelImage(jobId, panelNumber) {
+  const response = await client.get(`/weekly-comics/jobs/${jobId}/panels/${panelNumber}/image`, { responseType: 'blob' });
+  return URL.createObjectURL(response.data);
+}
+
+export async function retryWeeklyComicPanel(jobId, panelNumber) {
+  const { data } = await client.post(`/weekly-comics/jobs/${jobId}/panels/${panelNumber}/retry`);
   return fromApiJob(data);
 }
 

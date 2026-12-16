@@ -58,6 +58,15 @@ class WeeklyComicQualityReview(BaseModel):
         )
 
 
+class WeeklyComicPanelReview(BaseModel):
+    core_event_matches: bool
+    unsupported_major_event: bool
+    gender_matches: bool
+    text_or_bubbles_present: bool
+    person_body_cropped: bool
+    issue: str | None = Field(default=None, max_length=240)
+
+
 class WeeklyComicAnalysisRequest(BaseModel):
     week_date: date
 
@@ -116,6 +125,7 @@ class WeeklyComicJobResponse(BaseModel):
     final_prompt: str | None = None
     final_warning: str | None = None
     image_data_uri: str | None = None
+    panel_results: list[dict] = Field(default_factory=list)
 
 
 class WeeklyComicWeekResponse(BaseModel):

@@ -119,7 +119,7 @@ export default function MainPage() {
             </button>
           </div>
           <ComicSlider
-            className="aspect-[10/7]"
+            className="aspect-square"
             createOpen={comicCreateOpen}
             initialDate={comicInitialDate}
             onCreateClose={() => setComicCreateOpen(false)}

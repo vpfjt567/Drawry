@@ -4,6 +4,7 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_db_user
@@ -114,6 +115,32 @@ def read_weekly_comic_job(
     job = service.get_my_job(db, user.id, job_id)
     if job["status"] == "queued":
         background_tasks.add_task(service.run_weekly_comic_job, job["job_id"])
+    return WeeklyComicJobResponse.model_validate(service._job_payload(job))
+
+
+@router.get("/jobs/{job_id}/panels/{panel_number}/image")
+def read_weekly_comic_panel_image(
+    job_id: uuid.UUID,
+    panel_number: int,
+    user: User = Depends(get_current_db_user),
+):
+    data, content_type_or_url = service.get_panel_image(user.id, job_id, panel_number)
+    if data is None:
+        return RedirectResponse(content_type_or_url)
+    return Response(content=data, media_type=content_type_or_url, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/jobs/{job_id}/panels/{panel_number}/retry", response_model=WeeklyComicJobResponse,
+            status_code=status.HTTP_202_ACCEPTED)
+def retry_weekly_comic_panel(
+    job_id: uuid.UUID,
+    panel_number: int,
+    background_tasks: BackgroundTasks,
+    user: User = Depends(get_current_db_user),
+):
+    service.queue_weekly_comic_panel_retry(user.id, job_id, panel_number)
+    background_tasks.add_task(service.retry_weekly_comic_panel, user.id, job_id, panel_number)
+    job = service.get_my_job(None, user.id, job_id)
     return WeeklyComicJobResponse.model_validate(service._job_payload(job))
 
 

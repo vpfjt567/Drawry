@@ -5,7 +5,9 @@ import {
   cancelWeeklyComicJob,
   createWeeklyComic,
   getWeeklyComicJob,
+  getWeeklyComicPanelImage,
   getWeeklyComicWeek,
+  retryWeeklyComicPanel,
   saveWeeklyComic,
 } from '../../api/weeklyComicApi.js';
 import { addDays, addMonths, formatDateRange, getCalendarDays, startOfWeek, todayKey, toMonthKey, WEEKDAYS, weekendTextClass } from '../../utils/date.js';
@@ -43,6 +45,9 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
   const [visibility, setVisibility] = useState(true);
   const [job, setJob] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [panelPreviews, setPanelPreviews] = useState({});
+  const [retryingPanel, setRetryingPanel] = useState(null);
+  const panelStatusKey = job?.panelResults?.map((panel) => `${panel.panelNumber}:${panel.status}`).join('|') || '';
   const [analyzing, setAnalyzing] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -88,6 +93,7 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
     setVisibility(initialVisibility);
     setJob(null);
     setPreviewUrl('');
+    setPanelPreviews({});
     setError('');
     setThemesError('');
     setAnalyzing(false);
@@ -101,6 +107,29 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
       .finally(() => active && setThemesLoading(false));
     return () => { active = false; };
   }, [open, initialDate, initialVisibility]);
+
+  useEffect(() => {
+    if (!job?.id || !job.panelResults?.length) return;
+    let active = true;
+    for (const panel of job.panelResults) {
+      if (panel.status === 'failed' && panelPreviews[panel.panelNumber]) {
+        URL.revokeObjectURL(panelPreviews[panel.panelNumber]);
+        setPanelPreviews((current) => {
+          const next = { ...current };
+          delete next[panel.panelNumber];
+          return next;
+        });
+      }
+    }
+    job.panelResults.forEach((panel) => {
+      if (panel.status !== 'succeeded' || panelPreviews[panel.panelNumber]) return;
+      getWeeklyComicPanelImage(job.id, panel.panelNumber).then((url) => {
+        if (!active) { URL.revokeObjectURL(url); return; }
+        setPanelPreviews((current) => current[panel.panelNumber] ? current : { ...current, [panel.panelNumber]: url });
+      }).catch(() => {});
+    });
+    return () => { active = false; };
+  }, [job?.id, panelStatusKey]);
 
   useEffect(() => {
     if (!open || !analyzeImmediately || !initialDate) return undefined;
@@ -150,7 +179,7 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
     const version = ++requestVersion.current;
     try {
       const week = await getWeeklyComicWeek(date);
-      if (requestVersion.current !== version || !week.job || !['queued', 'processing', 'completed'].includes(week.job.status)) return false;
+      if (requestVersion.current !== version || !week.job || !['queued', 'processing', 'partial', 'failed', 'completed'].includes(week.job.status)) return false;
       let current = await getWeeklyComicJob(week.job.id);
       if (requestVersion.current !== version) return;
       activeJobId.current = current.id;
@@ -165,9 +194,13 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
         setStep('preview');
         return true;
       }
+      if (current.status === 'partial' || current.status === 'failed') {
+        setStep('generating');
+        return true;
+      }
       setStep('generating');
       setGenerating(true);
-      while (current.status !== 'completed' && current.status !== 'failed') {
+      while (current.status === 'queued' || current.status === 'processing') {
         await delay(1600);
         if (requestVersion.current !== version) return;
         current = await getWeeklyComicJob(current.id);
@@ -175,9 +208,18 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
       }
       if (requestVersion.current !== version) return;
       if (current.status === 'failed') {
+        if (current.panelResults?.length) {
+          setStep('generating');
+          return true;
+        }
         setError(current.errorMessage || '그림 생성에 실패했어요. 다시 시도해 주세요.');
         setStep('setup');
         return;
+      }
+      if (current.status === 'partial') {
+        if (current.sceneJson) setAnalysis(current.sceneJson);
+        setStep('generating');
+        return true;
       }
       if (current.sceneJson) setAnalysis(current.sceneJson);
       const image = current.imageDataUri || current.imageUrl;
@@ -238,14 +280,21 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
       newJobId = created.id;
       setJob(created);
       let current = created;
-      while (current.status !== 'completed' && current.status !== 'failed') {
+      while (current.status === 'queued' || current.status === 'processing') {
         await delay(1600);
         if (requestVersion.current !== version) return;
         current = await getWeeklyComicJob(created.id);
         setJob(current);
       }
       if (requestVersion.current !== version) return;
-      if (current.status === 'failed') throw new Error(current.errorMessage || '그림 생성에 실패했어요.');
+      if (current.status === 'failed') {
+        setStep('generating');
+        return;
+      }
+      if (current.status === 'partial') {
+        setStep('generating');
+        return;
+      }
       const image = current.imageDataUri || current.imageUrl;
       if (!image) throw new Error('생성 결과 이미지를 받지 못했어요. 다시 그려 주세요.');
       setPreviewUrl(image);
@@ -283,6 +332,32 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
       setError(err?.message || '저장하지 못했어요. 다시 시도해 주세요.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function retryPanel(panelNumber) {
+    if (!job?.id || retryingPanel || generating) return;
+    setRetryingPanel(panelNumber);
+    setError('');
+    try {
+      const queued = await retryWeeklyComicPanel(job.id, panelNumber);
+      setJob(queued);
+      let current = queued;
+      while (current.status === 'queued' || current.status === 'processing') {
+        await delay(1200);
+        current = await getWeeklyComicJob(job.id);
+        setJob(current);
+      }
+      if (current.status === 'completed') {
+        const image = current.imageDataUri || current.imageUrl;
+        if (image) { setPreviewUrl(image); setStep('preview'); }
+      } else if (current.status === 'failed') {
+        setError(current.errorMessage || '패널을 다시 생성하지 못했어요.');
+      }
+    } catch (err) {
+      setError(err?.message || '패널을 다시 생성하지 못했어요.');
+    } finally {
+      setRetryingPanel(null);
     }
   }
 
@@ -397,17 +472,30 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
         )}
 
         {step === 'generating' && (
-          <div className="flex min-h-[330px] flex-col items-center justify-center gap-4 text-center">
-            <span className="h-10 w-10 animate-spin rounded-full border-4 border-[#ead8cb] border-t-brown" />
-            <p aria-live="polite" className="font-medium">{STAGES[job?.stage] || '이번 주의 이야기를 그림으로 그리고 있어요…'}</p>
-            <p className="text-sm text-ink-soft">창을 닫아도 서버가 켜져 있는 동안 생성 결과를 임시 보관해요.</p>
+          <div className="mt-5">
+            <p aria-live="polite" className="mb-3 text-center font-medium">{STAGES[job?.stage] || '이번 주의 이야기를 그림으로 그리고 있어요…'}</p>
+            <div className="mx-auto grid aspect-square w-full max-w-[640px] grid-cols-2 grid-rows-2 overflow-hidden rounded-xl border border-line bg-slide">
+              {[1, 2, 3, 4].map((number) => {
+                const panel = job?.panelResults?.find((item) => item.panelNumber === number);
+                const image = panelPreviews[number];
+                return <div key={number} className="relative flex min-h-0 items-center justify-center border border-line bg-white">
+                  {image ? <img src={image} alt={`${number}컷 생성 결과`} className="h-full w-full object-contain" /> : <div className="p-3 text-center text-sm text-ink-soft">
+                    <p className="mb-2 font-semibold text-brown">{number}컷 · {panel?.status === 'failed' ? '실패' : panel?.status === 'succeeded' ? '불러오는 중' : '생성 중'}</p>
+                    {panel?.status === 'failed' && <button type="button" onClick={() => retryPanel(number)} disabled={retryingPanel !== null} className="rounded-full bg-brown px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{retryingPanel === number ? '다시 그리는 중…' : '이 컷 다시 그리기'}</button>}
+                  </div>}</div>;
+              })}
+            </div>
+            {job?.status === 'partial' && <p className="mt-3 text-center text-sm text-ink-soft">성공한 컷은 보관 중이에요. 실패한 컷만 다시 생성할 수 있어요.</p>}
+            {job?.status === 'failed' && <p role="alert" className="mt-3 text-center text-sm text-red-700">{job.errorMessage || '모든 컷 생성에 실패했습니다.'}</p>}
+            <p className="mt-3 text-center text-xs text-ink-soft">창을 닫아도 서버가 켜져 있는 동안 생성 결과를 임시 보관해요.</p>
+            {job?.status === 'completed' && <div className="mt-4 text-center"><button type="button" onClick={() => { const image = job.imageDataUri || job.imageUrl; if (image) { setPreviewUrl(image); setStep('preview'); } }} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white">미리보기 확인</button></div>}
           </div>
         )}
 
         {step === 'preview' && (
           <>
-            <div className="mt-5 overflow-hidden rounded-xl bg-slide">
-              <img src={previewUrl} alt="생성된 한주만화 미리보기" className="mx-auto max-h-[62vh] w-full object-contain" />
+            <div className="mx-auto mt-5 aspect-square w-full max-w-[680px] overflow-hidden rounded-xl bg-slide">
+              <img src={previewUrl} alt="생성된 한주만화 미리보기" className="h-full w-full object-contain" />
             </div>
             <section className="mt-4 rounded-xl bg-[#f6f0e8] p-4">
               <h3 className="font-semibold text-brown">이번 주 이야기</h3>
