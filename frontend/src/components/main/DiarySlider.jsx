@@ -4,6 +4,7 @@ import { selectDiary } from '../../store/diarySlice.js';
 import { formatMonthDayWeekday } from '../../utils/date.js';
 import { PencilIcon } from '../icons.jsx';
 import Slider from './Slider.jsx';
+import FadeImage from '../FadeImage.jsx';
 
 /**
  * 나의 일기 슬라이드. 달력과 같은 "선택된 일기(selectedDiaryId)"를 본다.
@@ -45,7 +46,7 @@ export default function DiarySlider({ onWrite, className = '' }) {
         >
           <figure className="relative h-full w-full">
             {diary.imageUrl ? (
-              <img
+              <FadeImage
                 src={diary.imageUrl}
                 alt={`${formatMonthDayWeekday(diary.date)} 일기 그림: ${diary.title}`}
                 className="h-full w-full object-cover"

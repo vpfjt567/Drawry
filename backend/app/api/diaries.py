@@ -20,6 +20,8 @@ from backend.app.schemas.diaries import (
     DiaryCalendarItemResponse,
     DiaryCalendarResponse,
     DiaryImageStatusResponse,
+    EmotionStatItem,
+    EmotionStatsResponse,
     DiaryListResponse,
     DiaryResponse,
     DiaryUpdate,
@@ -28,7 +30,7 @@ from backend.app.core.errors import AppError
 from backend.app.models.diary_analysis import DiaryAnalysisResult
 from backend.app.models.diary import Diary
 from backend.app.services import diary_draft_service, diary_service, image_pipeline
-from backend.app.services.emotion_category import to_emotion_category
+from backend.app.services.emotion_category import EMOTION_CATEGORIES, EMOTION_LABELS, to_emotion_category
 from backend.app.services.storage_service import (
     StorageError,
     create_signed_image_url,
@@ -328,6 +330,54 @@ def list_diary_calendar(
             )
             for row in rows
         ]
+    )
+
+
+@router.get("/emotion-stats", response_model=EmotionStatsResponse)
+def get_emotion_stats(
+    month: str | None = Query(
+        default=None,
+        pattern=r"^\d{4}-(0[1-9]|1[0-2])$",
+        description="조회할 달 'YYYY-MM' (생략하면 이번 달)",
+    ),
+    user: User = Depends(get_current_db_user),
+    db: Session = Depends(get_db),
+) -> EmotionStatsResponse:
+    """마이페이지 '이달의 감정': 그 달에 쓴 내 일기의 감정을 드로리 표정 7가지로 묶어 센다.
+    임시저장 일기와 AI 분석이 없는 일기는 세지 않는다. DB는 읽기만 한다.
+    """
+    if month is None:
+        month = date.today().strftime("%Y-%m")
+    year, month_number = (int(part) for part in month.split("-"))
+    date_from = date(year, month_number, 1)
+    date_to = date(year + (month_number == 12), month_number % 12 + 1, 1)  # 다음 달 1일 (미포함)
+
+    emotions = db.scalars(
+        select(DiaryAnalysisResult.emotion)
+        .join(Diary, Diary.id == DiaryAnalysisResult.diary_id)
+        .where(
+            Diary.user_id == user.id,
+            Diary.status != "draft",
+            Diary.diary_date >= date_from,
+            Diary.diary_date < date_to,
+        )
+    ).all()
+
+    counts = {category: 0 for category in EMOTION_CATEGORIES}
+    for emotion in emotions:
+        counts[to_emotion_category(emotion)] += 1
+
+    total = sum(counts.values())
+    # 같은 개수면 EMOTION_CATEGORIES 순서(기쁨 → 슬픔 → ...)가 앞선다
+    top_category = max(EMOTION_CATEGORIES, key=lambda category: counts[category]) if total else None
+    return EmotionStatsResponse(
+        month=month,
+        total=total,
+        top_category=top_category,
+        items=[
+            EmotionStatItem(category=category, label=EMOTION_LABELS[category], count=counts[category])
+            for category in EMOTION_CATEGORIES
+        ],
     )
 
 

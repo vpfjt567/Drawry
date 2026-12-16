@@ -112,6 +112,20 @@ class DiaryCalendarResponse(BaseModel):
     items: list[DiaryCalendarItemResponse]
 
 
+# ---------------------------------------------------------------- 감정 통계
+class EmotionStatItem(BaseModel):
+    category: str  # joy / sadness / anger / fear / disgust / anxiety / calm (드로리 이미지 이름)
+    label: str  # 기쁨, 슬픔 ...
+    count: int
+
+
+class EmotionStatsResponse(BaseModel):
+    month: str  # 'YYYY-MM'
+    total: int  # 분석된 일기 수
+    top_category: str | None  # 가장 많은 감정 (일기가 없으면 null)
+    items: list[EmotionStatItem]  # 7가지 모두, 항상 같은 순서 (0개 포함)
+
+
 # ---------------------------------------------------------------- 그림 상태 (폴링)
 class HelpContact(BaseModel):
     name: str

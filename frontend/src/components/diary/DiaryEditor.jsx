@@ -16,6 +16,7 @@ import { useAlert, useConfirm } from '../AlertDialog.jsx';
 import { ChevronLeftIcon, PencilIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
 import { FontOptions, ThemeOptions } from './DiaryStyleOptions.jsx';
+import { toErrorAlert } from '../../utils/errorMessage.js';
 
 const TITLE_MAX = 30;
 
@@ -251,7 +252,9 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       }
     } catch (error) {
       console.error('[Drewary] 그림 생성 실패', error);
-      showAlert({ title: '그림을 그리지 못했어요', message: '잠시 후 다시 시도해 주세요.' });
+      // 에러 코드에 맞는 안내 (횟수 초과·분석 실패·그림체 문제 등). 횟수 초과면 남은 횟수도 0으로 맞춘다
+      if (error?.code === 'DAILY_LIMIT_EXCEEDED' && mountedRef.current) setRemainingGenerations(0);
+      showAlert(toErrorAlert(error, '그림을 그리지 못했어요'));
     } finally {
       if (mountedRef.current) setGenerating(false);
     }
@@ -288,7 +291,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       showAlert(
         error?.code === 'DIARY_ALREADY_EXISTS'
           ? { title: '이미 일기가 있어요', message: '이 날짜에는 이미 일기를 썼어요. 한 날짜에는 일기를 1개만 쓸 수 있어요.' }
-          : { title: '저장하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' },
+          : toErrorAlert(error, '저장하지 못했어요'),
       );
       if (mountedRef.current) setSaving(false);
     }
@@ -318,7 +321,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       await saveDiaryDraft({ date, title, content, visibility, fontId: selectedFontId });
     } catch (error) {
       console.error('[Drewary] 일기 임시 저장 실패', error);
-      showAlert({ title: '임시 저장하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });
+      showAlert(toErrorAlert(error, '임시 저장하지 못했어요'));
       if (mountedRef.current) setSaving(false);
       return;
     }

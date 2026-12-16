@@ -272,8 +272,17 @@ def update_diary(db: Session, diary: Diary, body: DiaryUpdate, *, img_url: str |
 
 
 def delete_diary(db: Session, diary: Diary) -> None:
+    """일기 삭제. 삭제가 끝난 뒤 Storage의 그림 파일도 지운다 (실패해도 일기 삭제는 유지)."""
+    img_url = diary.img_url
     db.delete(diary)
     db.commit()
+    if img_url and not img_url.startswith(("http://", "https://", "data:")):
+        from backend.app.services.storage_service import delete_storage_object
+
+        try:
+            delete_storage_object(img_url)
+        except Exception as error:
+            logger.warning("삭제한 일기의 그림 정리 실패: error=%s", type(error).__name__)
 
 
 def to_image_status(diary: Diary) -> dict:

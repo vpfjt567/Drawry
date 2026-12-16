@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate } from 'react-router-dom';
-import { getProviderAccessToken, signOut, supabase } from '../api/supabaseClient.js';
-import { deleteMe, updateMe } from '../api/userApi.js';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { getCurrentSession, getProviderAccessToken, signInWithProvider, signOut, supabase } from '../api/supabaseClient.js';
+import { deleteMe, unlinkProvider, updateMe } from '../api/userApi.js';
+import { clearWithdrawState, loadWithdrawState, saveWithdrawState } from '../api/withdrawFlow.js';
 import {
   BirthYearField,
   GenderField,
@@ -47,6 +48,17 @@ export default function AccountSettingsPage() {
   const [gender, setGender] = useState(profile?.gender ?? null);
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const withdrawRunningRef = useRef(false); // 개발 모드(StrictMode)에서 두 번 실행되지 않게
+
+  // 탈퇴 본인 확인(재로그인)을 마치고 돌아왔으면 이어서 진행
+  useEffect(() => {
+    if (searchParams.get('withdraw') !== '1' || !profile || withdrawRunningRef.current) return;
+    withdrawRunningRef.current = true;
+    setSearchParams({}, { replace: true }); // 새로고침해도 다시 실행되지 않게 주소 정리
+    continueWithdraw();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, profile]);
 
   if (!profile) {
     return (
@@ -84,30 +96,95 @@ export default function AccountSettingsPage() {
     }
   }
 
-  /** 회원 탈퇴: 확인창 → DELETE /users/me → 이 브라우저 로그아웃 → (AuthListener·ProtectedRoute가) 로그인 화면으로 */
+  /**
+   * 회원 탈퇴 시작: 확인창 → 연결된 소셜마다 한 번씩 다시 로그인(본인 확인, 새 토큰 받기) → continueWithdraw
+   * 연결 해제가 모두 성공해야만 계정이 삭제된다. 중간에 실패하면 계정은 그대로 남는다.
+   */
   async function handleWithdraw() {
     if (withdrawing) return;
+    const queue = (profile.providers ?? []).filter((name) => PROVIDERS[name]);
+    const labels = queue.map((name) => PROVIDERS[name].label).join(', ');
     const ok = await confirm({
       title: '정말 탈퇴할까요?',
-      message: '탈퇴하면 계정과 모든 일기·그림이 삭제되고 되돌릴 수 없어요.',
+      message: queue.length
+        ? `탈퇴하면 계정과 모든 일기·그림이 삭제되고 되돌릴 수 없어요. 본인 확인과 연결 해제를 위해 ${labels} 로그인을 한 번${queue.length > 1 ? '씩' : ''} 더 진행해요.`
+        : '탈퇴하면 계정과 모든 일기·그림이 삭제되고 되돌릴 수 없어요.',
       confirmLabel: '탈퇴하기',
       danger: true,
     });
     if (!ok) return;
     setWithdrawing(true);
+
+    // 소셜 연결이 없는 계정(예외적인 경우)은 바로 삭제
+    if (queue.length === 0) {
+      await finishWithdraw({ provider: null, token: null });
+      return;
+    }
+
     try {
-      const kakaoLinked = profile.providers?.includes('kakao');
-      const providerAccessToken = kakaoLinked ? await getProviderAccessToken() : null;
-      await deleteMe({ providerAccessToken });
+      const session = await getCurrentSession();
+      saveWithdrawState({ userId: session.user.id, queue, index: 0, startedAt: Date.now() });
+      await signInWithProvider(queue[0]); // 소셜 로그인 화면으로 이동 → 로그인 화면 → ?withdraw=1 로 돌아옴
     } catch (error) {
-      console.error('[Drewary] 회원 탈퇴 실패', error);
-      showAlert({ title: '탈퇴하지 못했어요', message: error.message || '잠시 후 다시 시도해 주세요.' });
-      setWithdrawing(false);
+      clearWithdrawState();
+      failWithdraw(error);
+    }
+  }
+
+  /** 재로그인하고 돌아왔을 때: 같은 사용자·방금 로그인했는지 확인 → 그 수단 연결 해제 → 다음 수단 재로그인 또는 탈퇴 */
+  async function continueWithdraw() {
+    const state = loadWithdrawState();
+    if (!state) return;
+    setWithdrawing(true);
+    const provider = state.queue[state.index];
+    try {
+      const session = await getCurrentSession();
+      // 다른 소셜 계정으로 로그인했으면 그 계정을 건드리지 않도록 즉시 중단
+      if (!session || session.user.id !== state.userId) {
+        clearWithdrawState();
+        throw new Error('탈퇴하려던 계정과 다른 계정으로 로그인됐어요. 탈퇴를 멈췄어요.');
+      }
+      // 소셜 로그인 화면에서 취소하고 돌아온 경우 (새로 로그인하지 않음)
+      const lastSignIn = Date.parse(session.user.last_sign_in_at ?? '');
+      if (!(lastSignIn >= state.startedAt - 5000)) {
+        clearWithdrawState();
+        throw new Error(`${PROVIDERS[provider].label} 본인 확인이 완료되지 않아 탈퇴를 멈췄어요. 계정은 그대로예요.`);
+      }
+      const token = await getProviderAccessToken();
+      const isLast = state.index === state.queue.length - 1;
+      if (!isLast) {
+        await unlinkProvider({ provider, providerAccessToken: token });
+        const next = { ...state, index: state.index + 1, startedAt: Date.now() };
+        saveWithdrawState(next);
+        await signInWithProvider(next.queue[next.index]);
+        return;
+      }
+      clearWithdrawState();
+      await finishWithdraw({ provider, token });
+    } catch (error) {
+      clearWithdrawState();
+      failWithdraw(error);
+    }
+  }
+
+  /** 마지막 수단의 연결 해제 + 계정 삭제 (DELETE /users/me) → 이 브라우저 로그아웃 → 로그인 화면으로 */
+  async function finishWithdraw({ provider, token }) {
+    try {
+      await deleteMe({ provider, providerAccessToken: token });
+    } catch (error) {
+      failWithdraw(error);
       return;
     }
     // 계정은 이미 지워졌으므로 로그아웃이 실패해도 안내는 보여 준다
     await signOut({ scope: 'local' }).catch((error) => console.error('[Drewary] 탈퇴 후 로그아웃 실패', error));
-    showAlert({ title: '탈퇴했어요', message: '그동안 Drewary를 이용해 주셔서 고마워요.' });
+    showAlert({ title: '탈퇴했어요', message: '소셜 연결 해제와 계정 삭제를 모두 마쳤어요. 그동안 Drewary를 이용해 주셔서 고마워요.' });
+  }
+
+  function failWithdraw(error) {
+    console.error('[Drewary] 회원 탈퇴 실패', error);
+    showAlert({ title: '탈퇴하지 못했어요', message: error.message || '잠시 후 다시 시도해 주세요.' });
+    setWithdrawing(false);
+    withdrawRunningRef.current = false;
   }
 
   const provider = PROVIDERS[profile.providers?.[0]];

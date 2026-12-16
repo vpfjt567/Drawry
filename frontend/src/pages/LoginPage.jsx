@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { signInWithProvider } from '../api/supabaseClient.js';
+import { hasPendingWithdraw } from '../api/withdrawFlow.js';
 import Footer from '../components/Footer.jsx';
 import LoadingScreen from '../components/LoadingScreen.jsx';
 import SocialLoginButton from '../components/auth/SocialLoginButton.jsx';
@@ -39,8 +40,19 @@ export default function LoginPage() {
     setSearchParams({}, { replace: true });
   }, [searchParams, setSearchParams]);
 
+  // 소셜 로그인 화면으로 갔다가 브라우저 [뒤로가기]로 돌아오면, 브라우저가 떠나기 직전 화면(“이동 중…”)을
+  // 그대로 되살린다(bfcache). 그때 버튼을 다시 누를 수 있게 상태를 초기화한다.
+  useEffect(() => {
+    function handlePageShow(event) {
+      if (event.persisted) setPendingProvider(null);
+    }
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+
   if (sessionStatus === 'loading') return <LoadingScreen />;
-  if (sessionStatus === 'signedIn') return <Navigate to="/" replace />;
+  // 탈퇴 본인 확인(재로그인)으로 돌아온 경우에는 계정 설정으로 보내 탈퇴를 이어 간다
+  if (sessionStatus === 'signedIn') return <Navigate to={hasPendingWithdraw() ? '/mypage/settings?withdraw=1' : '/'} replace />;
 
   async function handleLogin(provider) {
     setMessage('');

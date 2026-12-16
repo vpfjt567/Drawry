@@ -17,7 +17,9 @@ import {
   weekendTextClass,
 } from '../../utils/date.js';
 import { useAlert } from '../AlertDialog.jsx';
+import EmotionStatsBar from './EmotionStatsBar.jsx';
 import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '../icons.jsx';
+import FadeImage from '../FadeImage.jsx';
 
 /**
  * 달력. 날짜 칸을 누르면
@@ -29,12 +31,14 @@ import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '../icons
  * - 'main' (기본): 메인 화면. xl에서 부모 높이를 채우고, 선택한 일기 날짜에 테두리 표시
  * - 'large': 마이페이지. 디자인은 같고 날짜 칸만 크게(최대 116px). 높이는 내용만큼
  *
+ * showEmotionStats: 제목 옆에 '이달의 감정' 표시 (마이페이지, 내 달력에서만)
+ *
  * friendId가 있으면 친구 마이페이지 달력 (보기 전용)
  * - 친구의 공개 일기만 표시 (GET /friends/{id}/diaries)
  * - 일기가 있는 날: 친구 일기 상세(/friends/:friendId/diaries/:diaryId)로 이동
  * - 일기가 없는 날: 누를 수 없음 (점선·+ 없이 빈 칸). 그림이 없는 일기는 그림 아이콘
  */
-export default function DiaryCalendar({ onWrite, headingId, size = 'main', friendId = null }) {
+export default function DiaryCalendar({ onWrite, headingId, size = 'main', friendId = null, showEmotionStats = false }) {
   const fill = size === 'main'; // 메인: xl에서 부모 높이 채우기
   const readOnly = Boolean(friendId);
   const navigate = useNavigate();
@@ -107,11 +111,18 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main', frien
   // 주(week) 줄이 남는 높이를 나눠 갖고, 날짜 칸 높이는 24~64px 안에서 늘고 줄어든다.
   return (
     <div className={`flex flex-col ${fill ? 'h-full' : ''}`}>
-      <div className="mb-5 flex h-12 items-center justify-between">
-        <h2 id={headingId} className="font-serif text-[22px] font-bold text-ink lg:text-[24px]" aria-live="polite">
+      <div className="mb-5 flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h2 id={headingId} className="shrink-0 font-serif text-[22px] font-bold text-ink lg:text-[24px]" aria-live="polite">
           {year}년 {month}월
         </h2>
-        <div className="flex gap-2">
+        {showEmotionStats && !readOnly && (
+          // 좁은 화면에서는 제목·화살표 아랫줄로 내려간다
+          <EmotionStatsBar
+            month={viewMonth}
+            className="order-last basis-full sm:order-none sm:flex-1 sm:basis-auto sm:justify-center"
+          />
+        )}
+        <div className="flex shrink-0 gap-2">
           <MonthButton label="이전 달" onClick={() => setViewMonth(addMonths(viewMonth, -1))}>
             <ChevronLeftIcon className="h-4 w-4" strokeWidth={2.2} />
           </MonthButton>
@@ -235,7 +246,7 @@ function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
           selected ? 'ring-2 ring-brown ring-offset-2 ring-offset-card' : ''
         }`}
       >
-        {diary?.imageUrl && <img src={diary.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />}
+        {diary?.imageUrl && <FadeImage src={diary.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />}
         {/* 그림이 없는 일기는 썸네일 대신 점(내 달력)·그림 아이콘(친구 달력)으로 표시 */}
         {diary && !diary.imageUrl && !readOnly && <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden="true" />}
         {diary && !diary.imageUrl && readOnly && <ImageIcon className="h-5 w-5 text-ink-soft" strokeWidth={1.6} />}

@@ -91,6 +91,31 @@ function NewsBadge({ item }) {
   );
 }
 
+/** 오른쪽 메뉴의 친구 추가 팝업 열기 (layout/SideMenu.jsx가 이 이벤트를 듣는다) */
+export const OPEN_FRIEND_ADD_EVENT = 'drewary:open-friend-add';
+function openFriendAdd() {
+  window.dispatchEvent(new Event(OPEN_FRIEND_ADD_EVENT));
+}
+
+const FRIEND_ADD_BUTTON_CLASS =
+  'mt-1 inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-4 text-[13px] text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown';
+
+/** 소식이 5개보다 적을 때 남는 칸을 채우는 안내 (문구 + 친구 추가 버튼. 메인에 드로리가 많아지지 않게 그림은 넣지 않음) */
+function NewsEndNote({ rows }) {
+  return (
+    // 넓은 화면(xl, 목록이 grid일 때만): 남은 칸 수(rows)만큼 차지해서 상자 아래가 비어 보이지 않게 한다
+    <li style={{ gridRow: `span ${rows}` }} className="xl:min-h-0">
+      <div className="flex h-full flex-col items-center justify-center gap-1 px-4 py-6 text-center">
+        <p className="text-[14px] text-ink-soft">새 소식은 여기까지예요</p>
+        <p className="text-[12px] text-ink-soft/80">친구가 많을수록 소식도 많아져요</p>
+        <button type="button" onClick={openFriendAdd} className={FRIEND_ADD_BUTTON_CLASS}>
+          친구 추가하기
+        </button>
+      </div>
+    </li>
+  );
+}
+
 /** 누르면 갈 곳 */
 function newsPath(item) {
   if (item.type === 'diary') return `/friends/${item.authorId}/diaries/${item.id}`;
@@ -161,8 +186,11 @@ export default function FriendNewsList({ className = '' }) {
         ) : news.length === 0 ? (
           <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-1.5 px-4 text-center">
             <p className="text-[15px] text-ink-soft">아직 친구 소식이 없어요.</p>
-            {/* 새 사용자는 처음에 항상 이 화면을 보므로 무엇을 하면 되는지 안내 (버튼은 없음, 친구 추가는 메뉴에서) */}
+            {/* 새 사용자는 처음에 항상 이 화면을 보므로 무엇을 하면 되는지 안내 + 바로 친구 추가 팝업 */}
             <p className="text-[13px] text-ink-soft/80">친구를 추가하면 친구의 일기와 만화 소식을 볼 수 있어요.</p>
+            <button type="button" onClick={openFriendAdd} className={`${FRIEND_ADD_BUTTON_CLASS} mt-2`}>
+              친구 추가하기
+            </button>
           </div>
         ) : (
           <ul className="divide-y divide-line xl:grid xl:h-full xl:auto-rows-[20%]">
@@ -185,6 +213,7 @@ export default function FriendNewsList({ className = '' }) {
                 </button>
               </li>
             ))}
+            {news.length < 5 && <NewsEndNote rows={5 - news.length} />}
           </ul>
         )}
       </div>

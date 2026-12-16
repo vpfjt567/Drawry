@@ -28,6 +28,7 @@ export default function MainPage() {
   const { diaries, status, error, loaded, retry } = useMyDiaries();
   const selectedDate = useSelector((state) => state.diary.selectedDate);
   const [comicCreateOpen, setComicCreateOpen] = useState(false);
+  const [comicCount, setComicCount] = useState(0); // 내 한주 만화 개수 (불러오기 전에는 0)
   const diaryWeeks = useMemo(() => {
     const weeks = new Map();
     for (const diary of diaries) {
@@ -91,6 +92,9 @@ export default function MainPage() {
             <h2 id="comic-title" className={sectionTitle}>
               한주 만화
             </h2>
+            {/* 만화가 하나라도 있을 때만 제목 옆에 버튼·안내 (없으면 상자 안에 같은 버튼이 있음) */}
+            {comicCount > 0 && (
+            <>
             <button
               type="button"
               onClick={() => setComicCreateOpen(true)}
@@ -104,6 +108,8 @@ export default function MainPage() {
                 ? `${comicDiaryCount}개의 일기가 쌓였어요! 한주만화를 그려보세요!`
                 : '일기를 쓰면 한주만화를 그릴 수 있어요.'}
             </p>
+            </>
+            )}
             <button
               type="button"
               onClick={() => navigate('/mypage?tab=comics')}
@@ -117,6 +123,9 @@ export default function MainPage() {
             createOpen={comicCreateOpen}
             initialDate={comicInitialDate}
             onCreateClose={() => setComicCreateOpen(false)}
+            diaryCount={comicDiaryCount}
+            onCreateRequest={() => setComicCreateOpen(true)}
+            onCountChange={setComicCount}
           />
         </section>
 

@@ -271,3 +271,59 @@ def delete_storage_object(storage_path: str) -> None:
         raise StorageUploadError("저장에 실패한 이미지 임시 파일을 정리하지 못했습니다.") from None
     if not response.ok:
         raise _request_error(response, "임시 이미지 정리")
+
+
+def list_storage_files(prefix: str, *, max_depth: int = 4) -> list[str]:
+    """prefix(예: 'diaries/<user_id>') 아래의 모든 파일 경로. 하위 폴더도 max_depth 단계까지 찾는다.
+    Supabase Storage 목록 API는 한 단계씩만 보여 주므로(폴더는 id가 없음) 폴더마다 다시 조회한다.
+    """
+    supabase_url, service_key, bucket = _storage_settings()
+    endpoint = f"{supabase_url}/storage/v1/object/list/{quote(bucket, safe='')}"
+    headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
+    files: list[str] = []
+
+    def walk(folder: str, depth: int) -> None:
+        offset = 0
+        while True:
+            try:
+                response = requests.post(
+                    endpoint,
+                    headers=headers,
+                    json={"prefix": folder, "limit": 1000, "offset": offset},
+                    timeout=20,
+                )
+            except requests.RequestException:
+                raise StorageUploadError("이미지 목록을 불러오지 못했습니다.") from None
+            if not response.ok:
+                raise _request_error(response, "이미지 목록 조회")
+            items = response.json()
+            for item in items:
+                path = f"{folder}/{item['name']}"
+                if item.get("id"):  # 파일
+                    files.append(path)
+                elif depth < max_depth:  # 폴더
+                    walk(path, depth + 1)
+            if len(items) < 1000:
+                return
+            offset += 1000
+
+    walk(prefix.strip("/"), 1)
+    return files
+
+
+def delete_storage_objects(storage_paths: list[str]) -> None:
+    """여러 파일을 한 번에 지운다 (Supabase Storage 일괄 삭제, 100개씩)."""
+    if not storage_paths:
+        return
+    supabase_url, service_key, bucket = _storage_settings()
+    endpoint = f"{supabase_url}/storage/v1/object/{quote(bucket, safe='')}"
+    headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
+    for start in range(0, len(storage_paths), 100):
+        try:
+            response = requests.delete(
+                endpoint, headers=headers, json={"prefixes": storage_paths[start:start + 100]}, timeout=30
+            )
+        except requests.RequestException:
+            raise StorageUploadError("이미지를 삭제하지 못했습니다.") from None
+        if not response.ok:
+            raise _request_error(response, "이미지 일괄 삭제")

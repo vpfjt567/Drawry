@@ -10,6 +10,16 @@ LLM이 "설렘", "뿌듯함"처럼 매번 다른 말을 쓰므로 단어 일부�
 
 EMOTION_CATEGORIES = ("joy", "sadness", "anger", "fear", "disgust", "anxiety", "calm")
 DEFAULT_CATEGORY = "calm"
+# 화면 표시용 한글 이름 (감정 통계 등)
+EMOTION_LABELS = {
+    "joy": "기쁨",
+    "sadness": "슬픔",
+    "anger": "분노",
+    "fear": "두려움",
+    "disgust": "혐오",
+    "anxiety": "불안",
+    "calm": "평온",
+}
 
 # 앞에 있는 분류부터 확인한다 (불안·두려움처럼 겹치기 쉬운 것을 먼저)
 _KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (

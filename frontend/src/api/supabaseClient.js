@@ -55,6 +55,14 @@ export async function signOut({ scope = 'global' } = {}) {
   if (error) throw error;
 }
 
+/** 현재 로그인 세션 (탈퇴 재로그인 확인용: 같은 사용자인지, 방금 로그인했는지) */
+export async function getCurrentSession() {
+  if (!supabase) return null;
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session;
+}
+
 /** 현재 Supabase 세션의 소셜 제공자 토큰. 제공자 연결 해제에만 사용한다. */
 export async function getProviderAccessToken() {
   if (!supabase) return null;

@@ -62,6 +62,17 @@ export async function listDiaryCalendar(dateFrom, dateTo) {
 }
 
 /** 일기 한 개 */
+/** 이달의 감정 (GET /diaries/emotion-stats). month: 'YYYY-MM' */
+export async function getEmotionStats(month) {
+  const { data } = await client.get('/diaries/emotion-stats', { params: { month } });
+  return {
+    month: data.month,
+    total: data.total,
+    topCategory: data.top_category ?? null,
+    items: data.items, // [{ category, label, count }] 7가지, 고정 순서
+  };
+}
+
 export async function getDiary(id) {
   const { data } = await client.get(`/diaries/${id}`);
   return fromApiDiary(data);

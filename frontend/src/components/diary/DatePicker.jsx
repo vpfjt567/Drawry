@@ -13,6 +13,7 @@ import {
   weekendTextClass,
 } from '../../utils/date.js';
 import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../icons.jsx';
+import FadeImage from '../FadeImage.jsx';
 
 /**
  * 일기 쓰기·수정 화면 오른쪽 위의 날짜 선택 버튼 + 펼쳐지는 달력.
@@ -181,7 +182,7 @@ function DayButton({ day, isToday, selected, hasDiary, thumbnailUrl, disableExis
         isToday && !selected ? 'font-bold' : ''
       }`}
     >
-      {thumbnailUrl && <img src={thumbnailUrl} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" draggable={false} />}
+      {thumbnailUrl && <FadeImage src={thumbnailUrl} alt="" className="absolute inset-0 h-full w-full rounded-full object-cover" draggable={false} />}
       <span className={`relative z-10 ${thumbnailUrl ? 'font-bold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]' : ''}`}>
         {day.day}
       </span>

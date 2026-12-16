@@ -26,9 +26,17 @@ export async function checkSiteName(name) {
   return data;
 }
 
-/** 회원 탈퇴 (204). 로그인 계정·프로필·일기가 모두 영구 삭제된다 (되돌릴 수 없음) */
-export async function deleteMe({ providerAccessToken } = {}) {
+/** 탈퇴 중간 단계: 로그인 수단 하나의 연결만 해제 (204). 계정은 그대로 */
+export async function unlinkProvider({ provider, providerAccessToken }) {
+  await client.post('/users/me/unlink', { provider, provider_access_token: providerAccessToken });
+}
+
+/**
+ * 회원 탈퇴 (204). provider의 연결을 해제하고, 성공해야만 계정·프로필·일기를 모두 영구 삭제한다 (되돌릴 수 없음)
+ * 소셜 수단이 연결된 계정은 provider와 토큰이 꼭 필요하다
+ */
+export async function deleteMe({ provider = null, providerAccessToken = null } = {}) {
   await client.delete('/users/me', {
-    data: { provider_access_token: providerAccessToken ?? null },
+    data: { provider, provider_access_token: providerAccessToken },
   });
 }

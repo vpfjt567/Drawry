@@ -13,9 +13,11 @@ from backend.app.core.config import settings
 from backend.app.core.errors import AppError
 
 from backend.app.core.security import AuthUser
+from backend.app.models.diary import Diary
 from backend.app.models.font import Font
 from backend.app.models.theme import Theme
 from backend.app.models.user import User
+from backend.app.models.weekly_comic import WeeklyComic
 from backend.app.schemas.user import (
     SITE_NAME_RULE,
     SiteNameCheckResponse,
@@ -145,6 +147,16 @@ def update_me(db: Session, user: User, body: UserUpdateRequest) -> User:
 
 
 SOCIAL_PROVIDERS = ("kakao", "google", "naver")
+PROVIDER_LABELS = {"kakao": "카카오", "google": "구글", "naver": "네이버"}
+
+
+def _token_missing_error(provider: str) -> AppError:
+    label = PROVIDER_LABELS[provider]
+    return AppError(
+        f"{provider.upper()}_UNLINK_TOKEN_MISSING",
+        f"{label} 연결 해제 정보를 가져오지 못했어요. {label}로 다시 로그인한 뒤 탈퇴해 주세요.",
+        status_code=400,
+    )
 
 
 def _unlink_kakao(access_token: str | None) -> None:
@@ -176,11 +188,11 @@ def _unlink_kakao(access_token: str | None) -> None:
 
 
 def _revoke_google(access_token: str | None) -> None:
-    """구글 앱 권한(토큰) 취소. 토큰이 없으면 건너뛴다.
-    구글은 이미 만료·취소된 토큰이면 400(invalid_token)을 주는데, 취소할 권한이 남아 있지 않다는 뜻이라 성공으로 본다.
+    """구글 앱 권한(토큰) 취소. 토큰이 없거나 취소에 실패하면 탈퇴를 막는다.
+    탈퇴 직전에 다시 로그인해서 받은 새 토큰을 쓰므로, 400(invalid_token)도 실패로 본다.
     """
     if not access_token:
-        return
+        raise _token_missing_error("google")
     try:
         response = requests.post(
             "https://oauth2.googleapis.com/revoke",
@@ -194,28 +206,31 @@ def _revoke_google(access_token: str | None) -> None:
             "구글 연결을 해제하지 못했어요. 잠시 후 다시 시도해 주세요.",
             status_code=502,
         ) from None
-    if response.ok or response.status_code == 400:
+    if response.ok:
         return
+    logger.warning("구글 연결 해제 실패: status=%s", response.status_code)
     raise AppError(
         "GOOGLE_REVOKE_FAILED",
-        "구글 연결을 해제하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        "구글 연결을 해제하지 못했어요. 구글로 다시 로그인한 뒤 탈퇴해 주세요.",
         status_code=502,
     )
 
 
 def _unlink_naver(access_token: str | None) -> None:
     """네이버 연결 해제 (네이버 토큰 삭제 API: grant_type=delete, service_provider=NAVER 필수).
-    - 토큰이 없으면 건너뛴다 (구글과 같음)
-    - 서버에 네이버 키가 없으면 경고만 남기고 건너뛴다 (탈퇴 자체는 막지 않음)
-    - 해제에 실패하면 카카오처럼 탈퇴를 막고 다시 로그인하도록 안내한다
+    토큰이 없거나, 서버에 네이버 키가 없거나, 해제에 실패하면 탈퇴를 막는다.
     """
     if not access_token:
-        return
+        raise _token_missing_error("naver")
     client_id = settings.naver_client_id.strip()
     client_secret = settings.naver_client_secret.strip()
     if not client_id or not client_secret:
-        logger.warning("NAVER_CLIENT_ID/SECRET 미설정: 네이버 연결 해제를 건너뜀")
-        return
+        logger.error("NAVER_CLIENT_ID/SECRET 미설정: 네이버 연결 해제 불가")
+        raise AppError(
+            "NAVER_UNLINK_NOT_CONFIGURED",
+            "지금은 네이버 연결을 해제할 수 없어요. 관리자에게 문의해 주세요.",
+            status_code=500,
+        )
 
     failed = AppError(
         "NAVER_UNLINK_FAILED",
@@ -253,15 +268,59 @@ def _resolve_login_provider(linked: list[str], login_provider: str | None) -> st
                 "PROVIDER_NOT_LINKED", "이 계정에 연결되지 않은 로그인 수단입니다.", status_code=400
             )
         return login_provider
-    # provider를 보내지 않는 이전 프론트 호환: 로그인 수단이 하나면 그것, 아니면 기존 동작(카카오)
-    if len(linked) == 1:
-        return linked[0]
-    if "kakao" in linked:
-        return "kakao"
+    # 연결 해제 없이 탈퇴되지 않도록, 소셜 수단이 연결된 계정은 provider를 꼭 보내야 한다
+    if any(provider in SOCIAL_PROVIDERS for provider in linked):
+        raise AppError(
+            "PROVIDER_REQUIRED", "연결을 해제할 로그인 수단(provider)을 함께 보내 주세요.", status_code=400
+        )
     return None
 
 
+def unlink_provider(linked: list[str], provider: str, provider_access_token: str | None) -> None:
+    """탈퇴 중간 단계: 로그인 수단 하나의 연결만 해제한다 (계정은 지우지 않음).
+    여러 수단이 연결된 계정은 마지막 하나를 빼고 이것으로 먼저 해제한 뒤, 마지막 수단으로 탈퇴(DELETE)한다.
+    """
+    provider = _resolve_login_provider(linked, provider)
+    if provider == "kakao":
+        _unlink_kakao(provider_access_token)
+    elif provider == "google":
+        _revoke_google(provider_access_token)
+    elif provider == "naver":
+        _unlink_naver(provider_access_token)
+
+
+def _collect_user_image_paths(db: Session, user_id: uuid.UUID) -> list[str]:
+    """탈퇴할 사용자의 Storage 그림 경로 (일기 그림 + 한주 만화). 외부 주소·목업 주소는 뺀다."""
+    paths = list(db.scalars(select(Diary.img_url).where(Diary.user_id == user_id, Diary.img_url.is_not(None))))
+    paths += list(
+        db.scalars(select(WeeklyComic.img_url).where(WeeklyComic.user_id == user_id, WeeklyComic.img_url.is_not(None)))
+    )
+    return sorted({path for path in paths if path and not path.startswith(("http://", "https://", "data:"))})
+
+
+def _delete_user_images(user_id: uuid.UUID, db_paths: list[str]) -> None:
+    """계정 삭제 후 Storage 그림 정리 (실패해도 탈퇴는 완료된 상태라 예외를 올리지 않고 기록만 한다).
+    - DB에 적혀 있던 그림 + 사용자 폴더(diaries/<id>/, weekly_comics/<id>/) 안의 모든 파일
+      → 예전에 지운 일기·다시 생성하기 전 그림처럼 DB에서 연결이 끊긴 파일도 함께 지운다
+    """
+    # 순환 import 방지를 위해 여기서 불러온다
+    from backend.app.services.storage_service import delete_storage_objects, list_storage_files
+
+    paths = set(db_paths)
+    for prefix in (f"diaries/{user_id}", f"weekly_comics/{user_id}"):
+        try:
+            paths.update(list_storage_files(prefix))
+        except Exception as error:
+            logger.warning("탈퇴 사용자 그림 목록 조회 실패: error=%s", type(error).__name__)
+    try:
+        delete_storage_objects(sorted(paths))
+        logger.info("탈퇴 사용자 그림 정리 완료: total=%s", len(paths))
+    except Exception as error:
+        logger.error("탈퇴 사용자 그림 정리 실패: total=%s error=%s", len(paths), type(error).__name__)
+
+
 def delete_account(
+    db: Session,
     user_id: uuid.UUID,
     *,
     linked_providers: list[str],
@@ -271,17 +330,15 @@ def delete_account(
     """회원 탈퇴 (완전 삭제).
 
     1) 이번에 로그인한 소셜 수단의 연결을 해제한다 (카카오: unlink / 구글: 토큰 취소 / 네이버: 토큰 삭제)
-    2) Supabase Auth Admin API로 로그인 계정을 삭제한다 → 외래키로 users, 일기 등이 함께 지워진다
+    2) 지울 그림 경로를 DB에서 미리 모은다 (계정을 지우면 일기 행이 같이 사라지므로)
+    3) Supabase Auth Admin API로 로그인 계정을 삭제한다 → 외래키로 users, 일기 등이 함께 지워진다
+    4) 계정 삭제가 성공한 뒤에 Storage의 그림 파일(일기 그림·한주 만화)을 지운다
+       (먼저 지우면 계정 삭제가 실패했을 때 그림만 사라진 계정이 남으므로 순서를 지킨다)
     관리자 키는 서버 설정에서만 읽는다.
-    TODO: 그림 기능이 생기면 Storage의 이미지 파일도 여기서 먼저 지울 것.
     """
-    provider = _resolve_login_provider(linked_providers, login_provider)
-    if provider == "kakao":
-        _unlink_kakao(provider_access_token)
-    elif provider == "google":
-        _revoke_google(provider_access_token)
-    elif provider == "naver":
-        _unlink_naver(provider_access_token)
+    # 연결 해제가 성공해야만 아래 계정 삭제로 넘어간다 (실패하면 AppError로 중단)
+    unlink_provider(linked_providers, login_provider, provider_access_token)
+    image_paths = _collect_user_image_paths(db, user_id)
 
     supabase_url = settings.supabase_url.rstrip("/")
     service_key = settings.supabase_service_role_key.strip()
@@ -305,15 +362,14 @@ def delete_account(
             status_code=502,
         ) from None
 
-    # 이미 삭제된 계정은 탈퇴 완료로 처리해 반복 요청에도 안전하게 한다.
-    if response.status_code == 404:
-        return
-    if not response.ok:
+    # 이미 삭제된 계정(404)은 탈퇴 완료로 처리해 반복 요청에도 안전하게 한다.
+    if response.status_code != 404 and not response.ok:
         raise AppError(
             "ACCOUNT_DELETE_FAILED",
             "회원 탈퇴 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.",
             status_code=502,
         )
+    _delete_user_images(user_id, image_paths)
 
 
 def normalize_providers(providers: tuple[str, ...]) -> list[str]:

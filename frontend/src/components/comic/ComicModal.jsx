@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { formatDateRange, getWeekOfMonth } from '../../utils/date.js';
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../icons.jsx';
+import FadeImage from '../FadeImage.jsx';
 
 /**
  * 한주 만화 팝업 (메인 "한주 만화" 슬라이드를 누르면 열림)
@@ -67,7 +68,7 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
           {/* 생성된 2×2 한주만화 전체가 잘리지 않도록 정사각형으로 표시한다. */}
           <div className="relative mt-6 aspect-[10/7] overflow-hidden rounded-xl bg-slide">
             {comic.imageUrl ? (
-              <img
+              <FadeImage
                 src={comic.imageUrl}
                 alt={`한주 만화: ${comic.title}`}
                 className="h-full w-full object-contain"

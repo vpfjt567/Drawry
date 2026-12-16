@@ -35,6 +35,25 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+
+  /* 버튼 눌림 효과: 누르는 동안 살짝 작아졌다가 돌아온다 (모든 버튼 공통)
+     - 링크인데 버튼처럼 생긴 것은 className에 press를 붙이면 같은 효과
+     - 효과를 빼고 싶은 버튼은 data-no-press
+     - transform만 쓰므로 Tailwind의 hover:scale-*, translate-* 와 겹쳐도 함께 적용된다
+     - @layer base 라서 버튼에 transition 클래스가 있으면 그 설정이 우선 (transform 포함) */
+  :where(button, [role="button"], .press):not(:disabled):not([data-no-press]) {
+    transition: transform 120ms ease-out;
+  }
+  :where(button, [role="button"], .press):not(:disabled):not([aria-disabled="true"]):not([data-no-press]):active {
+    transform: scale(0.96);
+  }
+
+  /* 움직임 줄이기 설정을 켠 사용자에게는 눌림 효과를 쓰지 않는다 */
+  @media (prefers-reduced-motion: reduce) {
+    :where(button, [role="button"], .press):active {
+      transform: none;
+    }
+  }
 }
 
 /*
@@ -107,4 +126,42 @@ dialog.app-dialog::backdrop {
 html button,
 html textarea {
   font: revert-layer;
+}
+
+/*
+ * 그림 로딩 효과 (components/FadeImage.jsx)
+ * - .img-loading: 그림을 받는 동안 왼쪽→오른쪽으로 은은하게 반짝이는 베이지 배경
+ * - .img-loaded: 다 받은 그림이 0.35초 동안 부드럽게 나타남
+ */
+@keyframes img-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes img-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.img-loading {
+  background-color: #efe5da;
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 253, 249, 0.75) 50%, transparent 70%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: img-shimmer 1.4s ease-in-out infinite;
+}
+.img-loaded {
+  animation: img-fade-in 0.35s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .img-loading,
+  .img-loaded {
+    animation: none;
+  }
 }

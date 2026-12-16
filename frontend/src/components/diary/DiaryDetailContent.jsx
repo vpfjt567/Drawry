@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { isLargeFont, toCssFontFamily } from '../../api/fontApi.js';
 import { ChevronLeftIcon, LockIcon } from '../icons.jsx';
 import { formatFullDate, fromDateKey, WEEKDAYS } from '../../utils/date.js';
+import FadeImage from '../FadeImage.jsx';
 
 export const detailPillClass =
   'inline-flex h-11 items-center gap-2 rounded-full border border-line bg-card px-4 text-[15px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown sm:px-5 sm:text-[16px]';
@@ -66,7 +67,7 @@ export default function DiaryDetailContent({
 
         <div className="mt-8 aspect-square overflow-hidden rounded-xl bg-slide">
           {diary.imageUrl ? (
-            <img
+            <FadeImage
               src={diary.imageUrl}
               alt={`${diary.title || '일기'} 그림`}
               className="h-full w-full object-cover"

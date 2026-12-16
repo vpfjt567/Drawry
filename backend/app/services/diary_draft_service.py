@@ -83,13 +83,17 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
     if theme is None:
         raise AppError("DIARY_THEME_REQUIRED", "그림 테마를 선택해 주세요.", status_code=422)
     if not theme.type_style.strip():
-        raise AppError("DIARY_THEME_INVALID", "선택한 그림 테마의 스타일 설정이 비어 있습니다.", status_code=422)
+        raise AppError("DIARY_THEME_INVALID", "선택한 그림체를 지금 쓸 수 없어요. 다른 그림체를 골라 주세요.", status_code=422)
 
     try:
         analysis, safety_flag = image_pipeline._analyze(content)
     except image_pipeline.PipelineError as error:
-        status_code = 422 if error.code == image_pipeline.ERR_ANALYSIS_REJECTED else 502
-        raise AppError("DIARY_ANALYSIS_FAILED", "일기 분석을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.", status_code) from error
+        # 거절(내용이 비었거나 너무 김)은 다시 시도해도 같으므로 내용 수정을 안내하고, 그 밖은 일시적 실패로 안내한다
+        if error.code == image_pipeline.ERR_ANALYSIS_REJECTED:
+            raise AppError(
+                "DIARY_ANALYSIS_FAILED", "일기 내용을 분석할 수 없어요. 내용이 너무 길지 않은지 확인해 주세요.", 422
+            ) from error
+        raise AppError("DIARY_ANALYSIS_FAILED", "일기 분석을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.", 502) from error
     try:
         final_prompt = build_diary_image_prompt(
             analysis.image_prompt,
@@ -179,7 +183,7 @@ def get_image_draft(preview_id: str, user_id: uuid.UUID, content: str) -> DiaryI
     if draft is None:
         raise AppError("IMAGE_PREVIEW_EXPIRED", "그림 미리보기가 만료됐어요. 다시 생성해 주세요.", 409)
     if draft.user_id != user_id:
-        raise AppError("IMAGE_PREVIEW_NOT_FOUND", "그림 미리보기를 찾을 수 없습니다.", 404)
+        raise AppError("IMAGE_PREVIEW_NOT_FOUND", "생성한 그림을 찾을 수 없어요. 그림을 다시 생성해 주세요.", 404)
     if draft.content_hash != _content_hash(content):
         raise AppError("IMAGE_PREVIEW_CONTENT_CHANGED", "일기 내용이 바뀌었어요. 그림을 다시 생성해 주세요.", 409)
     return draft
