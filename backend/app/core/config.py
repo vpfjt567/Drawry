@@ -18,7 +18,16 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
 
     # DB (Supabase Session pooler 주소, 드라이버 표시: postgresql+psycopg://...)
+    # 트랜잭션 풀러(포트 6543) 주소를 쓰면 연결을 짧게 돌려 써서 동시 요청이 빨라진다 (db_pool_size를 함께 올릴 것)
     database_url: str = ""
+    # 앱이 동시에 쓰는 DB 연결 수. 세션 풀러(5432)는 프로젝트 전체 15개 한도라 2, 트랜잭션 풀러(6543)면 10 정도
+    db_pool_size: int = 2
+    # alembic 마이그레이션 전용 주소 (비우면 database_url). 트랜잭션 풀러를 쓸 때 기존 세션 풀러(5432) 주소를 넣는다
+    migration_database_url: str = ""
+
+    @property
+    def alembic_database_url(self) -> str:
+        return self.migration_database_url or self.database_url
 
     # Supabase Auth (토큰 검증용). 예: https://<project-ref>.supabase.co
     supabase_url: str = ""

@@ -24,7 +24,7 @@ export const supabase = isSupabaseConfigured
   : null;
 
 // 화면에서 쓰는 이름 → Supabase 제공자 이름
-// 네이버는 Supabase 기본 제공자가 아니라 "커스텀 OAuth 제공자"로 등록되어 있다 (백엔드 /api/v1/auth/naver/userinfo 사용)
+// 네이버는 Supabase 기본 제공자가 아니라 "커스텀 OAuth 제공자"로 등록되어 있다 (사용자 정보 변환: Supabase Edge Function naver-userinfo, supabase/functions/naver-userinfo)
 const SUPABASE_PROVIDERS = {
   kakao: 'kakao',
   google: 'google',

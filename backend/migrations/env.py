@@ -38,7 +38,7 @@ def include_object(obj, name, type_, reflected, compare_to):
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=settings.database_url,
+        url=settings.alembic_database_url,
         target_metadata=target_metadata,
         literal_binds=True,
         include_object=include_object,
@@ -48,9 +48,10 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    if not settings.database_url:
+    # 마이그레이션은 세션 풀러(또는 직접 연결)로: MIGRATION_DATABASE_URL이 있으면 그 주소, 없으면 DATABASE_URL
+    if not settings.alembic_database_url:
         raise RuntimeError("DATABASE_URL이 비어 있습니다. 루트 .env를 확인하세요.")
-    connectable = create_engine(settings.database_url, poolclass=pool.NullPool)
+    connectable = create_engine(settings.alembic_database_url, poolclass=pool.NullPool)
     with connectable.connect() as connection:
         context.configure(
             connection=connection,

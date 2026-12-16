@@ -3,6 +3,8 @@
 import base64
 import binascii
 import re
+import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
@@ -150,8 +152,39 @@ def _absolute_signed_url(supabase_url: str, signed: str) -> str:
     return urljoin(f"{supabase_url}/storage/v1/", signed.lstrip("/"))
 
 
+# ------------------------------------------------------------------ 서명 URL 캐시
+# 서명 URL 발급은 Supabase(싱가포르)까지 왕복이 필요해 화면마다 0.5~1초가 걸린다.
+# 같은 그림은 만료 10분 전까지 발급해 둔 URL을 다시 쓴다 → 응답이 빨라지고, 주소가 같아서 브라우저가 그림도 캐시해서 다시 받지 않는다.
+# 서버 메모리에만 두며(재시작하면 비워짐), 그림을 지우면 그 경로를 캐시에서도 뺀다.
+_SIGNED_URL_CACHE: dict[str, tuple[str, float]] = {}  # 경로 → (서명 URL, 만료 시각 epoch초)
+_SIGNED_URL_CACHE_LOCK = threading.Lock()
+_SIGNED_URL_REUSE_MARGIN_SECONDS = 600
+
+
+def _signed_url_ttl() -> int:
+    return max(60, settings.supabase_signed_url_ttl_seconds)
+
+
+def _cached_signed_url(path: str) -> str | None:
+    with _SIGNED_URL_CACHE_LOCK:
+        cached = _SIGNED_URL_CACHE.get(path)
+    if cached and time.time() < cached[1] - min(_SIGNED_URL_REUSE_MARGIN_SECONDS, _signed_url_ttl() // 2):
+        return cached[0]
+    return None
+
+
+def _remember_signed_url(path: str, url: str, issued_at: float) -> None:
+    with _SIGNED_URL_CACHE_LOCK:
+        _SIGNED_URL_CACHE[path] = (url, issued_at + _signed_url_ttl())
+
+
+def forget_signed_url(path: str) -> None:
+    with _SIGNED_URL_CACHE_LOCK:
+        _SIGNED_URL_CACHE.pop(path, None)
+
+
 def create_signed_image_urls(storage_paths: list[str | None]) -> dict[str, str | None]:
-    """여러 비공개 이미지 경로의 URL을 Storage 일괄 API로 한 번에 발급한다."""
+    """여러 비공개 이미지 경로의 URL을 Storage 일괄 API로 한 번에 발급한다 (캐시에 있으면 재사용)."""
     result: dict[str, str | None] = {}
     paths_to_sign: list[str] = []
     for path in storage_paths:
@@ -160,8 +193,10 @@ def create_signed_image_urls(storage_paths: list[str | None]) -> dict[str, str |
         if path.startswith(("https://", "http://")):
             result[path] = path
         elif path not in result:
-            result[path] = None
-            paths_to_sign.append(path)
+            cached = _cached_signed_url(path)
+            result[path] = cached
+            if cached is None:
+                paths_to_sign.append(path)
 
     if not paths_to_sign:
         return result
@@ -169,12 +204,13 @@ def create_signed_image_urls(storage_paths: list[str | None]) -> dict[str, str |
     supabase_url, service_key, bucket = _storage_settings()
     endpoint = f"{supabase_url}/storage/v1/object/sign/{quote(bucket, safe='')}"
     headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
+    issued_at = time.time()
     try:
         response = requests.post(
             endpoint,
             headers=headers,
             json={
-                "expiresIn": max(60, settings.supabase_signed_url_ttl_seconds),
+                "expiresIn": _signed_url_ttl(),
                 "paths": paths_to_sign,
             },
             timeout=20,
@@ -202,6 +238,7 @@ def create_signed_image_urls(storage_paths: list[str | None]) -> dict[str, str |
         signed = item.get("signedURL") or item.get("signedUrl")
         if path in result and isinstance(signed, str) and signed:
             result[path] = _absolute_signed_url(supabase_url, signed)
+            _remember_signed_url(path, result[path], issued_at)
     return result
 
 
@@ -209,8 +246,14 @@ def create_signed_image_url(storage_path: str) -> str:
     """Storage 객체 경로는 서명 URL로 바꾸고, 개발용 mock URL은 그대로 반환한다."""
     if storage_path.startswith(("https://", "http://")):
         return storage_path
+    cached = _cached_signed_url(storage_path)
+    if cached:
+        return cached
     supabase_url, service_key, bucket = _storage_settings()
-    return _signed_url(supabase_url, bucket, storage_path, service_key)
+    issued_at = time.time()
+    url = _signed_url(supabase_url, bucket, storage_path, service_key)
+    _remember_signed_url(storage_path, url, issued_at)
+    return url
 
 
 def upload_image_data_uri(data_uri: str, object_path_prefix: str | None = None) -> StoredImage:
@@ -258,7 +301,8 @@ def upload_image_data_uri(data_uri: str, object_path_prefix: str | None = None) 
 
 
 def delete_storage_object(storage_path: str) -> None:
-    """DB 저장 실패 시 방금 올린 객체를 정리한다."""
+    """Storage 객체 하나를 지운다 (DB 저장 실패 정리, 일기 삭제, 그림 교체 등)."""
+    forget_signed_url(storage_path)
     supabase_url, service_key, bucket = _storage_settings()
     endpoint = (
         f"{supabase_url}/storage/v1/object/{quote(bucket, safe='')}/"
@@ -315,6 +359,8 @@ def delete_storage_objects(storage_paths: list[str]) -> None:
     """여러 파일을 한 번에 지운다 (Supabase Storage 일괄 삭제, 100개씩)."""
     if not storage_paths:
         return
+    for path in storage_paths:
+        forget_signed_url(path)
     supabase_url, service_key, bucket = _storage_settings()
     endpoint = f"{supabase_url}/storage/v1/object/{quote(bucket, safe='')}"
     headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}"}
