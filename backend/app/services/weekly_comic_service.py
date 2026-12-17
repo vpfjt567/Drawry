@@ -919,8 +919,17 @@ def update_visibility(db: Session, comic: WeeklyComic, visibility: bool) -> Week
 
 def delete_comic(db: Session, comic: WeeklyComic) -> None:
     image_path = comic.img_url
+    week_key = (comic.user_id, comic.start_date)
     db.delete(comic)
     db.commit()
+    # The process-local job is also a cache for /week restoration. Remove it so a
+    # deleted comic cannot reappear from a stale completed job or block recreation.
+    with _JOB_LOCK:
+        job_id = _WEEK_JOBS.get(week_key)
+        job = _JOBS.get(job_id) if job_id else None
+        if job and job.get("saved_comic_id") == comic.id:
+            _JOBS.pop(job_id, None)
+            _WEEK_JOBS.pop(week_key, None)
     _cleanup_orphan(image_path)
 
 
@@ -1188,7 +1197,12 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
 
         analysis_signature = _weekly_source_signature(db_diary_sources, profile, theme.type_style, valid_diary_ids)
         canonical_sources = db_diary_sources
-        analysis = analyze_weekly_diaries(canonical_sources, profile)
+        # The user confirmed this scene plan before starting generation. Keep it
+        # attached to the database-backed sources; the prompt fact check below
+        # rejects any unsupported scene before an image API request.
+        analysis = WeeklyComicAnalysis.model_validate(job["analysis"])
+        if any(panel.event_date < start_date or panel.event_date > end_date for panel in analysis.panels):
+            raise WeeklyComicAnalysisError("확정된 장면 날짜가 선택한 주간을 벗어났습니다.")
         # themes.type_style is the fixed English prompt stored for the selected DB theme.
         english_theme_style = theme.type_style
         job["source_diaries"] = canonical_sources
@@ -1618,7 +1632,6 @@ def save_completed_job(db: Session, user_id: uuid.UUID, job_id: uuid.UUID) -> di
             stored_job["image_url"] = result.get("image_url")
             stored_job["image_data_uri"] = None
             stored_job["analysis"] = None
-            stored_job["scene_json"] = None
             stored_job["source_diaries"] = []
             stored_job["diary_ids"] = []
             stored_job["final_prompt"] = None

@@ -46,6 +46,12 @@ export default function ComicSlider({
   }, [loadComics]);
 
   useEffect(() => {
+    const refreshAfterDelete = () => loadComics();
+    window.addEventListener('drawry:weekly-comics-changed', refreshAfterDelete);
+    return () => window.removeEventListener('drawry:weekly-comics-changed', refreshAfterDelete);
+  }, [loadComics]);
+
+  useEffect(() => {
     if (!loading && !error) onCountChange?.(comics.length);
   }, [comics.length, loading, error, onCountChange]);
 
