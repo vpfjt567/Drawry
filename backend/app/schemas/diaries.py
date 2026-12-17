@@ -87,7 +87,7 @@ class DiaryResponse(BaseModel):
     # AI가 분석한 감정 (원문 그대로)과 강도(1~10). 분석 전이거나 친구 일기면 null
     emotion: str | None = None
     emotion_rate: int | None = None
-    # 드로리 표정 분류: joy / sadness / anger / fear / disgust / anxiety / calm(기본) → /img/drori/{값}.svg
+    # 드로리 표정 분류: joy / sadness / anger / fear / disgust / anxiety / tired / calm(기본) → /img/drori/{값}.svg
     emotion_category: str = "calm"
     created_at: datetime
     updated_at: datetime
@@ -114,7 +114,7 @@ class DiaryCalendarResponse(BaseModel):
 
 # ---------------------------------------------------------------- 감정 통계
 class EmotionStatItem(BaseModel):
-    category: str  # joy / sadness / anger / fear / disgust / anxiety / calm (드로리 이미지 이름)
+    category: str  # joy / sadness / anger / fear / disgust / anxiety / tired / calm (드로리 이미지 이름)
     label: str  # 기쁨, 슬픔 ...
     count: int
 

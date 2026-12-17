@@ -22,28 +22,13 @@ const collapsedItemClass = 'group relative lg:h-11! lg:w-11! lg:justify-center l
 const tooltipClass =
   'lg:pointer-events-none lg:absolute lg:right-full lg:top-1/2 lg:mr-3 lg:-translate-y-1/2 lg:whitespace-nowrap lg:rounded-md lg:bg-ink lg:px-2.5 lg:py-1 lg:text-[13px] lg:font-normal lg:text-white lg:opacity-0 lg:shadow-md lg:transition-opacity lg:duration-0 lg:group-hover:opacity-100 lg:group-hover:duration-150 lg:group-focus-visible:opacity-100 lg:group-focus-visible:duration-150';
 
-const COLLAPSED_KEY = 'drewary:side_menu_collapsed';
-
-/** 접힘 상태를 브라우저에 기억 (새로고침·페이지 이동 후에도 유지). 저장소를 못 쓰면 펼친 상태 */
+/**
+ * 오른쪽 메뉴 접힘 상태 (2026-12-17 회의: 항상 접힌 상태로 시작).
+ * 접으면 화살표만 보이고, 화살표를 눌러 펼쳐야 닉네임·이메일·메뉴가 보인다. 펼침 상태는 기억하지 않는다.
+ */
 function useCollapsed() {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return window.localStorage.getItem(COLLAPSED_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  function toggle() {
-    setCollapsed((current) => {
-      const next = !current;
-      try {
-        window.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
-      } catch {
-        // 저장 실패는 무시 (이번 화면에서만 적용)
-      }
-      return next;
-    });
-  }
+  const [collapsed, setCollapsed] = useState(true);
+  const toggle = () => setCollapsed((current) => !current);
   return [collapsed, toggle];
 }
 
@@ -111,17 +96,6 @@ export default function SideMenu() {
           </button>
         </div>
 
-        {/* 접었을 때: 닉네임 첫 글자 동그라미 (마우스를 올리면 닉네임·이메일) */}
-        {collapsed && (
-          <div className="mb-6 hidden justify-center border-b border-line pb-6 lg:flex">
-            <span
-              title={email ? `${displayName}님\n${email}` : `${displayName}님`}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-slide font-serif text-[18px] font-bold text-ink"
-            >
-              {displayName?.charAt(0) || '?'}
-            </span>
-          </div>
-        )}
         {/* 내 닉네임·이메일: 오른쪽 메뉴 위쪽. 모바일·태블릿 하단 바에서는 숨김 */}
         {/* 1줄: "닉네임님"  2줄: 가입한 이메일
             닉네임이 길면 닉네임만 말줄임(…)으로 줄이고 "님"은 항상 보이게 한다.
@@ -140,7 +114,8 @@ export default function SideMenu() {
             </p>
           )}
         </div>
-        <ul className={`grid grid-cols-3 gap-1 lg:flex lg:flex-col ${collapsed ? 'lg:items-center lg:gap-4' : 'lg:gap-5'}`}>
+        {/* 접었을 때(넓은 화면)는 메뉴 아이콘도 숨기고 화살표만 남긴다. 모바일·태블릿 하단 바에서는 그대로 보인다 */}
+        <ul className={`grid grid-cols-3 gap-1 lg:flex-col ${collapsed ? 'lg:hidden' : 'lg:flex lg:gap-5'}`}>
           <li>
             <button
               type="button"

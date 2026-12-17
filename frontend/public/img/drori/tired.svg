@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1067" width="1024" height="1067" xmlns:c2pa="http://c2pa.org/manifest">
+<defs><clipPath id="b"><path d="M512 255 C600 335 830 515 830 685 C830 860 690 945 512 945 C334 945 190 860 190 685 C190 515 424 335 512 255 Z"/></clipPath></defs>
+<ellipse cx="512" cy="958" rx="318" ry="46" fill="#fde0cc"/>
+
+<!-- 붓 -->
+<path d="M815 838 L885 618" stroke="#3b2a20" stroke-width="50" stroke-linecap="round"/>
+<path d="M815 838 L885 618" stroke="#ff7b6b" stroke-width="26" stroke-linecap="round"/>
+<path d="M872 660 L905 670 L888 620 L862 612 Z" fill="#cbd2dc" stroke="#3b2a20" stroke-width="14" stroke-linejoin="round"/>
+<path d="M868 612 C860 560 885 525 925 500 C935 560 925 600 905 625 Z" fill="#5dc18a" stroke="#3b2a20" stroke-width="14" stroke-linejoin="round"/>
+<!-- 몸 -->
+<path d="M512 255 C600 335 830 515 830 685 C830 860 690 945 512 945 C334 945 190 860 190 685 C190 515 424 335 512 255 Z" fill="#fdb27c"/>
+<g clip-path="url(#b)"><path d="M190 845 Q512 805 830 830" stroke="#e9a06c" stroke-width="30" fill="none"/></g>
+<path d="M512 255 C600 335 830 515 830 685 C830 860 690 945 512 945 C334 945 190 860 190 685 C190 515 424 335 512 255 Z" fill="none" stroke="#3b2a20" stroke-width="22"/>
+<path d="M340 468 Q520 405 708 450" stroke="#ffcca6" stroke-width="34" fill="none" stroke-linecap="round"/>
+<ellipse cx="325" cy="570" rx="36" ry="64" transform="rotate(25 325 570)" fill="#ffe0cb"/>
+<!-- 베레모 -->
+<path d="M512 108 L528 140 M572 86 L548 135" stroke="#3b2a20" stroke-width="22" stroke-linecap="round"/>
+<ellipse cx="505" cy="208" rx="215" ry="76" transform="rotate(-8 505 208)" fill="#2f4e8b" stroke="#3b2a20" stroke-width="22"/>
+<ellipse cx="445" cy="188" rx="70" ry="20" transform="rotate(-8 445 188)" fill="#6b7fae"/>
+<!-- 팔레트 + 왼팔 -->
+<ellipse cx="128" cy="828" rx="115" ry="66" transform="rotate(-10 128 828)" fill="#f5d9a0" stroke="#3b2a20" stroke-width="18"/>
+<ellipse cx="70" cy="850" rx="10" ry="15" fill="#fff" stroke="#3b2a20" stroke-width="10"/>
+<circle cx="120" cy="793" r="18" fill="#ff7a68"/><circle cx="202" cy="843" r="22" fill="#4ea6e8"/>
+<path d="M145 802 Q195 765 262 752" stroke="#3b2a20" stroke-width="62" fill="none" stroke-linecap="round"/>
+<path d="M145 802 Q195 765 262 752" stroke="#fdb27c" stroke-width="36" fill="none" stroke-linecap="round"/>
+<!-- 오른팔 -->
+<path d="M768 742 Q838 732 876 700" stroke="#3b2a20" stroke-width="62" fill="none" stroke-linecap="round"/>
+<path d="M768 742 Q838 732 876 700" stroke="#fdb27c" stroke-width="36" fill="none" stroke-linecap="round"/>
+<!-- 피로함: 반쯤 감긴 눈 + 다크서클 + 하품 입 + Zzz -->
+<path d="M386 634 L450 634 A32 34 0 0 1 386 634 Z" fill="#3b2a20"/>
+<path d="M574 634 L638 634 A32 34 0 0 1 574 634 Z" fill="#3b2a20"/>
+<path d="M378 630 Q418 618 458 630" stroke="#3b2a20" stroke-width="16" fill="none" stroke-linecap="round"/>
+<path d="M566 630 Q606 618 646 630" stroke="#3b2a20" stroke-width="16" fill="none" stroke-linecap="round"/>
+<path d="M392 694 Q418 708 446 694" stroke="#c9845a" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.8"/>
+<path d="M580 694 Q606 708 634 694" stroke="#c9845a" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.8"/>
+<ellipse cx="350" cy="736" rx="40" ry="22" fill="#ff9474" opacity="0.45"/><ellipse cx="674" cy="736" rx="40" ry="22" fill="#ff9474" opacity="0.45"/>
+<ellipse cx="512" cy="752" rx="26" ry="32" fill="#7a3b2e" stroke="#3b2a20" stroke-width="14"/>
+<ellipse cx="512" cy="768" rx="14" ry="9" fill="#ff8a7a"/>
+<g fill="none" stroke="#6b7fae" stroke-linecap="round" stroke-linejoin="round">
+<path d="M738 336 L802 336 L738 398 L802 398" stroke-width="20"/>
+<path d="M826 262 L870 262 L826 306 L870 306" stroke-width="16"/>
+<path d="M890 200 L920 200 L890 230 L920 230" stroke-width="12"/>
+</g>
+</svg>

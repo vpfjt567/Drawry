@@ -28,6 +28,8 @@ from backend.app.services.emotion_category import EMOTION_CATEGORIES, to_emotion
         ("두려움", "fear"),
         ("혐오", "disgust"),
         ("불안", "anxiety"),
+        ("피로함", "tired"),
+        ("지치고 피곤함", "tired"),
         ("설렘", "joy"),
         ("joy", "joy"),
         ("", "calm"),
@@ -56,7 +58,7 @@ def test_emotion_stats_counts_by_category_in_fixed_order():
     # 0개인 감정도 포함해서 항상 같은 순서로 7가지
     assert [item.category for item in result.items] == list(EMOTION_CATEGORIES)
     counts = {item.category: item.count for item in result.items}
-    assert counts == {"joy": 3, "sadness": 1, "anger": 0, "fear": 0, "disgust": 0, "anxiety": 1, "calm": 0}
+    assert counts == {"joy": 3, "sadness": 1, "anger": 0, "fear": 0, "disgust": 0, "anxiety": 1, "tired": 0, "calm": 0}
     assert {item.category: item.label for item in result.items}["anxiety"] == "불안"
 
 

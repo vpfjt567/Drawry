@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import { PencilIcon } from '../components/icons.jsx';
@@ -12,6 +12,7 @@ import FriendNewsList from '../components/main/FriendNewsList.jsx';
 import TodayComment from '../components/main/TodayComment.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
 import useWriteDiary from '../hooks/useWriteDiary.js';
+import { selectDiary } from '../store/diarySlice.js';
 import { formatMonthDayWeekday, startOfWeek, todayKey } from '../utils/date.js';
 
 const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
@@ -25,10 +26,17 @@ const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
  */
 export default function MainPage() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { diaries, status, error, loaded, retry } = useMyDiaries();
   const selectedDate = useSelector((state) => state.diary.selectedDate);
   const [comicCreateOpen, setComicCreateOpen] = useState(false);
   const [comicCount, setComicCount] = useState(0); // 내 한주 만화 개수 (불러오기 전에는 0)
+  // 달력에서 일기 있는 날을 누르면 나의 일기 슬라이드에 그 일기의 글을 띄운다
+  const [diaryTextOpen, setDiaryTextOpen] = useState(false);
+  const openDiaryText = (diary) => {
+    dispatch(selectDiary(diary.id));
+    setDiaryTextOpen(true);
+  };
   const diaryWeeks = useMemo(() => {
     const weeks = new Map();
     for (const diary of diaries) {
@@ -74,14 +82,19 @@ export default function MainPage() {
             </button>
           </div>
           {/* 일기 그림은 정사각형(1:1) */}
-          <DiarySlider onWrite={handleWrite} className="aspect-square" />
+          <DiarySlider
+            onWrite={handleWrite}
+            className="aspect-square"
+            textOpen={diaryTextOpen}
+            onTextClose={() => setDiaryTextOpen(false)}
+          />
         </section>
 
         {/* 달력 + 오늘의 코멘트 */}
         <div className="flex flex-col gap-7 xl:gap-5">
           {/* xl: 달력이 남는 높이를 채워 → 오늘의 코멘트 아래 끝 = 왼쪽 정사각형 그림 아래 끝 */}
           <section aria-label="달력" className="xl:flex-1">
-            <DiaryCalendar onWrite={handleWrite} headingId="calendar-title" />
+            <DiaryCalendar onWrite={handleWrite} onDiaryOpen={openDiaryText} headingId="calendar-title" />
           </section>
           <TodayComment />
         </div>

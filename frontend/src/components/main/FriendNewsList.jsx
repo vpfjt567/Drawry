@@ -100,21 +100,6 @@ function openFriendAdd() {
 const FRIEND_ADD_BUTTON_CLASS =
   'mt-1 inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-4 text-[13px] text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown';
 
-/** 소식이 7개보다 적을 때 남는 칸을 채우는 안내 (문구 + 친구 추가 버튼. 메인에 드로리가 많아지지 않게 그림은 넣지 않음) */
-function NewsEndNote({ rows }) {
-  return (
-    // 넓은 화면(xl, 목록이 grid일 때만): 남은 칸 수(rows)만큼 차지해서 상자 아래가 비어 보이지 않게 한다
-    <li style={{ gridRow: `span ${rows}` }} className="xl:min-h-0">
-      <div className="flex h-full flex-col items-center justify-center gap-1 px-4 py-6 text-center">
-        <p className="text-[14px] text-ink-soft">새 소식은 여기까지예요</p>
-        <p className="text-[12px] text-ink-soft/80">친구가 많을수록 소식도 많아져요</p>
-        <button type="button" onClick={openFriendAdd} className={FRIEND_ADD_BUTTON_CLASS}>
-          친구 추가하기
-        </button>
-      </div>
-    </li>
-  );
-}
 
 /** 누르면 갈 곳 */
 function newsPath(item) {
@@ -213,7 +198,6 @@ export default function FriendNewsList({ className = '' }) {
                 </button>
               </li>
             ))}
-            {news.length < 7 && <NewsEndNote rows={7 - news.length} />}
           </ul>
         )}
       </div>

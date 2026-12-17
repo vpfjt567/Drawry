@@ -81,7 +81,7 @@ export default function MyPage() {
           {tab === 'diary' ? (
             <ProfileTabPanel id="diary" idPrefix="mypage">
               {!loaded && <DiaryLoadState compact status={status} error={error} onRetry={retry} />}
-              <DiaryCalendar size="large" onWrite={write} headingId="mypage-calendar-title" showEmotionStats />
+              <DiaryCalendar size="large" onWrite={write} headingId="mypage-calendar-title" />
             </ProfileTabPanel>
           ) : (
             <ProfileTabPanel id="comics" idPrefix="mypage">
