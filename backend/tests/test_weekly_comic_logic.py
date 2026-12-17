@@ -319,6 +319,25 @@ def test_legacy_prompt_like_story_is_rebuilt_without_writing_database(monkeypatc
     assert comic.summary.startswith("A landscape")
 
 
+def test_deleting_comic_clears_its_saved_week_job(monkeypatch: pytest.MonkeyPatch) -> None:
+    user_id = uuid.uuid4()
+    comic_id = uuid.uuid4()
+    job_id = uuid.uuid4()
+    start_date = date(2026, 12, 7)
+    comic = SimpleNamespace(id=comic_id, user_id=user_id, start_date=start_date, img_url="weekly/old.png")
+    job = {"user_id": user_id, "start_date": start_date, "saved_comic_id": comic_id}
+    week_key = (user_id, start_date)
+    monkeypatch.setitem(weekly_comic_service._JOBS, job_id, job)
+    monkeypatch.setitem(weekly_comic_service._WEEK_JOBS, week_key, job_id)
+    monkeypatch.setattr(weekly_comic_service, "_cleanup_orphan", lambda *_args: None)
+    fake_db = SimpleNamespace(delete=lambda _comic: None, commit=lambda: None)
+
+    weekly_comic_service.delete_comic(fake_db, comic)
+
+    assert job_id not in weekly_comic_service._JOBS
+    assert week_key not in weekly_comic_service._WEEK_JOBS
+
+
 @pytest.mark.parametrize(
     ("dates", "expected"),
     [
