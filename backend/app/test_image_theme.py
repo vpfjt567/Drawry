@@ -49,9 +49,12 @@ class DatabaseThemePromptTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_image_prompt("A river scene.", "수채화", " ")
 
-    def test_oversized_db_prompt_is_rejected(self):
-        with self.assertRaises(ValueError):
-            build_diary_image_prompt("A scene.", "DB 테마", "x" * MAX_IMAGE_PROMPT_LENGTH)
+    def test_oversized_db_style_is_shortened_to_limit(self):
+        # 2026-12 변경: 테마 설명이 너무 길면 거절하지 않고 테마 설명을 줄여서 장면은 지킨다
+        prompt = build_diary_image_prompt("A scene.", "DB 테마", "x" * MAX_IMAGE_PROMPT_LENGTH)
+        self.assertLessEqual(len(prompt), MAX_IMAGE_PROMPT_LENGTH)
+        self.assertIn("VISUAL SCENE:\nA scene.", prompt)
+        self.assertIn("…", prompt)
 
     def test_theme_options_are_loaded_from_database(self):
         themes = [
@@ -128,7 +131,9 @@ class DatabaseThemePromptTests(unittest.TestCase):
                 diary.DiaryRequest(content="강가에서 쉬었다.", theme="DB 수채화"), db
             )
         self.assertIn("DB watercolor style", response.image_prompt)
-        self.assertIn("강가에서 잠시 쉬었다.", response.image_prompt)
+        # 2026-12 변경: 일기 요약(ai_summaries)은 이미지 프롬프트에 넣지 않고 대표 장면(image_prompt)만 쓴다
+        self.assertIn("A person rests beside a river.", response.image_prompt)
+        self.assertNotIn("강가에서 잠시 쉬었다.", response.image_prompt)
 
 
 class ThemeApiErrorTests(unittest.TestCase):
@@ -177,7 +182,8 @@ class ThemeApiErrorTests(unittest.TestCase):
 
 class CloudflareImageApiTests(unittest.TestCase):
     def test_existing_cloudflare_image_request_shape_is_preserved(self):
-        image_data = base64.b64encode(b"fake-image").decode("ascii")
+        # 생성기가 이미지 형식(JPEG 시작·끝 표시)을 검사하므로 진짜 JPEG 모양의 바이트를 쓴다
+        image_data = base64.b64encode(b"\xff\xd8\xff\xe0" + (b"\x00" * 8) + b"\xff\xd9").decode("ascii")
         prompt = build_image_prompt("A cafe scene.", "수채화", "Database watercolor style.")
         captured = {}
 
