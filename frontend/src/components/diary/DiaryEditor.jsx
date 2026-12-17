@@ -13,7 +13,7 @@ import useReturnTo from '../../hooks/useReturnTo.js';
 import useOpenDiaryDraft from '../../hooks/useOpenDiaryDraft.js';
 import { IMAGE_QUOTA_ALERT, saveDiary } from '../../store/diarySlice.js';
 import { useAlert, useConfirm } from '../AlertDialog.jsx';
-import { ChevronLeftIcon, PencilIcon } from '../icons.jsx';
+import { ChevronLeftIcon, CloseIcon, PaletteIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
 import { FontOptions, ThemeOptions } from './DiaryStyleOptions.jsx';
 import { toErrorAlert } from '../../utils/errorMessage.js';
@@ -30,13 +30,12 @@ const primaryClass =
   'inline-flex h-[52px] items-center gap-2 rounded-full bg-brown px-7 text-[17px] font-semibold text-white shadow-[0_4px_12px_rgba(59,42,32,0.2)] transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-wait disabled:opacity-70';
 
 /**
- * 일기 쓰기·수정 화면 본문.
- * - 쓰기(diary 없음): 제목·내용 입력 → [생성하기] → 그림이 생기면 [다시 생성하기] + 그림 + [저장하기]
- * - 수정(diary 있음): 그림이 생성된 뒤의 화면 그대로 시작
- * - 일기 종류(제목 줄): [텍스트 일기 | 그림 일기]
- *   텍스트 일기: 그림체·그림 생성 없이 바로 [저장하기] (백엔드에 image_preview_id 없이 저장, AI 코멘트·감정 분석은 그대로)
- *   그림 일기: 기존 흐름. 기본은 그림 일기, 남은 그림 생성이 0회면 텍스트 일기로 시작
- *   그림이 있는 일기를 텍스트 일기로 바꿔 저장하면 그림을 지운다 (remove_image: true, 되돌릴 수 없음)
+ * 일기 쓰기·수정 화면 본문. 아래 버튼: [취소] [그림 생성하기] [저장하기] (2026-12-17 텍스트/그림 일기 선택 토글 제거)
+ * - 그림 없이 [저장하기] → 텍스트 일기 (백엔드에 image_preview_id 없이 저장, AI 코멘트·감정 분석은 그대로)
+ * - [그림 생성하기]로 그림이 생긴 뒤 [저장하기] → 그림 일기
+ * - 그림 오른쪽 위 [X] → 그림을 지운다
+ *   · 방금 생성한 그림: 미리보기를 버린다 (수정 중이면 원래 저장된 그림이 다시 보인다)
+ *   · 저장된 그림(수정): 확인 후 숨기고, 저장하면 그림이 삭제된다 (remove_image: true, 되돌릴 수 없음)
  * - 오른쪽 위 날짜 선택: 일기 있는 날 → 그 일기 수정 / 없는 날 → 일기 쓰기
  */
 export default function DiaryEditor({ date, diary = null, initialTitle = '', initialContent = '', initialVisibility, initialFontId }) {
@@ -55,7 +54,8 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   const [content, setContent] = useState(diary?.content ?? initialContent);
   // 공개 여부 (백엔드 visibility). 시안 기준 새 일기는 스위치 꺼짐 = 친구 공개로 시작
   const [visibility, setVisibility] = useState(diary?.visibility ?? initialVisibility ?? true);
-  const [imageUrl, setImageUrl] = useState(diary?.imageUrl ?? null);
+  // 방금 생성한 그림(미리보기) 주소. 저장된 그림은 diary.imageUrl로 따로 본다
+  const [imageUrl, setImageUrl] = useState(null);
   const [imagePreviewId, setImagePreviewId] = useState(null);
   const [remainingGenerations, setRemainingGenerations] = useState(null);
   const [themes, setThemes] = useState([]);
@@ -69,12 +69,12 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   const [selectedFontId, setSelectedFontId] = useState(diary?.fontId ?? initialFontId ?? profileFontId);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
-  // 일기 종류: 'picture'(그림 일기) | 'text'(텍스트 일기). 그림이 없는 일기를 수정하면 텍스트 일기로 시작
-  const [mode, setMode] = useState(isEdit && !diary?.imageUrl ? 'text' : 'picture');
-  const modeTouchedRef = useRef(false);
-  const isTextMode = mode === 'text';
-  // 그림이 저장된 일기를 텍스트 일기로 바꿔 저장하면 그림을 지운다
-  const removeSavedImage = isEdit && isTextMode && Boolean(diary?.imageUrl);
+  // 수정: 저장된 그림이 있는지 (hasImage는 저장 경로 기준이라, 저장소 오류로 주소를 못 받은 그림 일기도 포함)
+  const hasSavedImage = isEdit && Boolean(diary.hasImage ?? diary.imageUrl);
+  // 수정: 저장된 그림을 [X]로 지웠는지 (저장하면 remove_image로 삭제)
+  const [savedImageRemoved, setSavedImageRemoved] = useState(false);
+  const showSavedImage = hasSavedImage && !savedImageRemoved && !imagePreviewId;
+  const hasImage = Boolean(imagePreviewId) || showSavedImage; // 지금 화면에 그림이 있는지
 
   const titleRef = useRef(null);
   const contentRef = useRef(null);
@@ -146,12 +146,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     };
   }, [fontsRetryKey]);
 
-  // 새 일기에서 남은 그림 생성이 0회면 텍스트 일기로 시작 (사용자가 직접 고르기 전까지만)
-  useEffect(() => {
-    if (isEdit || modeTouchedRef.current || remainingGenerations !== 0) return;
-    setMode('text');
-  }, [isEdit, remainingGenerations]);
-
   useEffect(() => {
     if (isEdit || themeSelectionTouchedRef.current || profileThemeId == null) return;
     if (themes.some((item) => item.id === profileThemeId)) setSelectedThemeId(profileThemeId);
@@ -168,39 +162,36 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     return () => window.removeEventListener('beforeunload', warnBeforeUnload);
   }, [hasUnsavedDraft, saving]);
 
-  // 수정: 원래 그림이 있는 일기만 그림 생성 후 화면으로 시작 (텍스트 일기를 그림 일기로 바꾸면 [생성하기]부터)
-  // hasImage는 그림 저장 경로 기준이라, 저장소 오류로 그림 주소를 못 받은 그림 일기도 그림 일기로 본다
-  const generated = Boolean(imageUrl) || (isEdit && (diary.hasImage ?? Boolean(diary.imageUrl)));
+  /** 방금 생성한 그림(미리보기)을 버린다. 수정 중이면 저장된 그림이 다시 보인다 */
+  function discardPreview() {
+    if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
+    setImagePreviewId(null);
+    setImageUrl(null);
+  }
 
-  /** 일기 종류 바꾸기. 새로 생성한 그림이 있는데 텍스트 일기로 바꾸면 확인 후 그 그림을 버린다 */
-  async function handleModeChange(next) {
-    if (next === mode || generating || saving) return;
-    if (next === 'text' && isEdit && diary?.imageUrl) {
+  /** 그림 오른쪽 위 [X]: 방금 생성한 그림은 버리고, 저장된 그림은 확인 후 지울 그림으로 표시 */
+  async function handleRemoveImage() {
+    if (generating || saving) return;
+    if (imagePreviewId) {
       const ok = await confirm({
-        title: '텍스트 일기로 바꿀까요?',
-        message: '저장하면 이 일기의 그림이 삭제되고 되돌릴 수 없어요. 사용한 그림 생성 횟수도 돌아오지 않아요.',
-        confirmLabel: '텍스트 일기로 바꾸기',
-        cancelLabel: '그림 일기 유지',
+        title: '그림을 지울까요?',
+        message: '방금 생성한 그림이 사라져요. 사용한 그림 생성 횟수는 돌아오지 않아요.',
+        confirmLabel: '지우기',
+        cancelLabel: '그대로 두기',
+      });
+      if (ok) discardPreview();
+      return;
+    }
+    if (showSavedImage) {
+      const ok = await confirm({
+        title: '그림을 지울까요?',
+        message: '저장하면 이 일기의 그림이 삭제되고 되돌릴 수 없어요. 글과 AI 코멘트는 그대로 남아요.',
+        confirmLabel: '지우기',
+        cancelLabel: '그대로 두기',
         danger: true,
       });
-      if (!ok) return;
-      if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
-      setImagePreviewId(null);
-      setImageUrl(diary.imageUrl);
-    } else if (next === 'text' && imagePreviewId) {
-      const ok = await confirm({
-        title: '텍스트 일기로 바꿀까요?',
-        message: '방금 생성한 그림이 사라져요. 사용한 그림 생성 횟수는 돌아오지 않아요.',
-        confirmLabel: '텍스트 일기로 바꾸기',
-        cancelLabel: '그림 일기 유지',
-      });
-      if (!ok) return;
-      deleteDiaryImagePreview(imagePreviewId).catch(() => {});
-      setImagePreviewId(null);
-      setImageUrl(isEdit ? diary.imageUrl : null);
+      if (ok) setSavedImageRemoved(true);
     }
-    modeTouchedRef.current = true;
-    setMode(next);
   }
 
   /** 제목·내용이 비었으면 알림 후 그 칸으로 이동 */
@@ -211,7 +202,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       return false;
     }
     if (!content.trim()) {
-      showAlert({ title: '내용을 써 주세요', message: '오늘 있었던 일을 적어 주면 그림으로 그려 드려요.' });
+      showAlert({ title: '내용을 써 주세요', message: '오늘 있었던 일을 적어 주세요.' });
       contentRef.current?.focus();
       return false;
     }
@@ -263,10 +254,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
 
   async function handleSave() {
     if (generating || saving || !validate()) return;
-    if (!isEdit && !isTextMode && (!imageUrl || !imagePreviewId)) {
-      showAlert({ title: '그림을 먼저 생성해 주세요', message: '그림 생성이 완료된 뒤 저장할 수 있어요.' });
-      return;
-    }
     setSaving(true);
     try {
       // 새 일기는 미리보기 ID를 함께 보내 백엔드가 Storage 업로드 후 일기와 분석을 저장한다.
@@ -277,9 +264,10 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           title: title.trim(),
           content: content.trim(),
           visibility,
-          // 텍스트 일기는 그림 없이 저장 (백엔드가 AI 코멘트·감정 분석만 한다)
-          imagePreviewId: isTextMode ? null : imagePreviewId,
-          removeImage: removeSavedImage,
+          // 생성한 그림이 있으면 그림 일기, 없으면 텍스트 일기 (백엔드가 AI 코멘트·감정 분석은 둘 다 한다)
+          imagePreviewId,
+          // 수정 중 저장된 그림을 [X]로 지웠고 새 그림도 없으면 그림 삭제
+          removeImage: hasSavedImage && savedImageRemoved && !imagePreviewId,
           fontId: selectedFontId,
         }),
       ).unwrap();
@@ -350,7 +338,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   }
 
   const actions = (label) => (
-    <div className="mt-8 flex items-center justify-end gap-5 sm:gap-7">
+    <div className="mt-8 flex flex-wrap items-center justify-end gap-x-5 gap-y-3 sm:gap-x-6">
       <button type="button" onClick={handleCancel} className={cancelClass}>
         취소
       </button>
@@ -373,7 +361,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           </button>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="font-serif text-[26px] font-bold text-ink lg:text-[30px]">{isEdit ? '일기 수정' : '일기 쓰기'}</h1>
-            {!isEdit && !isTextMode && (
+            {(
               <span className="text-[13px] text-ink-soft" aria-live="polite">
                 남은 그림 생성 {remainingGenerations ?? '…'}회
               </span>
@@ -387,45 +375,13 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
 
       {/* 제목·내용 */}
       <section aria-label="일기 내용" className="rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11">
-        {/* 제목 줄: 제목(왼쪽) · 일기 종류(가운데) · 친구 비공개(오른쪽). 좁은 화면에서는 일기 종류가 아랫줄 가운데로 */}
-        <div className="flex flex-wrap items-center justify-between gap-y-3 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:gap-x-4">
-          <label htmlFor="diary-title" className="block justify-self-start text-[15px] font-semibold text-ink">
+        {/* 제목 줄: 제목(왼쪽) · 친구 비공개(오른쪽) */}
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="diary-title" className="block text-[15px] font-semibold text-ink">
             제목
           </label>
-          {/* 일기 종류: 텍스트 일기 / 그림 일기 */}
-          {(
-            <div className="order-last flex basis-full justify-center sm:order-none sm:basis-auto">
-            <div
-              role="radiogroup"
-              aria-label="일기 종류"
-              className="flex rounded-full border border-line bg-paper-strong p-1"
-            >
-              {[
-                { value: 'text', label: '텍스트 일기' },
-                { value: 'picture', label: '그림 일기' },
-              ].map((option) => {
-                const selected = mode === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => handleModeChange(option.value)}
-                    disabled={generating || saving}
-                    className={`h-9 rounded-full px-4 text-[14px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60 ${
-                      selected ? 'bg-brown font-semibold text-white shadow-[0_2px_6px_rgba(59,42,32,0.2)]' : 'text-ink-soft hover:text-ink'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-            </div>
-          )}
           {/* 친구 비공개 스위치 (켜면 비공개 = visibility false, 끄면 친구 공개 = visibility true) */}
-          <label className="flex cursor-pointer items-center gap-2.5 justify-self-end text-[14px] text-ink-soft sm:col-start-3">
+          <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-ink-soft">
             <span id="diary-private-label">친구 비공개</span>
             <button
               type="button"
@@ -471,19 +427,12 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           value={content}
           onChange={(event) => {
             const nextContent = event.target.value;
-            if (imagePreviewId && nextContent.trim() !== content.trim()) {
-              deleteDiaryImagePreview(imagePreviewId).catch(() => {});
-              setImagePreviewId(null);
-              setImageUrl(isEdit ? diary.imageUrl : null);
-            }
+            // 내용이 바뀌면 방금 생성한 그림은 맞지 않으므로 버린다 (백엔드도 내용이 다르면 저장을 거절)
+            if (imagePreviewId && nextContent.trim() !== content.trim()) discardPreview();
             setContent(nextContent);
           }}
           maxLength={CONTENT_MAX}
-          placeholder={
-            isTextMode
-              ? '오늘 있었던 일을 자유롭게 적어 주세요.'
-              : '오늘 있었던 일을 자유롭게 적어 주세요. 적은 내용으로 그림을 그려 드려요.'
-          }
+          placeholder="오늘 있었던 일을 자유롭게 적어 주세요. [그림 생성하기]를 누르면 적은 내용으로 그림도 그려 드려요."
           aria-describedby="diary-content-count"
           className={`${fieldClass} thin-scrollbar mt-3 block h-[360px] resize-y px-4 py-4 leading-[2] sm:h-[460px] lg:h-[520px]`}
         />
@@ -509,11 +458,11 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
                 disabled={generating || saving}
               />
         </div>
-        {!isTextMode && (
         <div role="group" aria-labelledby="diary-theme-title" className="mt-8">
               <p id="diary-theme-title" className="text-[15px] font-semibold text-ink">
                 그림체
               </p>
+              <p className="mt-1 text-[13px] text-ink-soft">그림을 생성할 때 쓰는 그림체예요. 그림 없이 저장해도 돼요.</p>
               <ThemeOptions
                 className="mt-3"
                 themes={{
@@ -524,102 +473,85 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
                 onChange={(themeId) => {
                   themeSelectionTouchedRef.current = true;
                   setSelectedThemeId(themeId);
-                  if (imagePreviewId && themeId !== selectedThemeId) {
-                    deleteDiaryImagePreview(imagePreviewId).catch(() => {});
-                    setImagePreviewId(null);
-                    setImageUrl(isEdit ? diary.imageUrl : null);
-                  }
+                  if (imagePreviewId && themeId !== selectedThemeId) discardPreview();
                 }}
                 onRetry={() => setThemesRetryKey((key) => key + 1)}
                 disabled={generating || saving}
               />
         </div>
-        )}
       </section>
 
-      {isTextMode ? (
-        /* 텍스트 일기: [취소] [저장하기] */
-        actions(
-          <button type="button" onClick={handleSave} disabled={saving} className={primaryClass}>
-            {saving ? '저장 중…' : '저장하기'}
-          </button>,
-        )
-      ) : !generated ? (
+      {/* 그림: 생성하는 중이거나 그림(방금 생성한 그림 또는 저장된 그림)이 있을 때만 */}
+      {(generating || hasImage) && (
+        <section aria-labelledby="diary-image-title" className="mt-7 rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11">
+          <h2 id="diary-image-title" className="text-[15px] font-semibold text-ink">
+            그림
+          </h2>
+          <div className="relative mt-3 aspect-square overflow-hidden rounded-xl bg-slide" aria-busy={generating}>
+            {imagePreviewId && imageUrl ? (
+              <img src={imageUrl} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
+            ) : showSavedImage && diary.imageUrl ? (
+              <img src={diary.imageUrl} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
+            ) : showSavedImage ? (
+              <p className="flex h-full items-center justify-center px-6 text-center text-[16px] text-ink-soft">
+                저장된 그림을 불러오지 못했어요.
+              </p>
+            ) : null}
+            {/* 그림 지우기 */}
+            {hasImage && !generating && (
+              <button
+                type="button"
+                onClick={handleRemoveImage}
+                disabled={saving}
+                aria-label="그림 지우기"
+                title="그림 지우기"
+                className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-ink shadow-[0_2px_8px_rgba(59,42,32,0.2)] backdrop-blur-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-brown disabled:opacity-60"
+              >
+                <CloseIcon className="h-5 w-5" strokeWidth={2} />
+              </button>
+            )}
+            {/* 그리는 동안: 그림 칸(또는 기존 그림 위)에 드로리 로딩 그림 (public/img/drori-loading.svg) */}
+            {generating && (
+              <div
+                role="status"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slide/85 px-6 text-center text-[16px] text-ink-soft backdrop-blur-[2px]"
+              >
+                <img src="/img/drori-loading.svg" alt="" className="w-[min(60%,292px)]" draggable={false} />
+                {hasImage ? '드로리가 그림을 다시 그리고 있어요…' : '드로리가 그림을 그리고 있어요…'}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* [취소] [그림 생성하기] [저장하기]: 그림 없이 저장하면 텍스트 일기, 그림을 만든 뒤 저장하면 그림 일기 */}
+      {actions(
         <>
-        {/* 그림 생성 전: [취소] [생성하기] */}
-        {actions(
           <button
             type="button"
             onClick={handleGenerate}
-            disabled={generating || (!isEdit && remainingGenerations === 0)}
-            className={primaryClass}
+            disabled={generating || saving || remainingGenerations === 0}
+            title={remainingGenerations === 0 ? '오늘 그림 생성 횟수를 다 썼어요' : undefined}
+            className="group inline-flex h-[52px] items-center gap-2.5 rounded-full border-[1.5px] border-brown bg-gradient-to-b from-card to-[#f8ede2] pl-4 pr-5 text-[16px] font-semibold text-ink shadow-[0_2px_8px_rgba(59,42,32,0.08)] transition hover:-translate-y-px hover:bg-[#fbf3ea] hover:shadow-[0_6px_16px_rgba(59,42,32,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
           >
-            <PencilIcon className="h-[18px] w-[18px]" />
-            {generating ? '그리는 중…' : '생성하기'}
-          </button>,
-        )}
-        {/* 첫 그림을 그리는 동안: 버튼 아래에 그림 칸이 생기고 그 안에 드로리 로딩 그림 (public/img/drori-loading.svg, 움직임은 파일 안에 있음) */}
-        {generating && (
-          <section aria-labelledby="diary-image-title" className="mt-7 rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11">
-            <h2 id="diary-image-title" className="text-[15px] font-semibold text-ink">
-              그림
-            </h2>
-            <div
-              role="status"
-              className="mt-3 flex aspect-square flex-col items-center justify-center gap-4 rounded-xl bg-slide px-6 text-center"
-            >
-              <img src="/img/drori-loading.svg" alt="" className="w-[min(60%,292px)]" draggable={false} />
-              <p className="text-[16px] text-ink-soft">드로리가 그림을 그리고 있어요…</p>
-            </div>
-          </section>
-        )}
-        </>
-      ) : (
-        <>
-          {/* 그림 생성 후: [다시 생성하기] → 그림 → [취소] [저장하기] */}
-          <div className="mt-7 flex justify-end">
-            <button
-              type="button"
-              onClick={handleGenerate}
-              disabled={generating || (!isEdit && remainingGenerations === 0)}
-              className="inline-flex h-12 items-center gap-2 rounded-full border-[1.5px] border-brown px-6 text-[16px] text-ink transition hover:bg-brown/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-wait disabled:opacity-60"
-            >
-              <PencilIcon className="h-4 w-4" />
-              {generating ? '다시 그리는 중…' : '다시 생성하기'}
-            </button>
-          </div>
-
-          <section aria-labelledby="diary-image-title" className="mt-7 rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11">
-            <h2 id="diary-image-title" className="text-[15px] font-semibold text-ink">
-              그림
-            </h2>
-            <div className="relative mt-3 aspect-square overflow-hidden rounded-xl bg-slide" aria-busy={generating}>
-              {imageUrl ? (
-                <img src={imageUrl} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
-              ) : (
-                <p className="flex h-full items-center justify-center px-6 text-center text-[16px] text-ink-soft">
-                  아직 그림이 없어요. 다시 생성하기를 눌러 그려 보세요.
-                </p>
-              )}
-              {/* 다시 그리는 동안: 기존 그림 위에 드로리 로딩 그림 */}
-              {generating && (
-                <div
-                  role="status"
-                  className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slide/85 px-6 text-center text-[16px] text-ink-soft backdrop-blur-[2px]"
-                >
-                  <img src="/img/drori-loading.svg" alt="" className="w-[min(60%,292px)]" draggable={false} />
-                  드로리가 그림을 다시 그리고 있어요…
-                </div>
-              )}
-            </div>
-          </section>
-
-          {actions(
-            <button type="button" onClick={handleSave} disabled={generating || saving} className={primaryClass}>
-              {saving ? '저장 중…' : '저장하기'}
-            </button>,
-          )}
-        </>
+            {/* 물감 팔레트: 마우스를 올리면 살짝 기울고, 그리는 동안은 깜빡인다 */}
+            <PaletteIcon
+              className={`h-[26px] w-[26px] text-brown transition-transform duration-200 group-hover:-rotate-12 ${
+                generating ? 'animate-pulse' : ''
+              }`}
+            />
+            {generating ? '그리는 중…' : hasImage ? '다시 생성하기' : '그림 생성하기'}
+            {/* 남은 횟수 */}
+            {!generating && remainingGenerations != null && (
+              <span className="rounded-full bg-slide px-2 py-0.5 text-[12px] font-medium text-ink-soft">
+                {remainingGenerations}회
+              </span>
+            )}
+          </button>
+          <button type="button" onClick={handleSave} disabled={generating || saving} className={primaryClass}>
+            {saving ? '저장 중…' : '저장하기'}
+          </button>
+        </>,
       )}
     </div>
   );

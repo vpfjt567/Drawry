@@ -157,3 +157,21 @@ export const UserCheckIcon = (props) => (
     <path d="M3.5 20c0-3.6 2.9-6 6.5-6 1.4 0 2.7.4 3.8 1M15 17.5l2 2 4-4.5" />
   </Icon>
 );
+
+/**
+ * 물감 팔레트 (그림 생성하기 버튼). 팔레트 테두리는 글자색(currentColor),
+ * 물감 3방울은 드루어리 상단 장식과 같은 색(빨강·노랑·초록)으로 칠한다.
+ */
+export const PaletteIcon = ({ className = 'h-5 w-5', strokeWidth = 1.8 }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M12 3.5c-4.9 0-8.5 3.6-8.5 8.1 0 4.2 3.3 7.9 7.4 7.9 1.2 0 1.9-.7 1.9-1.6 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.7 1.8-1.7h2.1c2.6 0 4.8-2 4.8-4.6 0-3-3.8-5.5-8.5-5.5Z"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinejoin="round"
+    />
+    <circle cx="7.7" cy="11.3" r="1.9" fill="#f15f45" />
+    <circle cx="10.5" cy="7.3" r="1.9" fill="#f6a81c" />
+    <circle cx="15.2" cy="7.6" r="1.9" fill="#4aa88e" />
+  </svg>
+);
