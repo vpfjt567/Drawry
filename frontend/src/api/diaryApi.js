@@ -26,6 +26,8 @@ export function fromApiDiary(raw) {
     fontId: raw.font_id ?? null,
     fontFamily: raw.font_family ?? null,
     imageUrl: raw.image_url ?? null,
+    // 그림 일기인지 (저장 경로 img_url로 판단. 주소 image_url은 저장소 오류로 비어 올 수 있어서 따로 본다)
+    hasImage: Boolean(raw.img_url || raw.image_url),
     createdAt: toDateKey(new Date(raw.created_at)),
     comment: raw.ai_review ?? null,
     emotion: raw.emotion ?? null,

@@ -168,8 +168,9 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     return () => window.removeEventListener('beforeunload', warnBeforeUnload);
   }, [hasUnsavedDraft, saving]);
 
-  // 수정은 그림이 없어도(아직 백엔드에 그림이 저장되지 않음) 그림 생성 후 화면으로 시작
-  const generated = Boolean(imageUrl) || isEdit;
+  // 수정: 원래 그림이 있는 일기만 그림 생성 후 화면으로 시작 (텍스트 일기를 그림 일기로 바꾸면 [생성하기]부터)
+  // hasImage는 그림 저장 경로 기준이라, 저장소 오류로 그림 주소를 못 받은 그림 일기도 그림 일기로 본다
+  const generated = Boolean(imageUrl) || (isEdit && (diary.hasImage ?? Boolean(diary.imageUrl)));
 
   /** 일기 종류 바꾸기. 새로 생성한 그림이 있는데 텍스트 일기로 바꾸면 확인 후 그 그림을 버린다 */
   async function handleModeChange(next) {

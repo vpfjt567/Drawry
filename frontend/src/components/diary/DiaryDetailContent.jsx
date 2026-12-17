@@ -59,26 +59,33 @@ export default function DiaryDetailContent({
         </div>
 
         <p
-          style={fontFamily ? { fontFamily } : undefined}
+          // 텍스트 일기는 그림 영역이 없어서, 공책 줄을 최소 8줄까지 그어 빈 곳을 채운다 (그림 일기는 기본 4줄)
+          style={{
+            ...(fontFamily ? { fontFamily } : {}),
+            ...(diary.hasImage === false ? { minHeight: 'calc(var(--line) * 8)' } : {}),
+          }}
           className={`ruled-lines mt-6 whitespace-pre-wrap break-words font-serif text-dark sm:mt-8 ${largeFont ? 'text-[24px] sm:text-[27px]' : 'text-[17px] sm:text-[19px]'}`}
         >
           {diary.content}
         </p>
 
-        <div className="mt-8 aspect-square overflow-hidden rounded-xl bg-slide">
-          {diary.imageUrl ? (
-            <FadeImage
-              src={diary.imageUrl}
-              alt={`${diary.title || '일기'} 그림`}
-              className="h-full w-full object-cover"
-              draggable={false}
-            />
-          ) : (
-            <p className="flex h-full items-center justify-center px-6 text-center text-[16px] text-ink-soft">
-              아직 그림이 없어요.
-            </p>
-          )}
-        </div>
+        {/* 텍스트 일기(그림 없음)는 그림 영역을 보여 주지 않는다 */}
+        {diary.hasImage !== false && (
+          <div className="mt-8 aspect-square overflow-hidden rounded-xl bg-slide">
+            {diary.imageUrl ? (
+              <FadeImage
+                src={diary.imageUrl}
+                alt={`${diary.title || '일기'} 그림`}
+                className="h-full w-full object-cover"
+                draggable={false}
+              />
+            ) : (
+              <p className="flex h-full items-center justify-center px-6 text-center text-[16px] text-ink-soft">
+                그림을 불러오지 못했어요.
+              </p>
+            )}
+          </div>
+        )}
 
         {showAiReview && (
           <section
