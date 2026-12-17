@@ -130,7 +130,7 @@ export default function DiaryWritePage() {
       <DiaryEditor
         key={requestedDraft?.id ?? requested}
         date={requested}
-        initialTitle={canResumeRequestedDraft ? requestedDraft.title : ''}
+        initialTitle={canResumeRequestedDraft ? requestedDraft.title : location.state?.draftTitle ?? ''}
         initialContent={canResumeRequestedDraft ? requestedDraft.content : location.state?.draftContent ?? ''}
         initialVisibility={canResumeRequestedDraft ? requestedDraft.visibility : undefined}
         initialFontId={canResumeRequestedDraft ? requestedDraft.fontId : undefined}
