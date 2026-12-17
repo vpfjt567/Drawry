@@ -5,6 +5,7 @@ import { useAlert, useConfirm } from '../components/AlertDialog.jsx';
 import { ChevronLeftIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
 import ChatbotButton from '../components/chat/ChatbotButton.jsx';
+import { OPEN_FRIEND_ADD_EVENT } from '../components/main/FriendNewsList.jsx';
 
 /**
  * 친구 목록 (/mypage/friends) — 마이페이지의 친구 수를 누르면
@@ -88,11 +89,21 @@ export default function FriendListPage() {
               </button>
             </div>
           ) : state.friends.length === 0 ? (
-            <p className="py-12 text-center text-[15px] leading-[1.7] text-ink-soft">
-              아직 친구가 없어요.
-              <br />
-              오른쪽 메뉴의 친구 추가에서 닉네임으로 친구를 찾아보세요.
-            </p>
+            <div className="flex flex-col items-center gap-4 py-12 text-center">
+              <p className="text-[15px] leading-[1.7] text-ink-soft">
+                아직 친구가 없어요.
+                <br />
+                닉네임으로 친구를 찾아 일기와 만화를 함께 나눠 보세요.
+              </p>
+              {/* 오른쪽 메뉴의 친구 추가 팝업을 바로 연다 (layout/SideMenu.jsx가 이 이벤트를 듣는다) */}
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event(OPEN_FRIEND_ADD_EVENT))}
+                className="h-10 rounded-full bg-brown px-5 text-[15px] font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown"
+              >
+                친구 추가하기
+              </button>
+            </div>
           ) : (
             <ul className="divide-y divide-line">
               {state.friends.map((friend) => (
