@@ -8,7 +8,7 @@ import {
   saveWeeklyComic,
 } from '../../api/weeklyComicApi.js';
 import { addDays, addMonths, formatDateRange, getCalendarDays, startOfWeek, todayKey, toMonthKey, WEEKDAYS, weekendTextClass } from '../../utils/date.js';
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '../icons.jsx';
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PencilIcon, TextLinesIcon } from '../icons.jsx';
 import { themeIcon } from '../../utils/themeIcons.js';
 
 const STAGES = {
@@ -49,14 +49,18 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
 
   const days = useMemo(() => getCalendarDays(month), [month]);
   const diaryByDate = useMemo(() => new Map(diaries.map((diary) => [diary.date, diary])), [diaries]);
-  const weekCounts = useMemo(() => {
-    const counts = new Map();
-    for (const diary of diaries) {
-      const monday = startOfWeek(diary.date);
-      counts.set(monday, (counts.get(monday) || 0) + 1);
-    }
-    return counts;
-  }, [diaries]);
+const weekCounts = useMemo(() => {
+  const counts = new Map();
+
+  for (const diary of diaries) {
+    if (diary.status !== 'completed') continue;
+
+    const monday = startOfWeek(diary.date);
+    counts.set(monday, (counts.get(monday) || 0) + 1);
+  }
+
+  return counts;
+}, [diaries]);
   const selectedMonday = selectedDate ? startOfWeek(selectedDate) : '';
   const selectedSunday = selectedMonday ? addDays(selectedMonday, 6) : '';
   const selectedCount = selectedMonday ? weekCounts.get(selectedMonday) || 0 : 0;
@@ -335,7 +339,23 @@ export default function WeeklyComicCreateModal({ open, initialDate, initialVisib
                     className={`relative flex min-h-[76px] flex-col items-center justify-start gap-1 border-y border-transparent py-1 text-sm transition disabled:cursor-default disabled:opacity-35 ${inSelectedWeek ? 'border-y-[#f0c7b4] bg-[#fbede5]' : ''} ${selected ? 'z-[1] rounded-lg bg-[#a95e3d] text-white shadow-sm disabled:opacity-100' : 'hover:bg-slide'} ${!inMonth ? 'opacity-55' : ''}`}
                   >
                     <span className={selected ? '' : weekendTextClass(key)}>{day}</span>
-                    {diary?.imageUrl ? <img src={diary.imageUrl} alt="" className="h-9 w-9 rounded-md object-cover" /> : diary ? <span className="h-9 w-9 rounded-md bg-white/70" /> : null}
+{diary?.status === 'draft' ? (
+  <span
+    className="flex h-9 w-9 items-center justify-center rounded-md"
+    style={{ backgroundColor: 'var(--color-slide)' }}
+  >
+    <PencilIcon className="h-4 w-4 text-ink-soft opacity-75" strokeWidth={1.6} />
+  </span>
+) : diary?.imageUrl ? (
+  <img src={diary.imageUrl} alt="" className="h-9 w-9 rounded-md object-cover" />
+) : diary ? (
+  <span
+    className="flex h-9 w-9 items-center justify-center rounded-md"
+    style={{ backgroundColor: 'var(--color-slide)' }}
+  >
+    <TextLinesIcon className="h-5 w-5 text-ink" strokeWidth={1.8} />
+  </span>
+) : null}
                   </button>
                 );
               })}
