@@ -5,7 +5,7 @@ import { getDiaryImageUsage } from '../api/diaryApi.js';
 import { listFriends } from '../api/friendApi.js';
 import WeeklyComicTab from '../components/comic/WeeklyComicTab.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
-import { SettingsIcon } from '../components/icons.jsx';
+import { ChevronLeftIcon, SettingsIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
 import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
@@ -53,6 +53,14 @@ export default function MyPage() {
   return (
     <MainLayout>
       <div className="mx-auto max-w-[820px]">
+        {/* 메인으로 돌아가기 (친구 마이페이지의 "< 친구 목록"과 같은 모양) */}
+        <Link
+          to="/"
+          className="-ml-2 mb-5 inline-flex h-10 items-center gap-2 rounded-full px-2 text-[16px] text-ink-soft transition hover:text-ink focus-visible:outline-2 focus-visible:outline-brown lg:mb-6 lg:text-[17px]"
+        >
+          <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
+          메인
+        </Link>
         <ProfileCard
           name={name}
           action={

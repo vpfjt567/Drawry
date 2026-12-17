@@ -104,7 +104,7 @@ export default function DiaryDetailContent({
                 오늘의 코멘트
               </h2>
               <p className="mt-1.5 text-[15px] leading-[1.75] text-dark sm:text-[16px]">
-                {diary.comment || 'AI 코멘트는 곧 만나볼 수 있어요.'}
+                {diary.comment || '오늘 이야기 잘 읽었어. 들려줘서 고마워!'}
               </p>
             </div>
           </section>

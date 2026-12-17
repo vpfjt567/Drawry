@@ -28,14 +28,17 @@ export default function TodayComment() {
         />
         {/* 4줄(line-height 28px × 4, 1280~1439px는 × 3) 높이 고정 + 넘치면 스크롤. tabIndex로 키보드 스크롤도 가능 */}
         {/* 스크롤바는 카드 오른쪽 끝에 붙고, 위아래 여백은 카드 안쪽 여백(py)이 대신한다 */}
+        {/* 글이 짧으면 드로리와 세로 가운데 맞춤(my-auto). 길어서 넘치면 위부터 보이고 스크롤 (justify-center와 달리 윗부분이 잘리지 않음) */}
         <p
           tabIndex={0}
           aria-label="AI 코멘트"
-          className="thin-scrollbar h-[112px] min-w-0 flex-1 overflow-y-auto [--scrollbar-gap:0px] xl:max-[1439px]:h-[84px] pr-6 lg:pr-7 text-[16px] leading-[28px] text-dark focus-visible:outline-2 focus-visible:outline-brown lg:text-[17px]"
+          className="thin-scrollbar flex h-[112px] min-w-0 flex-1 flex-col overflow-y-auto [--scrollbar-gap:0px] xl:max-[1439px]:h-[84px] pr-6 lg:pr-7 text-[16px] leading-[28px] text-dark focus-visible:outline-2 focus-visible:outline-brown lg:text-[17px]"
         >
-          {diary
-            ? diary.comment || 'AI 코멘트는 곧 만나볼 수 있어요.'
-            : '이 날의 일기를 쓰면 AI가 따뜻한 코멘트를 남겨 줄 거예요.'}
+          {/* 코멘트가 없을 때: 일기가 없거나 임시 저장이면 일기를 써 보라고, 완성된 일기(AI 분석 실패)면 고맙다고 */}
+          <span className="my-auto">
+            {diary?.comment ||
+              (diary && diary.status !== 'draft' ? '오늘 이야기 잘 읽었어. 들려줘서 고마워!' : '오늘 하루는 어땠어? 일기로 너의 이야기를 들려줘')}
+          </span>
         </p>
       </div>
     </section>

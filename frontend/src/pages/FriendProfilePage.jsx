@@ -30,6 +30,8 @@ export default function FriendProfilePage() {
   const backTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')
     ? from
     : '/mypage/friends';
+  // 메인(친구 소식)에서 왔으면 "< 메인", 그 밖에는 "< 친구 목록"
+  const backLabel = backTo.split('?')[0] === '/' ? '메인' : '친구 목록';
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'comics' ? 'comics' : 'diary';
   const [state, setState] = useState({ status: 'loading', friend: null }); // loading | done | notFound | error
@@ -56,7 +58,7 @@ export default function FriendProfilePage() {
           className="-ml-2 mb-5 inline-flex h-10 items-center gap-2 rounded-full px-2 text-[16px] text-ink-soft transition hover:text-ink focus-visible:outline-2 focus-visible:outline-brown lg:mb-6 lg:text-[17px]"
         >
           <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
-          친구 목록
+          {backLabel}
         </Link>
 
         {state.status === 'done' ? (
