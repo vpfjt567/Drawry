@@ -21,7 +21,7 @@ function formatTimeAgo(createdAt) {
  *
  * 넓은 화면(xl, 1280px 이상)에서는 목록 상자 높이를 옆의 "한주 만화" 슬라이드와 똑같이 맞춘다.
  *  - 목록이 짧아도(예: 3개) 상자는 같은 높이를 유지하고,
- *  - 칸 높이는 상자 높이의 1/5 → 항상 5개가 꽉 차게 보이고, 6번째부터는 상자 안에서 스크롤된다.
+ *  - 칸 높이는 상자 높이의 1/7 → 항상 7개가 꽉 차게 보이고, 8번째부터는 상자 안에서 스크롤된다.
  * 좁은 화면(1280px 미만)에서는 칸 높이를 84px로 고정하고, 상자를 5칸 높이(440px)까지만 키운다 → 6번째부터 스크롤.
  * 그래서 상자 자체는 높이를 만들지 않고(absolute), 부모 행(row)의 높이를 따라간다.
  */
@@ -100,7 +100,7 @@ function openFriendAdd() {
 const FRIEND_ADD_BUTTON_CLASS =
   'mt-1 inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-4 text-[13px] text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown';
 
-/** 소식이 5개보다 적을 때 남는 칸을 채우는 안내 (문구 + 친구 추가 버튼. 메인에 드로리가 많아지지 않게 그림은 넣지 않음) */
+/** 소식이 7개보다 적을 때 남는 칸을 채우는 안내 (문구 + 친구 추가 버튼. 메인에 드로리가 많아지지 않게 그림은 넣지 않음) */
 function NewsEndNote({ rows }) {
   return (
     // 넓은 화면(xl, 목록이 grid일 때만): 남은 칸 수(rows)만큼 차지해서 상자 아래가 비어 보이지 않게 한다
@@ -193,7 +193,7 @@ export default function FriendNewsList({ className = '' }) {
             </button>
           </div>
         ) : (
-          <ul className="divide-y divide-line xl:grid xl:h-full xl:auto-rows-[20%]">
+          <ul className="divide-y divide-line xl:grid xl:h-full xl:auto-rows-[calc(100%/7)]">
             {news.map((item) => (
               <li key={`${item.type}-${item.id}`} className="xl:min-h-0">
                 <button
@@ -213,7 +213,7 @@ export default function FriendNewsList({ className = '' }) {
                 </button>
               </li>
             ))}
-            {news.length < 5 && <NewsEndNote rows={5 - news.length} />}
+            {news.length < 7 && <NewsEndNote rows={7 - news.length} />}
           </ul>
         )}
       </div>
