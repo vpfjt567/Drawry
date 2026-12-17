@@ -5,7 +5,7 @@ import { toDateKey } from '../utils/date.js';
 const PAGE_SIZE = 100; // 백엔드 최대값
 
 /** 드로리 표정 분류 (백엔드 emotion_category와 같음). 이미지: public/img/drori/{분류}.svg */
-export const EMOTION_CATEGORIES = ['joy', 'sadness', 'anger', 'fear', 'disgust', 'anxiety', 'calm'];
+export const EMOTION_CATEGORIES = ['joy', 'sadness', 'anger', 'fear', 'disgust', 'anxiety', 'tired', 'calm'];
 
 /**
  * 백엔드 응답 → 화면에서 쓰는 모양

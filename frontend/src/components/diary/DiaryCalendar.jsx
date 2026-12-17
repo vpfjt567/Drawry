@@ -38,7 +38,17 @@ import FadeImage from '../FadeImage.jsx';
  * - 일기가 있는 날: 친구 일기 상세(/friends/:friendId/diaries/:diaryId)로 이동
  * - 일기가 없는 날: 누를 수 없음 (점선·+ 없이 빈 칸). 그림이 없는 일기는 그림 아이콘
  */
-export default function DiaryCalendar({ onWrite, headingId, size = 'main', friendId = null, showEmotionStats = false }) {
+/**
+ * onDiaryOpen: 넘기면 내 일기가 있는 날을 눌렀을 때 상세 화면 대신 이 함수를 부른다 (메인: 나의 일기 슬라이드에 글 보기)
+ */
+export default function DiaryCalendar({
+  onWrite,
+  onDiaryOpen,
+  headingId,
+  size = 'main',
+  friendId = null,
+  showEmotionStats = false,
+}) {
   const fill = size === 'main'; // 메인: xl에서 부모 높이 채우기
   const readOnly = Boolean(friendId);
   const navigate = useNavigate();
@@ -103,6 +113,7 @@ export default function DiaryCalendar({ onWrite, headingId, size = 'main', frien
     }
     const diary = diariesByDate[key]?.[0];
     if (diary?.status === 'draft') openDiaryDraft(diary, currentPath);
+    else if (diary && onDiaryOpen) onDiaryOpen(diary);
     else if (diary) navigate(`/diary/${diary.id}`, { state: { from: currentPath } });
     else onWrite(key);
   }
