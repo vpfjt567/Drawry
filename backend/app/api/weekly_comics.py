@@ -150,7 +150,7 @@ def read_my_comic(
     user: User = Depends(get_current_db_user),
     db: Session = Depends(get_db),
 ) -> WeeklyComicResponse:
-    return WeeklyComicResponse(**service._signed_comic(service.get_my_comic(db, user.id, comic_id)))
+    return WeeklyComicResponse(**service.signed_comic_for_display(db, service.get_my_comic(db, user.id, comic_id)))
 
 
 @router.patch("/{comic_id}", response_model=WeeklyComicResponse)
@@ -161,7 +161,7 @@ def update_my_comic_visibility(
     db: Session = Depends(get_db),
 ) -> WeeklyComicResponse:
     comic = service.update_visibility(db, service.get_my_comic(db, user.id, comic_id), body.visibility)
-    response = service._signed_comic(comic)
+    response = service.signed_comic_for_display(db, comic)
     return WeeklyComicResponse(**response)
 
 
@@ -195,4 +195,4 @@ def read_friend_weekly_comic(
     db: Session = Depends(get_db),
 ) -> WeeklyComicResponse:
     comic = service.get_friend_comic(db, user.id, friend_id, comic_id)
-    return WeeklyComicResponse(**service._signed_comic(comic))
+    return WeeklyComicResponse(**service.signed_comic_for_display(db, comic))

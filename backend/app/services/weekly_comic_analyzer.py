@@ -6,7 +6,7 @@ import math
 import re
 from datetime import date, datetime, timezone
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import ValidationError
 
 from backend.app.core.common import client, gpt_num_tokens, model
 from backend.app.core.config import settings
@@ -14,32 +14,77 @@ from backend.app.schemas.weekly_comics import WeeklyComicAnalysis, WeeklyComicAn
 
 MAX_WEEKLY_INPUT_TOKENS = 16_000
 logger = logging.getLogger(__name__)
+_HANGUL_RE = re.compile(r"[\uac00-\ud7af]")
+_TECHNICAL_STORY_RE = re.compile(
+    r"\b(?:landscape|panels?|grid|watermarks?|speech|thought bubbles?|comic page|aspect ratio|image prompt|image generation)\b"
+    r"|\b\d+\s*[:x×]\s*\d+\b|2\s*[x×]\s*2"
+    r"|패널|격자|이미지\s*생성|그림\s*생성|레이아웃|가로형|세로형|화면\s*비율|말풍선|워터마크|만화\s*페이지",
+    re.IGNORECASE,
+)
 
 
 class WeeklyComicAnalysisError(ValueError):
     """주간 일기 요약 분석 결과를 안전하게 만들지 못했다."""
 
 
-class _EnglishDiarySummary(BaseModel):
-    date: str
-    summary: str = Field(min_length=1, max_length=1500)
-    emotion: str = Field(default="Not specified", max_length=120)
-    keywords: list[str] = Field(default_factory=list, max_length=20)
-    emotion_rate: int = Field(default=3, ge=1, le=10)
+def is_weekly_story_summary(value: object) -> bool:
+    """Return whether a value looks like user-facing Korean prose rather than image instructions."""
+    if not isinstance(value, str):
+        return False
+    summary = value.strip()
+    return bool(summary and _HANGUL_RE.search(summary) and not _TECHNICAL_STORY_RE.search(summary))
 
 
-class _EnglishWeeklySources(BaseModel):
-    entries: list[_EnglishDiarySummary]
+def _fallback_weekly_story(entries: list[dict]) -> str:
+    summaries = [str(row.get("ai_summary") or "").strip() for row in entries]
+    summaries = [
+        summary if summary.endswith((".", "。", "!", "！", "?", "？")) else summary + "。"
+        for summary in summaries if summary
+    ]
+    if not summaries:
+        return "이번 주 일기 내용을 불러오지 못했어요."
+    # Source summaries are already AI-written Korean diary summaries; joining them does not add facts.
+    story = "이번 주에는 " + " ".join(summaries)
+    return story[:300] if is_weekly_story_summary(story) else "이번 주 일기 내용을 불러오지 못했어요."
 
 
-class _TranslationFidelity(BaseModel):
-    facts_preserved: bool
-    names_and_relationships_preserved: bool
-    non_name_text_is_english: bool
-    negation_and_time_preserved: bool
-    emotions_and_keywords_preserved: bool
-    unsupported_facts: bool
-    issues: list[str] = Field(default_factory=list, max_length=8)
+def generate_weekly_story_summary(entries: list[dict]) -> str:
+    """Summarize Korean diary summaries into the user-facing weekly story field."""
+    unique_summaries = []
+    seen = set()
+    for row in entries:
+        summary = str(row.get("ai_summary") or "").strip()
+        identity = str(row.get("diary_id") or row.get("date") or summary)
+        if summary and identity not in seen:
+            seen.add(identity)
+            unique_summaries.append({"date": str(row.get("date") or ""), "ai_summary": summary})
+    if not unique_summaries:
+        return "이번 주 일기 내용을 불러오지 못했어요."
+    if settings.use_mock_llm:
+        return _fallback_weekly_story(unique_summaries)
+
+    try:
+        response = client.responses.create(
+            model=model.advanced,
+            instructions=(
+                "Write a concise, natural Korean paragraph for the user-facing field '이번 주 이야기'. "
+                "Synthesize the supplied diary summaries into the week's main experiences and emotional flow. "
+                "Use only facts in the summaries; do not invent people, events, places, causes, or emotions. "
+                "Do not list summaries mechanically. Never write image prompts, layout rules, aspect ratios, panel/grid instructions, "
+                "technical settings, English, or meta commentary. Return only the Korean story, at most 300 characters."
+            ),
+            input=json.dumps({"diary_summaries": unique_summaries}, ensure_ascii=False, separators=(",", ":")),
+        )
+        result = str(getattr(response, "output_text", "") or "").strip()
+        if is_weekly_story_summary(result):
+            return result[:300]
+        logger.warning("weekly_story_summary_invalid_output; using source-summary fallback")
+    except Exception as error:
+        logger.exception(
+            "timestamp=%s stage=weekly_story_summary error_type=%s file=weekly_comic_analyzer.py function=generate_weekly_story_summary message=%s",
+            datetime.now(timezone.utc).isoformat(), type(error).__name__, error,
+        )
+    return _fallback_weekly_story(unique_summaries)
 
 
 def _normalize_entries(entries: list[dict]) -> list[dict]:
@@ -129,137 +174,6 @@ def _group_source(group: list[dict]) -> dict:
     }
 
 
-def translate_weekly_sources(entries: list[dict]) -> list[dict]:
-    """DB 일기 요약만 사실을 보태지 않고 영어로 옮긴다."""
-    normalized = _normalize_entries(entries)
-    source_entries = [row for row in normalized if row["ai_summary"]]
-    if not source_entries:
-        raise WeeklyComicAnalysisError(
-            "diaries_ai_analysis.analyzed_data.ai_summaries에 주간 요약이 없습니다."
-        )
-    request_data = {
-        "entries": [
-            {
-                "date": row["date"], "summary": row["ai_summary"],
-                "emotion": row["emotion"], "keywords": row["keywords"],
-                "emotion_rate": row["emotion_rate"],
-            }
-            for row in source_entries
-        ],
-    }
-    input_text = json.dumps(request_data, ensure_ascii=False, separators=(",", ":"))
-    try:
-        token_count = gpt_num_tokens(input_text, model.basic)
-    except Exception:
-        token_count = math.ceil(len(input_text.encode("utf-8")) / 2)
-        logger.warning("weekly_translation_token_estimate_fallback input_bytes=%s", len(input_text.encode("utf-8")))
-    if token_count > MAX_WEEKLY_INPUT_TOKENS:
-        raise WeeklyComicAnalysisError("주간 요약 입력이 영어 번역 가능한 길이를 넘었습니다.")
-
-    try:
-        response = client.responses.parse(
-            model=model.advanced,
-            instructions=(
-                "Translate every supplied Korean diary summary, emotion, and keyword into concise, natural English. "
-                "Keep every person's name and nickname exactly as written in the source; do not translate or romanize them. "
-                "Translate all other text. This is translation only: preserve actions, objects, places, and meaning exactly; "
-                "do not infer, explain, omit, or add any fact. Keep dates and emotion_rate unchanged. "
-                "Keep keyword count and order unchanged. All non-name text must be English."
-            ),
-            input=input_text,
-            text_format=_EnglishWeeklySources,
-        )
-    except Exception as error:
-        raise WeeklyComicAnalysisError("주간 요약을 영어로 변환하지 못했습니다.") from error
-    translated = response.output_parsed
-    if translated is None:
-        raise WeeklyComicAnalysisError("영어 주간 요약 결과를 읽지 못했습니다.")
-    try:
-        translated = _EnglishWeeklySources.model_validate(translated)
-    except ValidationError as error:
-        raise WeeklyComicAnalysisError("영어 주간 요약 형식이 올바르지 않습니다.") from error
-
-    expected_dates = [row["date"] for row in source_entries]
-    translated_dates = [row.date for row in translated.entries]
-    if translated_dates != expected_dates:
-        raise WeeklyComicAnalysisError("영어 주간 요약의 날짜가 원본 일기와 일치하지 않습니다.")
-    for original, translated_entry in zip(source_entries, translated.entries, strict=True):
-        if translated_entry.emotion_rate != original["emotion_rate"]:
-            raise WeeklyComicAnalysisError("영어 번역 중 감정 강도가 변경되었습니다.")
-        if len(translated_entry.keywords) != len(original["keywords"]):
-            raise WeeklyComicAnalysisError("영어 번역 중 일기 키워드 수가 변경되었습니다.")
-
-    fidelity_input = json.dumps(
-        {
-            "diaries": [
-                {
-                    "date": original["date"],
-                    "source_korean": original["ai_summary"],
-                    "translation_english": translated_entry.summary,
-                    "emotion_source": original["emotion"],
-                    "emotion_translation": translated_entry.emotion,
-                    "keywords_source": original["keywords"],
-                    "keywords_translation": translated_entry.keywords,
-                }
-                for original, translated_entry in zip(source_entries, translated.entries, strict=True)
-            ],
-        },
-        ensure_ascii=False,
-        separators=(",", ":"),
-    )
-    try:
-        fidelity_token_count = gpt_num_tokens(fidelity_input, model.basic)
-    except Exception:
-        fidelity_token_count = math.ceil(len(fidelity_input.encode("utf-8")) / 2)
-    if fidelity_token_count > MAX_WEEKLY_INPUT_TOKENS:
-        raise WeeklyComicAnalysisError("번역 사실 검증 입력이 처리 가능한 길이를 넘었습니다.")
-    try:
-        fidelity_response = client.responses.parse(
-            model=model.advanced,
-            instructions=(
-                "Compare each English translation with its Korean source. Check exact event facts, named people, "
-                "relationships, actions, objects, food, places, causes, negation, and time/order. "
-                "Also verify each emotion and keyword keeps its meaning and remains linked to the same date. "
-                "Person names and nicknames may remain in their original Korean spelling; do not require their translation or romanization. "
-                "Set non_name_text_is_english=false only if non-name content remains untranslated Korean. "
-                "A concise paraphrase that omits a fact is not faithful. Do not infer missing meaning. "
-                "Set unsupported_facts=true for any added or changed fact. Return concise issues."
-            ),
-            input=fidelity_input,
-            text_format=_TranslationFidelity,
-        )
-    except Exception as error:
-        raise WeeklyComicAnalysisError("영어 번역의 사실관계를 검증하지 못했습니다.") from error
-    fidelity = fidelity_response.output_parsed
-    if fidelity is None:
-        raise WeeklyComicAnalysisError("영어 번역 사실 검증 결과를 읽지 못했습니다.")
-    try:
-        fidelity = _TranslationFidelity.model_validate(fidelity)
-    except ValidationError as error:
-        raise WeeklyComicAnalysisError("영어 번역 사실 검증 결과 형식이 올바르지 않습니다.") from error
-    if not (
-        fidelity.facts_preserved
-        and fidelity.names_and_relationships_preserved
-        and fidelity.non_name_text_is_english
-        and fidelity.negation_and_time_preserved
-        and fidelity.emotions_and_keywords_preserved
-        and not fidelity.unsupported_facts
-    ):
-        raise WeeklyComicAnalysisError("영어 번역에서 일기 사실이 누락되거나 변경되어 분석을 중단했습니다.")
-    return [
-        {
-            "date": row.date,
-            "ai_summary": row.summary,
-            "emotion": row.emotion,
-            "keywords": row.keywords,
-            "emotion_rate": row.emotion_rate,
-            "diary_text": original.get("diary_text", ""),
-            "diary_id": original.get("diary_id", ""),
-        }
-        for original, row in zip(source_entries, translated.entries, strict=True)
-    ]
-
-
 def analyze_weekly_diaries(entries: list[dict], user_profile: dict | None = None) -> WeeklyComicAnalysis:
     """emotion_rate로 일기를 선정하고 ai_summaries 중심으로 네 장면을 구성한다."""
     normalized = select_weekly_diaries_by_emotion_rate(entries)
@@ -311,6 +225,7 @@ def analyze_weekly_diaries(entries: list[dict], user_profile: dict | None = None
             model=model.advanced,
 instructions=(
     "Create exactly four chronological comic panels from the supplied diary entries. Korean personal names and nicknames may remain unchanged.\n"
+    "- summary is a separate user-facing weekly story: write a natural, concise Korean synthesis of the supplied ai_summary values and the week's emotional flow. Do not put image prompts, aspect ratios, panel/grid layout, or technical instructions in summary.\n"
     "- Use ai_summary as the exact source for selecting diary events and scene actions.\n"
     "- Use original_text only to corroborate the selected summary; do not mine unrelated details from it.\n"
     "- Every scene fact must be supported by both ai_summary and original_text. If they conflict, omit the disputed detail.\n"
@@ -433,7 +348,18 @@ def _validate_and_ground_analysis(
         protagonist = f"If shown, diary author is{age_clause} {gender}-presenting in every panel; no stereotypes or unsupported traits."
     else:
         protagonist = f"If shown, diary author is{age_clause} gender-neutral in every panel; do not assign gender or add an unrecorded person."
-    summary = analysis.summary.strip()[:300] or "이번 주 일기에 기록된 장면을 담았어요."
+    summary = analysis.summary.strip()
+    if not is_weekly_story_summary(summary):
+        summary = generate_weekly_story_summary([
+            {
+                "date": entry.get("date"),
+                "diary_id": entry.get("diary_id"),
+                "ai_summary": entry.get("summary"),
+            }
+            for source in sources
+            for entry in source.get("diary_summaries", [])
+        ])
+    summary = summary[:300]
     return WeeklyComicAnalysis(summary=summary, panels=panels, protagonist_description=protagonist)
 
 
@@ -465,24 +391,15 @@ def _mock_analysis(sources: list[dict]) -> WeeklyComicAnalysis:
             display_summary=source_summary[:180] or "기록된 장면",
         ))
     return WeeklyComicAnalysis(
-        summary="이번 주 일기 요약을 바탕으로 네 장면을 구성했어요.",
+        summary=_fallback_weekly_story([
+            {
+                "date": entry.get("date"),
+                "diary_id": entry.get("diary_id"),
+                "ai_summary": entry.get("summary"),
+            }
+            for source in sources
+            for entry in source.get("diary_summaries", [])
+        ]),
         panels=panels,
         protagonist_description="Show only people confirmed by the diary summaries; do not invent appearances.",
-    )
-
-
-def ground_weekly_analysis(
-    analysis: WeeklyComicAnalysis,
-    entries: list[dict],
-    user_gender: str | None = None,
-    user_age: int | None = None,
-) -> WeeklyComicAnalysis:
-    """다시 조회한 DB 요약에 분석 결과를 맞추고 날짜·사실·보조값을 정규화한다."""
-    normalized = _normalize_entries(entries)
-    groups = _four_chronological_groups(normalized)
-    return _validate_and_ground_analysis(
-        analysis,
-        [_group_source(group) for group in groups],
-        user_gender=user_gender,
-        user_age=user_age,
     )

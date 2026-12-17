@@ -16,69 +16,6 @@ def validate_weekly_comic_prompt(prompt: str) -> int:
     return prompt_length
 
 
-def build_weekly_comic_prompt(
-    analysis: WeeklyComicAnalysis,
-    theme_name: str,
-    theme_style: str,
-    quality_corrections: list[str] | None = None,
-) -> str:
-    theme_name = re.sub(r"\s+", " ", theme_name).strip()[:100]
-    protagonist = re.sub(r"\s+", " ", analysis.protagonist_description).strip().rstrip(" .")
-    if not theme_style.strip():
-        raise ValueError("DB에 저장된 테마 이름과 스타일이 필요합니다.")
-    if len(analysis.panels) != 4:
-        raise ValueError("한주만화는 장면 4개가 필요합니다.")
-    if [panel.panel_number for panel in analysis.panels] != [1, 2, 3, 4]:
-        raise ValueError("장면 번호는 1부터 4까지 순서대로 필요합니다.")
-
-    def compose(corrections: list[str]) -> str:
-        common = (
-            "10:7 landscape; four equal 2x2 panels, clear borders. Preserve diary events; "
-            "allow harmless background details. One DB theme across all panels: "
-            f"{theme_style} "
-            f"Author gender consistent; no invented traits: {protagonist}. "
-            "Dates set order only; never render dates, text, numbers, bubbles, logos or watermark.\n"
-        )
-        panel_prompts = []
-        for panel in analysis.panels:
-            # action contains the English image instruction; display_summary is UI-only Korean text.
-            action = re.sub(r"\s+", " ", panel.action).strip()
-            action_folded = action.casefold()
-            cues = ",".join(
-                value.strip()[:24] for value in panel.keywords[:2]
-                if value.strip() and value.strip().casefold() in action_folded
-            )
-            position_code = ("TL", "TR", "BL", "BR")[panel.panel_number - 1]
-            extras = []
-            if panel.emotion.casefold() not in {"", "not specified"}:
-                extras.append(f"{panel.emotion[:30]}/{panel.emotion_intensity}")
-            if cues:
-                extras.append(f"keywords {cues}")
-            panel_prompts.append(
-                f"{panel.panel_number}{position_code} {panel.event_date.isoformat()}: {action}"
-                + (f" ({'; '.join(extras)})" if extras else "")
-            )
-        correction_text = ""
-        if corrections:
-            correction_text = "\r\nFix only: " + "; ".join(item[:45] for item in corrections[:2]) + "."
-        return common + "\r\n".join(panel_prompts) + correction_text
-
-    source_text = theme_style + protagonist
-    if HANGUL_RE.search(source_text):
-        raise ValueError("이미지 생성 테마 프롬프트에 한국어가 포함되어 있습니다.")
-
-    corrections = list(quality_corrections or [])
-    prompt = compose(corrections)
-
-    # Optional quality hints may be shortened; the DB theme and diary facts stay intact.
-    while len(prompt) > MAX_IMAGE_PROMPT_LENGTH and corrections:
-        corrections.pop()
-        prompt = compose(corrections)
-
-    validate_weekly_comic_prompt(prompt)
-    return prompt
-
-
 def build_weekly_panel_prompt(analysis: WeeklyComicAnalysis, panel_number: int, theme_style: str) -> str:
     """Build one independently generated square panel under the shared model limit."""
     if not 1 <= panel_number <= 4 or len(analysis.panels) != 4:

@@ -37,6 +37,8 @@ from backend.app.services.weekly_comic_image import (
 from backend.app.services.weekly_comic_analyzer import (
     WeeklyComicAnalysisError,
     analyze_weekly_diaries,
+    generate_weekly_story_summary,
+    is_weekly_story_summary,
     select_weekly_diaries_by_emotion_rate,
 )
 from backend.app.schemas.weekly_comics import WeeklyComicAnalysis
@@ -144,7 +146,11 @@ def _weekly_source_signature(
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
-def _signed_comic(comic: WeeklyComic, image_url: str | None = None) -> dict:
+def _signed_comic(
+    comic: WeeklyComic,
+    image_url: str | None = None,
+    summary_override: str | None = None,
+) -> dict:
     if image_url is None and comic.img_url:
         try:
             image_url = create_signed_image_url(comic.img_url)
@@ -154,13 +160,55 @@ def _signed_comic(comic: WeeklyComic, image_url: str | None = None) -> dict:
         "id": comic.id,
         "user_id": comic.user_id,
         "title": comic.title,
-        "summary": comic.summary,
+        "summary": summary_override if summary_override is not None else comic.summary,
         "img_url": comic.img_url,
         "image_url": image_url,
         "visibility": comic.visibility,
         "start_date": comic.start_date,
         "end_date": comic.end_date,
     }
+
+
+def _story_overrides_for_comics(db: Session, comics: list[WeeklyComic]) -> dict[uuid.UUID, str]:
+    """Build display-only Korean stories for legacy rows whose summary contains image instructions."""
+    invalid = [comic for comic in comics if not is_weekly_story_summary(comic.summary)]
+    if not invalid:
+        return {}
+
+    comic_ids = [comic.id for comic in invalid]
+    rows = db.execute(
+        select(
+            WeeklyComicDiary.comic_id,
+            Diary.diary_date,
+            DiaryAnalysisResult.diary_id,
+            DiaryAnalysisResult.analyzed_data,
+        )
+        .join(Diary, Diary.id == WeeklyComicDiary.diary_id)
+        .join(DiaryAnalysisResult, DiaryAnalysisResult.diary_id == Diary.id)
+        .where(WeeklyComicDiary.comic_id.in_(comic_ids))
+        .order_by(WeeklyComicDiary.comic_id, Diary.diary_date.asc(), Diary.created_at.asc())
+    ).all()
+    entries_by_comic: dict[uuid.UUID, list[dict]] = {comic_id: [] for comic_id in comic_ids}
+    for comic_id, diary_date, diary_id, analyzed_data in rows:
+        summary = analyzed_data.get("ai_summaries") if isinstance(analyzed_data, dict) else None
+        summary = _usable_ai_summary(summary)
+        if summary:
+            entries_by_comic[comic_id].append({
+                "date": diary_date,
+                "diary_id": diary_id,
+                "ai_summary": summary,
+            })
+
+    return {
+        comic_id: generate_weekly_story_summary(entries) if entries else "이번 주 일기 내용을 불러오지 못했어요."
+        for comic_id, entries in entries_by_comic.items()
+    }
+
+
+def signed_comic_for_display(db: Session, comic: WeeklyComic, image_url: str | None = None) -> dict:
+    """Return the unchanged API shape, correcting legacy prompt-like summaries only in the response."""
+    override = _story_overrides_for_comics(db, [comic]).get(comic.id)
+    return _signed_comic(comic, image_url, override)
 
 
 def _log_panel_preflight_errors(job_id: uuid.UUID, errors: dict[int, str]) -> None:
@@ -779,11 +827,12 @@ def get_week_status(db: Session, user_id: uuid.UUID, reference_date: date) -> di
     if job_payload:
         # The status widget does not need the large, in-memory preview payload.
         job_payload["image_data_uri"] = None
+    story_override = _story_overrides_for_comics(db, [comic]).get(comic.id) if comic else None
     return {
         "start_date": start_date,
         "end_date": end_date,
         "diary_count": diary_count(db, user_id, start_date, end_date),
-        "comic": _signed_comic(comic) if comic else None,
+        "comic": _signed_comic(comic, summary_override=story_override) if comic else None,
         "job": job_payload,
     }
 
@@ -797,7 +846,11 @@ def list_my_comics(db: Session, user_id: uuid.UUID) -> list[dict]:
     except StorageError as error:
         logger.warning("주간 만화 목록 서명 URL 발급 실패: %s", type(error).__name__)
         signed = {}
-    return [_signed_comic(comic, signed.get(comic.img_url)) for comic in comics]
+    story_overrides = _story_overrides_for_comics(db, comics)
+    return [
+        _signed_comic(comic, signed.get(comic.img_url), story_overrides.get(comic.id))
+        for comic in comics
+    ]
 
 
 def get_my_comic(db: Session, user_id: uuid.UUID, comic_id: uuid.UUID) -> WeeklyComic:
@@ -812,7 +865,7 @@ def has_active_job(db: Session, user_id: uuid.UUID, start_date: date) -> bool:
     return bool(job and job["status"] in ("queued", "processing"))
 
 
-def get_friend_comics(db: Session, me_id: uuid.UUID, friend_id: uuid.UUID) -> list[dict]:
+def _assert_friend_access(db: Session, me_id: uuid.UUID, friend_id: uuid.UUID) -> None:
     is_friend = db.scalar(
         select(Friendship.id).where(
             Friendship.status == "accepted",
@@ -822,6 +875,10 @@ def get_friend_comics(db: Session, me_id: uuid.UUID, friend_id: uuid.UUID) -> li
     )
     if me_id == friend_id or is_friend is None:
         raise AppError("FRIEND_NOT_FOUND", "친구를 찾을 수 없습니다.", 404)
+
+
+def get_friend_comics(db: Session, me_id: uuid.UUID, friend_id: uuid.UUID) -> list[dict]:
+    _assert_friend_access(db, me_id, friend_id)
     comics = db.scalars(
         select(WeeklyComic)
         .where(WeeklyComic.user_id == friend_id, WeeklyComic.visibility.is_(True))
@@ -832,11 +889,15 @@ def get_friend_comics(db: Session, me_id: uuid.UUID, friend_id: uuid.UUID) -> li
     except StorageError as error:
         logger.warning("친구 주간 만화 서명 URL 발급 실패: %s", type(error).__name__)
         signed = {}
-    return [_signed_comic(comic, signed.get(comic.img_url)) for comic in comics]
+    story_overrides = _story_overrides_for_comics(db, comics)
+    return [
+        _signed_comic(comic, signed.get(comic.img_url), story_overrides.get(comic.id))
+        for comic in comics
+    ]
 
 
 def get_friend_comic(db: Session, me_id: uuid.UUID, friend_id: uuid.UUID, comic_id: uuid.UUID) -> WeeklyComic:
-    get_friend_comics(db, me_id, friend_id)
+    _assert_friend_access(db, me_id, friend_id)
     comic = db.scalar(
         select(WeeklyComic).where(
             WeeklyComic.id == comic_id,
@@ -1463,7 +1524,7 @@ def save_completed_job(db: Session, user_id: uuid.UUID, job_id: uuid.UUID) -> di
     """사용자가 저장을 눌렀을 때만 Storage 업로드와 기존 DB 저장을 수행한다."""
     job = get_my_job(db, user_id, job_id)
     if job.get("saved_comic_id"):
-        return _signed_comic(get_my_comic(db, user_id, job["saved_comic_id"]))
+        return signed_comic_for_display(db, get_my_comic(db, user_id, job["saved_comic_id"]))
     if job.get("status") != "completed":
         raise AppError("WEEKLY_COMIC_NOT_READY", "만화 생성이 끝난 뒤 저장할 수 있습니다.", 409)
 

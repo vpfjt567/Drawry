@@ -1,4 +1,5 @@
 import base64
+import uuid
 from datetime import date, timedelta
 from io import BytesIO
 from types import SimpleNamespace
@@ -11,13 +12,12 @@ from backend.app.core.errors import AppError
 from backend.app.schemas.weekly_comics import (
     WeeklyComicAnalysis,
     WeeklyComicAnalysisPanel,
-    WeeklyComicQualityReview,
 )
 from backend.app.services import weekly_comic_analyzer
 from backend.app.services.weekly_comic_analyzer import WeeklyComicAnalysisError
 from backend.app.services import theme_image_generator, weekly_comic_quality
 from backend.app.services.weekly_comic_prompt import (
-    build_weekly_comic_prompt,
+    build_weekly_panel_prompt,
     validate_weekly_comic_prompt,
 )
 from backend.app.services.weekly_comic_service import (
@@ -69,21 +69,6 @@ def test_future_week_is_rejected() -> None:
     assert error.value.code == "WEEKLY_COMIC_FUTURE_WEEK"
 
 
-def test_prompt_contains_four_panel_layout_theme_and_no_text_rules() -> None:
-    prompt = build_weekly_comic_prompt(_analysis(), "Watercolor", "Soft watercolor illustration")
-    assert "10:7" in prompt
-    assert "four equal 2x2 panels" in prompt
-    assert "1TL" in prompt
-    assert "4BR" in prompt
-    assert "never render dates, text, numbers, bubbles" in prompt
-    assert "Show only the diary's documented park visit" in prompt
-    assert "공원에 다녀왔어요." not in prompt
-    assert "One DB theme across all panels" in prompt
-    assert prompt.count("Soft watercolor illustration") == 1
-    assert "mood=" not in prompt and "characters=" not in prompt and "location=" not in prompt
-    assert len(prompt) <= 2048
-
-
 @pytest.mark.parametrize(
     ("gender", "expected_phrase"),
     [
@@ -104,35 +89,26 @@ def test_database_gender_is_consistent_or_neutral_in_all_panels(
           "ai_summary": "Ate breakfast.", "emotion": "Calm", "emotion_rate": 3}],
         profile,
     )
-    prompt = build_weekly_comic_prompt(result, "Watercolor", "Soft watercolor")
-
     assert expected_phrase in result.protagonist_description
     assert "in every panel" in result.protagonist_description
-    assert prompt.count("One DB theme across all panels") == 1
 
 
-@pytest.mark.parametrize("length", [2047, 2048])
-def test_weekly_prompt_length_boundary_accepts_up_to_2048(length: int) -> None:
-    assert validate_weekly_comic_prompt("a" * length) == length
+def test_panel_prompt_contains_only_selected_scene_and_applies_shared_theme() -> None:
+    analysis = _analysis()
+    prompt = build_weekly_panel_prompt(analysis, 1, "Soft watercolor illustration")
+
+    assert "Square single comic panel" in prompt
+    assert "Show only the diary's documented park visit" in prompt
+    assert "Soft watercolor illustration" in prompt
+    assert "No text, letters, numbers, dates" in prompt
+    assert "공원에 다녀왔어요." not in prompt
+    assert len(prompt) <= 2048
 
 
-def test_weekly_prompt_length_boundary_rejects_2049() -> None:
+def test_panel_prompt_rejects_theme_that_exceeds_model_limit() -> None:
+    style = "Soft watercolor " * 200
     with pytest.raises(ValueError, match="2,048"):
-        validate_weekly_comic_prompt("a" * 2049)
-
-
-def test_long_theme_style_is_not_modified_and_over_limit_prompt_is_rejected() -> None:
-    style = "Crayon paper texture; " + "soft decorative flourishes " * 200
-    with pytest.raises(ValueError, match="2,048"):
-        build_weekly_comic_prompt(_analysis(), "Crayon", style)
-
-
-def test_database_theme_style_is_inserted_verbatim_once() -> None:
-    style = "  Crayon paper texture; soft colored strokes.  "
-    prompt = build_weekly_comic_prompt(_analysis(), "", style)
-
-    assert prompt.count(style) == 1
-    assert "One DB theme across all panels" in prompt
+        build_weekly_panel_prompt(_analysis(), 1, style)
 
 
 def test_invalid_prompt_is_blocked_before_image_api(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -163,56 +139,6 @@ def test_weekly_preflight_sends_valid_prompt_to_generator(monkeypatch: pytest.Mo
     assert len(captured[0]) == 2000
 
 
-def test_weekly_translation_preserves_korean_people_names_and_nicknames(monkeypatch: pytest.MonkeyPatch) -> None:
-    parsed_results = iter([
-        weekly_comic_analyzer._EnglishWeeklySources(entries=[
-            weekly_comic_analyzer._EnglishDiarySummary(
-                date="2026-12-01",
-                summary="Had fun with 형승이.",
-                emotion="Joy",
-                keywords=["형승"],
-                emotion_rate=4,
-            )
-        ]),
-        weekly_comic_analyzer._TranslationFidelity(
-            facts_preserved=True,
-            names_and_relationships_preserved=True,
-            non_name_text_is_english=True,
-            negation_and_time_preserved=True,
-            emotions_and_keywords_preserved=True,
-            unsupported_facts=False,
-        ),
-    ])
-    captured_instructions = []
-
-    def fake_parse(**kwargs):
-        captured_instructions.append(kwargs["instructions"])
-        return SimpleNamespace(output_parsed=next(parsed_results))
-
-    monkeypatch.setattr(weekly_comic_analyzer, "gpt_num_tokens", lambda *_args: 1)
-    monkeypatch.setattr(
-        weekly_comic_analyzer,
-        "client",
-        SimpleNamespace(responses=SimpleNamespace(parse=fake_parse)),
-    )
-    result = weekly_comic_analyzer.translate_weekly_sources([{
-        "date": date(2026, 12, 1),
-        "ai_summary": "형승이랑 재미있게 놀았다.",
-        "diary_text": "형승이랑 아이스크림을 먹었다.",
-        "diary_id": "diary-1",
-        "emotion": "기쁨",
-        "keywords": ["형승"],
-        "emotion_rate": 4,
-    }])
-
-    assert result[0]["ai_summary"] == "Had fun with 형승이."
-    assert result[0]["keywords"] == ["형승"]
-    assert result[0]["diary_text"] == "형승이랑 아이스크림을 먹었다."
-    assert result[0]["diary_id"] == "diary-1"
-    assert "do not translate or romanize" in captured_instructions[0]
-    assert "may remain in their original Korean spelling" in captured_instructions[1]
-
-
 def test_sparse_week_expands_one_diary_to_four_panels_without_new_events(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(weekly_comic_analyzer.settings, "use_mock_llm", True)
     start = date(2026, 11, 30)
@@ -226,14 +152,11 @@ def test_sparse_week_expands_one_diary_to_four_panels_without_new_events(monkeyp
     }]
 
     result = weekly_comic_analyzer.analyze_weekly_diaries(rows)
-    prompt = build_weekly_comic_prompt(result, "Watercolor", "Soft watercolor")
-
     assert len(result.panels) == 4
     assert [panel.panel_number for panel in result.panels] == [1, 2, 3, 4]
     assert [panel.event_date for panel in result.panels] == [start] * 4
-    assert prompt.count("Ate ice cream with Hyungsung") == 4
-    assert "Went to a party" not in prompt
-    assert "party" not in prompt.lower()
+    assert all("Ate ice cream with Hyungsung" in panel.action for panel in result.panels)
+    assert all("party" not in panel.action.lower() for panel in result.panels)
     assert all(panel.emotion == "Joy" and panel.emotion_intensity == 3 for panel in result.panels)
     assert all(panel.keywords == ["ice cream", "Hyungsung"] for panel in result.panels)
 
@@ -329,6 +252,71 @@ def test_scene_json_is_grounded_to_source_analysis() -> None:
     assert all(panel.action == "새로운 사건" for panel in grounded.panels)
     assert "새로운 사건" not in grounded.summary
     assert "gender-neutral" in grounded.protagonist_description.lower()
+
+
+def test_layout_instruction_is_not_accepted_as_user_facing_story() -> None:
+    assert not weekly_comic_analyzer.is_weekly_story_summary(
+        "A landscape 10:7 comic page with four equal panels arranged in a 2×2 grid."
+    )
+    assert not weekly_comic_analyzer.is_weekly_story_summary(
+        "가로형 10:7 비율의 2×2 패널 만화 페이지를 생성하세요."
+    )
+    assert weekly_comic_analyzer.is_weekly_story_summary(
+        "이번 주에는 친구와 아이스크림을 먹고 즐거운 시간을 보냈어요."
+    )
+
+
+def test_invalid_model_summary_is_rebuilt_from_diary_summaries(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(weekly_comic_analyzer.settings, "use_mock_llm", True)
+    sources = [{
+        "diary_summaries": [{
+            "date": f"2026-12-0{index}",
+            "diary_id": f"diary-{index}",
+            "summary": "친구와 아이스크림을 먹고 즐거운 시간을 보냈어요.",
+            "diary_text": "친구와 아이스크림을 먹었다.",
+            "emotion": "기쁨",
+            "emotion_rate": 6,
+            "keywords": [],
+        }],
+    } for index in range(1, 5)]
+    bad_summary = WeeklyComicAnalysis.model_validate({
+        **_analysis().model_dump(),
+        "summary": "A landscape 10:7 comic page with four equal panels arranged in a 2×2 grid.",
+    })
+
+    grounded = weekly_comic_analyzer._validate_and_ground_analysis(bad_summary, sources)
+
+    assert "A landscape" not in grounded.summary
+    assert "친구와 아이스크림을 먹고 즐거운 시간을 보냈어요" in grounded.summary
+
+
+def test_legacy_prompt_like_story_is_rebuilt_without_writing_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(weekly_comic_analyzer.settings, "use_mock_llm", True)
+    monkeypatch.setattr(weekly_comic_service, "create_signed_image_url", lambda _path: "https://example.test/image")
+    comic_id = uuid.uuid4()
+    comic = SimpleNamespace(
+        id=comic_id,
+        user_id=uuid.uuid4(),
+        title="기존 한주만화",
+        summary="A landscape 10:7 comic page with four equal panels arranged in a 2×2 grid.",
+        img_url="weekly_comics/old.png",
+        image_url=None,
+        visibility=True,
+        start_date=date(2026, 12, 1),
+        end_date=date(2026, 12, 7),
+    )
+    database_rows = [(
+        comic_id,
+        date(2026, 12, 2),
+        uuid.uuid4(),
+        {"ai_summaries": "친구와 아이스크림을 먹고 즐거운 시간을 보냈어요."},
+    )]
+    fake_db = SimpleNamespace(execute=lambda _statement: SimpleNamespace(all=lambda: database_rows))
+
+    payload = weekly_comic_service.signed_comic_for_display(fake_db, comic)
+
+    assert "친구와 아이스크림을 먹고 즐거운 시간을 보냈어요" in payload["summary"]
+    assert comic.summary.startswith("A landscape")
 
 
 @pytest.mark.parametrize(
@@ -575,51 +563,6 @@ def test_fact_verdict_requires_exact_quotes_from_summary_and_original(monkeypatc
     assert verdict.verdict == "PASS"
 
 
-def test_quality_gate_requires_all_mandatory_checks_and_score() -> None:
-    review = WeeklyComicQualityReview(
-        ratio_10_7=True,
-        exactly_four_panels=True,
-        layout_2x2=True,
-        equal_panel_sizes=True,
-        clear_panel_borders=True,
-        theme_consistent=True,
-        protagonist_consistent=True,
-        emotion_and_keywords_match=True,
-        visible_text_or_dates=False,
-        speech_bubbles=False,
-        unsupported_elements=False,
-        score=70,
-    )
-    assert review.passed
-    assert not review.model_copy(update={"score": 69}).passed
-    assert not review.model_copy(update={"unsupported_elements": True}).passed
-
-
-def test_quality_gate_keeps_material_style_identity_and_story_checks() -> None:
-    review = WeeklyComicQualityReview(
-        ratio_10_7=True,
-        exactly_four_panels=True,
-        layout_2x2=True,
-        equal_panel_sizes=True,
-        clear_panel_borders=True,
-        theme_consistent=True,
-        protagonist_consistent=True,
-        emotion_and_keywords_match=True,
-        visible_text_or_dates=False,
-        speech_bubbles=False,
-        unsupported_elements=False,
-        score=70,
-    )
-
-    # Minor variations are instructed to be reported as consistent by the auditor.
-    assert review.passed
-    assert not review.model_copy(update={"theme_consistent": False}).passed
-    assert not review.model_copy(update={"protagonist_consistent": False}).passed
-    assert not review.model_copy(update={"emotion_and_keywords_match": False}).passed
-    assert not review.model_copy(update={"unsupported_elements": True, "score": 100}).passed
-    assert not review.model_copy(update={"equal_panel_sizes": False, "score": 100}).passed
-
-
 def test_image_api_retries_transient_error_and_counts_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     output = BytesIO()
     Image.new("RGB", (20, 14), "white").save(output, format="PNG")
@@ -668,46 +611,3 @@ def test_image_api_reports_retry_count_when_all_attempts_fail(monkeypatch: pytes
         theme_image_generator.generate_image_with_retries("prompt")
 
     assert error.value.api_retries == 2
-
-
-def test_quality_review_sends_image_and_expected_json(monkeypatch: pytest.MonkeyPatch) -> None:
-    review = WeeklyComicQualityReview(
-        ratio_10_7=True,
-        exactly_four_panels=True,
-        layout_2x2=True,
-        equal_panel_sizes=True,
-        clear_panel_borders=True,
-        theme_consistent=True,
-        protagonist_consistent=True,
-        emotion_and_keywords_match=True,
-        visible_text_or_dates=False,
-        speech_bubbles=False,
-        unsupported_elements=False,
-        score=88,
-    )
-    captured = {}
-
-    def fake_parse(**kwargs):
-        captured.update(kwargs)
-        return SimpleNamespace(output_parsed=review)
-
-    monkeypatch.setattr(
-        weekly_comic_quality,
-        "client",
-        SimpleNamespace(responses=SimpleNamespace(parse=fake_parse)),
-    )
-
-    result = weekly_comic_quality.review_weekly_comic_image(
-        "data:image/jpeg;base64,ZmFrZQ==",
-        _analysis(),
-        "expected prompt",
-    )
-
-    assert result.passed
-    content = captured["input"][0]["content"]
-    assert any(item["type"] == "input_image" for item in content)
-    assert "expected prompt" in content[0]["text"]
-    assert "Allow ordinary background details" in captured["instructions"]
-    assert "only if an unsupported event or person becomes central" in captured["instructions"]
-    assert "do not require every keyword" in captured["instructions"]
-    assert "keep that gender presentation stable across all panels" in captured["instructions"]

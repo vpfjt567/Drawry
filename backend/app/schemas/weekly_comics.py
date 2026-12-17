@@ -25,39 +25,6 @@ class WeeklyComicAnalysis(BaseModel):
     protagonist_description: str = Field(min_length=1, max_length=160)
 
 
-class WeeklyComicQualityReview(BaseModel):
-    ratio_10_7: bool
-    exactly_four_panels: bool
-    layout_2x2: bool
-    equal_panel_sizes: bool
-    clear_panel_borders: bool
-    theme_consistent: bool
-    protagonist_consistent: bool
-    emotion_and_keywords_match: bool
-    visible_text_or_dates: bool
-    speech_bubbles: bool
-    unsupported_elements: bool
-    score: int = Field(ge=0, le=100)
-    issues: list[str] = Field(default_factory=list, max_length=8)
-
-    @property
-    def passed(self) -> bool:
-        return (
-            self.ratio_10_7
-            and self.exactly_four_panels
-            and self.layout_2x2
-            and self.equal_panel_sizes
-            and self.clear_panel_borders
-            and self.theme_consistent
-            and self.protagonist_consistent
-            and self.emotion_and_keywords_match
-            and not self.visible_text_or_dates
-            and not self.speech_bubbles
-            and not self.unsupported_elements
-            and self.score >= 70
-        )
-
-
 class WeeklyComicPanelReview(BaseModel):
     core_event_matches: bool
     unsupported_major_event: bool
