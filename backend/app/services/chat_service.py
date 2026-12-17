@@ -28,6 +28,15 @@ from backend.app.services.diary_search_service import (
 CONTEXT_MESSAGE_LIMIT = 30
 HISTORY_MESSAGE_LIMIT = 100
 KST = ZoneInfo("Asia/Seoul")
+_BOLD_DATE_PATTERN = re.compile(
+    r"\*\*(\d{4}년\s*\d{1,2}월\s*\d{1,2}일|\d{1,2}월\s*\d{1,2}일|\d{4}-\d{2}-\d{2})\*\*"
+)
+_PLAIN_DATE_PATTERN = re.compile(
+    r"(?<![\w*])(\d{4}년\s*\d{1,2}월\s*\d{1,2}일|\d{1,2}월\s*\d{1,2}일|\d{4}-\d{2}-\d{2})(?![\w*])"
+)
+_DRAFT_DATE_HEADER_PATTERN = re.compile(
+    r"(?m)^(\s*---+\s*\n)(?:\*\*)?(\d{4}년\s*\d{1,2}월\s*\d{1,2}일|\d{4}-\d{2}-\d{2})(?:\*\*)?[ \t]*(?=\r?\n)"
+)
 DIARY_OFFER_PATTERN = re.compile(
     r"(?:일기|기록).{0,24}(?:작성|쓰|써|적|남기|남겨).{0,24}(?:할래|해볼|해보|까요|볼까|볼래|원해|어때)"
     r"|(?:써|적어|남겨).{0,16}(?:볼까|볼래|볼까요|보는 건 어때|보는 게 어때)"
@@ -102,7 +111,12 @@ def _has_diary_draft(reply: str) -> bool:
         r"(?m)^\s*(?:\*\*|__)?\s*\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*(?:\*\*|__)?\s*$",
         "",
         match.group(1),
-    ).strip()
+    )
+    title_match = re.search(r"(?m)^\s*제목\s*[:：]\s*(.*?)\s*$", draft_content)
+    content_match = re.search(r"(?m)^\s*내용\s*[:：]\s*", draft_content)
+    if not title_match or not title_match.group(1) or not content_match:
+        return False
+    draft_content = draft_content[content_match.end():].strip()
     sentence_count = len(re.findall(r"[.!?。！？]", draft_content))
     return (
         len(draft_content) >= MIN_DIARY_DRAFT_CHARS
@@ -166,6 +180,39 @@ def _single_referenced_diary(reply: str, records: list[dict]) -> dict | None:
 
     unique_records = {record["diary_id"]: record for record in referenced}
     return next(iter(unique_records.values())) if len(unique_records) == 1 else None
+
+
+def _normalize_chat_date_format(reply: str) -> str:
+    """Keep ordinary dates plain while preserving the bold date heading on diary drafts."""
+    def normalize_date(value: str) -> str:
+        iso_date = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", value)
+        if iso_date:
+            value = f"{int(iso_date.group(2))}월 {int(iso_date.group(3))}일"
+        else:
+            korean_date = re.fullmatch(r"\d{4}년\s*(\d{1,2}월\s*\d{1,2}일)", value)
+            if korean_date:
+                value = korean_date.group(1)
+        return value
+
+    draft_header = None
+
+    def preserve_draft_header(match: re.Match[str]) -> str:
+        nonlocal draft_header
+        value = match.group(2)
+        iso_date = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", value)
+        if iso_date:
+            value = f"{iso_date.group(1)}년 {int(iso_date.group(2))}월 {int(iso_date.group(3))}일"
+        else:
+            korean_date = re.fullmatch(r"(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일", value)
+            if korean_date:
+                value = f"{korean_date.group(1)}년 {int(korean_date.group(2))}월 {int(korean_date.group(3))}일"
+        draft_header = f"{match.group(1)}**{value}**"
+        return "\x00DRAFT_DATE_HEADER\x00"
+
+    reply = _DRAFT_DATE_HEADER_PATTERN.sub(preserve_draft_header, reply, count=1)
+    reply = _BOLD_DATE_PATTERN.sub(lambda match: normalize_date(match.group(1)), reply)
+    reply = _PLAIN_DATE_PATTERN.sub(lambda match: normalize_date(match.group(1)), reply)
+    return reply.replace("\x00DRAFT_DATE_HEADER\x00", draft_header or "")
 
 
 def create_chat_response(
@@ -321,7 +368,8 @@ def create_chat_response(
         "일기의 내용이 되려면 구체적으로 무슨 일이 있었는지, 그중 기억에 남는 장면이나 이유, 사용자가 직접 말한 생각·감정이 드러나야 합니다. "
         "이 중 빠진 정보가 있으면 한 번에 한 가지를 묻는 후속 질문으로 대화를 이어가고, 답을 들은 뒤 필요한 정보가 모였는지 다시 판단하세요. 감정이나 사건을 추측해 채우지 마세요. "
         "충분한 정보가 모인 초안은 최소 3문장, 100자 이상으로 작성하세요. 단, 분량을 채우려고 사실을 지어내지 마세요. "
-        "초안은 반드시 다음 형식으로 작성하세요: 구분선(---) 한 줄, 다음 줄에 **YYYY년 M월 D일**, 그 아래 일기 본문, 마지막에 구분선(---) 한 줄. "
+        "일기 검색 결과의 날짜를 답할 때는 '12월 17일에는 산책을 다녀왔네.'처럼 연도 없이 월·일을 문장 첫머리에 두고, 날짜 뒤에 기록된 사건을 자연스럽게 이어 설명하세요. 날짜를 굵게 표시하거나 별표로 감싸지 마세요. "
+        "일기 초안은 반드시 다음 형식으로 작성하세요: 구분선(---) 한 줄, 다음 줄에 **YYYY년 M월 D일**, 다음 줄에 '제목: 짧은 제목', 다음 줄에 '내용: 일기 본문' 형식으로 내용 라벨과 본문을 같은 줄에서 바로 이어 쓰고, 마지막에 구분선(---) 한 줄. 제목은 핵심 장면을 담아 30자 이내로 쓰고, 내용은 3문장 이상 100자 이상으로 작성하세요. "
         "구체적인 내용이 부족하거나 사실을 지어내야만 초안을 쓸 수 있다면 작성 제안이나 초안을 만들지 말고, 경험을 더 알 수 있는 질문을 이어가세요. "
         "그 날짜에 이미 일기가 있으면 중복 작성을 권하지 마세요. 날짜를 판단할 수 없거나 가정·창작·일반적인 이야기는 일기 작성을 권하지 마세요. "
         "사용자가 작성하겠다고 해도 실제 페이지 이동이나 저장을 했다고 말하지 말고, 작성할지 묻는 데 그치세요. "
@@ -462,6 +510,7 @@ def create_chat_response(
                 diary_id=selected_diary["diary_id"],
             )
         )
+    reply = _normalize_chat_date_format(reply)
     db.add(ChatMessage(
         conversation_id=conversation.id,
         sequence=next_sequence + 1,
