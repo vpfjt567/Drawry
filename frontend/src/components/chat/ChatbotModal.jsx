@@ -6,13 +6,33 @@ import { ArrowUpIcon, CloseIcon } from '../icons.jsx';
 
 function extractDiaryDraft(reply) {
   const draftBlock = reply.match(/(?:^|\n)\s*---+\s*\n([\s\S]*?)\n\s*---+\s*(?:\n|$)/);
-  if (!draftBlock) return '';
+  if (!draftBlock) return { title: '', content: '' };
 
-  return draftBlock[1]
+  const lines = draftBlock[1]
     .split('\n')
     .filter((line) => !/^\s*(?:\*\*|__)?\s*\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*(?:\*\*|__)?\s*$/.test(line))
-    .join('\n')
-    .trim();
+  const titleIndex = lines.findIndex((line) => /^\s*제목\s*[:：]/.test(line));
+  const contentIndex = lines.findIndex((line) => /^\s*내용\s*[:：]/.test(line));
+  if (titleIndex >= 0 && contentIndex > titleIndex) {
+    const title = lines[titleIndex].replace(/^\s*제목\s*[:：]\s*/, '').trim();
+    const firstContentLine = lines[contentIndex].replace(/^\s*내용\s*[:：]\s*/, '');
+    const content = [firstContentLine, ...lines.slice(contentIndex + 1)].join('\n').trim();
+    return { title, content };
+  }
+
+  return { title: '', content: lines.join('\n').trim() };
+}
+
+function formatChatReply(reply) {
+  const draftBlockPattern = /(^|\n)\s*---+\s*\n([\s\S]*?)\n\s*---+\s*(?=\n|$)/;
+  return reply.replace(draftBlockPattern, (_match, prefix, draftContent) => {
+    const visibleDraft = draftContent
+      .split('\n')
+      .filter((line) => !/^\s*(?:\*\*|__)?\s*\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*(?:\*\*|__)?\s*$/.test(line))
+      .join('\n')
+      .trim();
+    return `${prefix}${visibleDraft}`;
+  }).trim();
 }
 
 const timeFormat = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' });
@@ -124,7 +144,10 @@ export default function ChatbotModal({ onClose }) {
       const targetDate = `?date=${encodeURIComponent(action.diary_date || todayKey())}`;
       const draftContent = extractDiaryDraft(reply);
       navigate(`/diary/new${targetDate}`, {
-        state: draftContent ? { draftContent } : undefined,
+        state: draftContent.content ? {
+          draftTitle: draftContent.title,
+          draftContent: draftContent.content,
+        } : undefined,
       });
     }
   }
@@ -185,6 +208,9 @@ export default function ChatbotModal({ onClose }) {
                 const dateKey = message.createdAt ? toDateKey(new Date(message.createdAt)) : null;
                 const prev = messages[index - 1];
                 const prevDateKey = prev?.createdAt ? toDateKey(new Date(prev.createdAt)) : null;
+                const visibleContent = message.role === 'assistant'
+                  ? formatChatReply(message.content)
+                  : message.content;
                 return (
                   <Fragment key={message.id}>
                     {dateKey && dateKey !== prevDateKey && <p className="message-date">{formatChatDate(dateKey)}</p>}
@@ -192,7 +218,7 @@ export default function ChatbotModal({ onClose }) {
                       {message.role === 'assistant' && <div className="message-avatar"><img src="/img/drawy.png" alt="" /></div>}
                       <div className="message-content">
                         <div className="message-line">
-                          <div className="message-bubble">{message.content}</div>
+                          <div className="message-bubble">{visibleContent}</div>
                           {message.createdAt && (
                             <time className="message-time" dateTime={message.createdAt}>
                               {formatChatTime(message.createdAt)}
