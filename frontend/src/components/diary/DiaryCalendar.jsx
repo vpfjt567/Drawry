@@ -18,7 +18,7 @@ import {
 } from '../../utils/date.js';
 import { useAlert } from '../AlertDialog.jsx';
 import EmotionStatsBar from './EmotionStatsBar.jsx';
-import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, PlusIcon } from '../icons.jsx';
+import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, PencilIcon, PlusIcon, TextLinesIcon } from '../icons.jsx';
 import FadeImage from '../FadeImage.jsx';
 
 /**
@@ -229,8 +229,9 @@ function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
     diary?.status === 'draft' ? `임시 저장된 일기: ${diary.title || '제목 없음'}, 이어 쓰기` : diary ? `일기: ${diary.title || '제목 없음'}, 자세히 보기` : future ? '아직 쓸 수 없는 날' : '일기 없음, 일기 쓰기'
   }`;
 
-  let boxClass = 'border border-dashed border-dash hover:border-ink-soft'; // 지난날(일기 없음)
-  if (diary) boxClass = 'bg-slide overflow-hidden';
+  const isDraft = diary?.status === 'draft';
+  let boxClass = 'border border-dashed border-dash hover:border-ink-soft'; // 지난날(일기 없음), 임시저장
+  if (diary && !isDraft) boxClass = 'bg-slide overflow-hidden';
   else if (isToday) boxClass = 'border-2 border-dashed border-brown';
   else if (future) boxClass = 'border border-dashed border-dash/70 cursor-not-allowed';
 
@@ -246,9 +247,11 @@ function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
           selected ? 'ring-2 ring-brown ring-offset-2 ring-offset-card' : ''
         }`}
       >
-        {diary?.imageUrl && <FadeImage src={diary.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />}
-        {/* 그림이 없는 일기는 썸네일 대신 점(내 달력)·그림 아이콘(친구 달력)으로 표시 */}
-        {diary && !diary.imageUrl && !readOnly && <span className="h-1.5 w-1.5 rounded-full bg-ink" aria-hidden="true" />}
+        {diary && !isDraft && diary.imageUrl && <FadeImage src={diary.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />}
+        {/* 내 달력: 임시저장은 점선 칸에 연한 연필, 그림 없이 글로만 쓴 일기는 베이지 칸에 글 줄 3개 */}
+        {isDraft && !readOnly && <PencilIcon className="h-4 w-4 text-ink-soft opacity-75" strokeWidth={1.6} />}
+        {diary && !isDraft && !diary.imageUrl && !readOnly && <TextLinesIcon className="h-5 w-5 text-ink" strokeWidth={1.8} />}
+        {/* 친구 달력: 그림이 없는 일기는 그림 아이콘 */}
         {diary && !diary.imageUrl && readOnly && <ImageIcon className="h-5 w-5 text-ink-soft" strokeWidth={1.6} />}
         {!diary && isToday && <PlusIcon className="h-4 w-4 text-ink" strokeWidth={2.2} />}
         {!diary && !isToday && !future && (

@@ -45,6 +45,15 @@ export const PencilIcon = (props) => (
   </Icon>
 );
 
+/** 글 줄 3개 (그림 없이 글로만 쓴 일기) */
+export const TextLinesIcon = (props) => (
+  <Icon {...props}>
+    <path d="M5 7h14" />
+    <path d="M5 12h10" />
+    <path d="M5 17h12" />
+  </Icon>
+);
+
 export const ChevronLeftIcon = (props) => (
   <Icon {...props}>
     <path d="m15 18-6-6 6-6" />

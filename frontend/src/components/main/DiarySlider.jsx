@@ -12,12 +12,15 @@ import FadeImage from '../FadeImage.jsx';
  * - 달력에서 일기 있는 날을 누르면 → 그 일기 상세 화면으로 이동 (슬라이드는 그대로)
  * - 슬라이드의 일기를 누르면 → 그 일기 상세 화면으로 이동
  * - 선택한 날짜에 일기가 없으면 빈 화면을 보여 주고, 좌우 버튼은 앞뒤로 가장 가까운 일기로 이동
+ * - 그림 없이 글로만 쓴 일기: 베이지 바탕 가운데에 제목 + 짧은 선 + 본문 2줄
  */
 export default function DiarySlider({ onWrite, className = '' }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { diaries, selectedDiaryId, selectedDate } = useSelector((state) => state.diary);
   const completedDiaries = diaries.filter((diary) => diary.status !== 'draft');
+  // 고른 날짜에 임시저장만 있으면 빈 화면 문구를 바꾼다 (버튼을 누르면 이어쓰기 확인 창이 뜬다)
+  const hasDraft = diaries.some((diary) => diary.status === 'draft' && diary.date === selectedDate);
 
   const index = completedDiaries.findIndex((diary) => diary.id === selectedDiaryId);
   const prevDiary = index >= 0 ? completedDiaries[index - 1] : completedDiaries.findLast((diary) => diary.date < selectedDate);
@@ -53,10 +56,15 @@ export default function DiarySlider({ onWrite, className = '' }) {
                 draggable={false}
               />
             ) : (
-              // 그림이 아직 없는 일기 (백엔드에 그림 저장이 생기기 전까지)
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center">
-                <p className="font-serif text-[20px] text-ink">{diary.title || formatMonthDayWeekday(diary.date)}</p>
-                <p className="text-[15px] text-ink-soft">아직 그림이 없어요.</p>
+              // 글로만 쓴 일기 (날짜는 위 "나의 일기" 옆에 있으므로 넣지 않음. 좌우 여백은 화살표와 겹치지 않게)
+              <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-[72px] text-center lg:gap-4 lg:px-[104px]">
+                <p className="font-serif text-[24px] leading-[1.35] font-bold text-ink lg:text-[32px]">
+                  {diary.title || formatMonthDayWeekday(diary.date)}
+                </p>
+                <span className="h-px w-7 bg-ink-soft/40 lg:w-8" aria-hidden="true" />
+                <p className="line-clamp-2 text-[15px] leading-[1.7] text-ink-soft lg:text-[17px] lg:leading-[1.8]">
+                  {diary.content}
+                </p>
               </div>
             )}
           </figure>
@@ -65,7 +73,9 @@ export default function DiarySlider({ onWrite, className = '' }) {
       emptyContent={
         <div className="text-center">
           <p className="font-serif text-[20px] text-ink">{formatMonthDayWeekday(selectedDate)}</p>
-          <p className="mt-2 text-[15px] text-ink-soft">아직 이 날의 일기가 없어요.</p>
+          <p className="mt-2 text-[15px] text-ink-soft">
+            {hasDraft ? '쓰다 만 일기가 있어요. 이어서 써 보세요.' : '아직 이 날의 일기가 없어요.'}
+          </p>
           <button
             type="button"
             onClick={() => onWrite(selectedDate)}
