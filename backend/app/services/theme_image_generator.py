@@ -12,7 +12,7 @@ from backend.app.services.image_theme import MAX_IMAGE_PROMPT_LENGTH
 
 load_dotenv()
 
-IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
+IMAGE_MODEL = "@cf/black-forest-labs/flux-2-dev"
 
 
 class ThemeGenerationError(RuntimeError):
@@ -69,12 +69,23 @@ def _post_model(model: str, payload: dict, timeout: float) -> dict:
     account_id, api_token = _credentials()
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
     try:
-        response = requests.post(
-            url,
-            headers={"Authorization": f"Bearer {api_token}"},
-            json=payload,
-            timeout=timeout,
-        )
+        if model.startswith("@cf/black-forest-labs/flux-2-"):
+            # FLUX.2 Workers AI endpoints require multipart/form-data, including
+            # text-only generation. Passing each value through `files` makes
+            # requests set the multipart boundary in Content-Type automatically.
+            response = requests.post(
+                url,
+                headers={"Authorization": f"Bearer {api_token}"},
+                files=[(key, (None, str(value))) for key, value in payload.items()],
+                timeout=timeout,
+            )
+        else:
+            response = requests.post(
+                url,
+                headers={"Authorization": f"Bearer {api_token}"},
+                json=payload,
+                timeout=timeout,
+            )
         response.raise_for_status()
         result = response.json()
     except requests.Timeout as error:
@@ -139,7 +150,11 @@ def generate_image_with_retries(prompt: str, max_retries: int = 2) -> GeneratedI
     api_retries = 0
     for attempt in range(max_retries + 1):
         try:
-            payload = _post_model(IMAGE_MODEL, {"prompt": prompt, "steps": 4}, timeout=120.0)
+            payload = _post_model(
+                IMAGE_MODEL,
+                {"prompt": prompt, "width": 1024, "height": 1024},
+                timeout=120.0,
+            )
             result = payload.get("result")
             image = result.get("image") if isinstance(result, dict) else None
             if not isinstance(image, str) or not image:
@@ -165,7 +180,11 @@ def generate_image(prompt: str) -> str:
         raise ValueError("이미지 생성 프롬프트가 비어 있습니다.")
     if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
         raise ValueError(f"이미지 프롬프트는 {MAX_IMAGE_PROMPT_LENGTH}자를 넘을 수 없습니다.")
-    payload = _post_model(IMAGE_MODEL, {"prompt": prompt, "steps": 4}, timeout=120.0)
+    payload = _post_model(
+        IMAGE_MODEL,
+        {"prompt": prompt, "width": 1024, "height": 1024},
+        timeout=120.0,
+    )
     result = payload.get("result")
     image = result.get("image") if isinstance(result, dict) else None
     if not isinstance(image, str) or not image:
