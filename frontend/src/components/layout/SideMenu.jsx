@@ -22,6 +22,10 @@ const collapsedItemClass = 'group relative lg:h-11! lg:w-11! lg:justify-center l
 const tooltipClass =
   'lg:pointer-events-none lg:absolute lg:right-full lg:top-1/2 lg:mr-3 lg:-translate-y-1/2 lg:whitespace-nowrap lg:rounded-md lg:bg-ink lg:px-2.5 lg:py-1 lg:text-[13px] lg:font-normal lg:text-white lg:opacity-0 lg:shadow-md lg:transition-opacity lg:duration-0 lg:group-hover:opacity-100 lg:group-hover:duration-150 lg:group-focus-visible:opacity-100 lg:group-focus-visible:duration-150';
 
+// 펼친 메뉴 내용(닉네임·메뉴)의 폭을 처음부터 완성된 크기로 고정한다: 268px - 왼쪽 선 1px - 좌우 여백 34px × 2 = 199px
+// 메뉴 폭이 76 → 268px로 넓어지는 동안 글자가 접혔다 펴지지 않게 하려는 것. 넘치는 부분은 aside의 overflow-x-clip이 가린다.
+const openContentClass = 'lg:ml-[34px] lg:w-[199px] lg:transition-opacity lg:duration-200 lg:starting:opacity-0';
+
 /**
  * 오른쪽 메뉴 접힘 상태 (2026-12-17 회의: 항상 접힌 상태로 시작).
  * 접으면 화살표만 보이고, 화살표를 눌러 펼쳐야 닉네임·이메일·메뉴가 보인다. 펼침 상태는 기억하지 않는다.
@@ -66,17 +70,18 @@ export default function SideMenu() {
 
   return (
     <aside
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-side pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(59,42,32,0.06)] lg:static lg:z-auto lg:shrink-0 lg:border-l lg:border-t-0 lg:pb-0 lg:shadow-none lg:transition-[width] lg:duration-200 lg:ease-out ${
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-side pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(59,42,32,0.06)] lg:static lg:z-auto lg:shrink-0 lg:border-l lg:border-t-0 lg:pb-0 lg:shadow-none lg:overflow-x-clip lg:transition-[width] lg:duration-200 lg:ease-out ${
         collapsed ? 'lg:w-[76px]' : 'lg:w-[268px]'
       }`}
     >
       <nav
         id="side-menu"
         aria-label="사용자 메뉴"
-        className={`px-2 py-1.5 sm:px-8 lg:sticky lg:top-0 lg:py-0 lg:pt-4 ${collapsed ? 'lg:px-3' : 'lg:px-[34px]'}`}
+        className="px-2 py-1.5 sm:px-8 lg:sticky lg:top-0 lg:px-0 lg:py-0 lg:pt-4"
       >
-        {/* 접기/펼치기 버튼 (1024px 이상에서만) */}
-        <div className={`mb-[14px] hidden h-10 lg:flex ${collapsed ? 'justify-center' : 'justify-end'}`}>
+        {/* 접기/펼치기 버튼 (1024px 이상에서만). 접든 펼치든 오른쪽 끝에서 17px 자리에 고정한다 (접은 메뉴 76px의 가운데).
+            상태에 따라 정렬을 바꾸면 폭이 변하는 0.2초 동안 화살표가 튀었다가 돌아온다 */}
+        <div className="mb-[14px] hidden h-10 justify-end pr-[17px] lg:flex">
           <button
             type="button"
             onClick={toggleCollapsed}
@@ -84,9 +89,7 @@ export default function SideMenu() {
             aria-controls="side-menu"
             aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
             title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
-            className={`flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition hover:bg-slide hover:text-ink focus-visible:outline-2 focus-visible:outline-brown ${
-              collapsed ? '' : '-mr-2'
-            }`}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition hover:bg-slide hover:text-ink focus-visible:outline-2 focus-visible:outline-brown"
           >
             {collapsed ? (
               <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
@@ -100,7 +103,7 @@ export default function SideMenu() {
         {/* 1줄: "닉네임님"  2줄: 가입한 이메일
             닉네임이 길면 닉네임만 말줄임(…)으로 줄이고 "님"은 항상 보이게 한다.
             CSS로만 잘리므로 스크린리더는 전체 닉네임을 읽고, 마우스를 올리면 title로 전체가 보인다. */}
-        <div className={`mb-6 hidden border-b border-line px-2 pb-6 text-[18px] text-ink ${collapsed ? '' : 'lg:block'}`}>
+        <div className={`mb-6 hidden border-b border-line px-2 pb-6 text-[18px] text-ink ${collapsed ? '' : `lg:block ${openContentClass}`}`}>
           <p className="flex min-w-0 whitespace-nowrap">
             <span className="min-w-0 truncate font-bold" title={displayName}>
               {displayName}
@@ -115,7 +118,7 @@ export default function SideMenu() {
           )}
         </div>
         {/* 접었을 때(넓은 화면)는 메뉴 아이콘도 숨기고 화살표만 남긴다. 모바일·태블릿 하단 바에서는 그대로 보인다 */}
-        <ul className={`grid grid-cols-3 gap-1 lg:flex-col ${collapsed ? 'lg:hidden' : 'lg:flex lg:gap-5'}`}>
+        <ul className={`grid grid-cols-3 gap-1 lg:flex-col ${collapsed ? 'lg:hidden' : `lg:flex lg:gap-5 ${openContentClass}`}`}>
           <li>
             <button
               type="button"
