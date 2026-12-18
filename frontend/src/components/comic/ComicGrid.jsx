@@ -4,7 +4,7 @@ import ComicModal from './ComicModal.jsx';
 import FadeImage from '../FadeImage.jsx';
 
 /**
- * 한주 만화 모아 보기 (마이페이지 "주간 만화" 탭). 3열(모바일 2열), 최신 주가 처음.
+ * 한주 만화 모아 보기 (마이페이지 "한주 만화" 탭). 3열(모바일 2열), 최신 주가 처음.
  * 만화를 누르면 한주 만화 팝업이 열리고, 팝업 안에서 다른 주로 넘길 수 있다.
  */
 export default function ComicGrid({

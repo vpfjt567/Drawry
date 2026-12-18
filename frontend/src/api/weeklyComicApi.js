@@ -117,7 +117,7 @@ export async function deleteWeeklyComic(id) {
   window.dispatchEvent(new Event('drawry:weekly-comics-changed'));
 }
 
-/** 친구의 공개 주간 만화 목록 (최신 주가 처음). 친구가 아니면 404 FRIEND_NOT_FOUND */
+/** 친구의 공개 한주 만화 목록 (최신 주가 처음). 친구가 아니면 404 FRIEND_NOT_FOUND */
 export async function listFriendWeeklyComics(friendId) {
   const { data } = await client.get(`/friends/${friendId}/weekly-comics`);
   return data.items.map(fromApiComic);

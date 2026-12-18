@@ -142,7 +142,7 @@ export default function MainPage() {
           />
         </section>
 
-        {/* 친구 소식 (친구의 일기 + 주간 만화 완성 + 친구 수락) */}
+        {/* 친구 소식 (친구의 일기 + 한주 만화 완성 + 친구 수락) */}
         <section aria-labelledby="friend-title" className="flex flex-col">
           <div className="mb-5 flex h-12 items-center">
             <h2 id="friend-title" className={sectionTitle}>

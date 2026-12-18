@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { NavLink, useLocation, useMatch } from 'react-router-dom';
@@ -8,81 +9,105 @@ import { useAlert } from '../AlertDialog.jsx';
 import FriendAddModal from '../friend/FriendAddModal.jsx';
 import { OPEN_FRIEND_ADD_EVENT } from '../main/FriendNewsList.jsx';
 import RequestBadge from '../friend/RequestBadge.jsx';
-import { ChevronLeftIcon, ChevronRightIcon, LogoutIcon, UserIcon, UserPlusIcon } from '../icons.jsx';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LogoutIcon,
+  UserIcon,
+  UserPlusIcon,
+} from '../icons.jsx';
 
-// 모바일·태블릿(1024px 미만): 하단 고정 바의 탭(아이콘 위, 글자 아래) / 1024px 이상: 오른쪽 메뉴의 한 줄
+// 모바일·태블릿(1024px 미만): 하단 고정 바의 탭(아이콘 위, 글자 아래)
+// 1024px 이상: 오른쪽 메뉴의 한 줄
 const itemClass =
   'press flex w-full flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] text-ink transition hover:bg-slide/60 focus-visible:outline-2 focus-visible:outline-brown disabled:opacity-60 lg:w-auto lg:flex-row lg:gap-5 lg:py-2 lg:text-[17px]';
 
 // 1024px 이상에서 접은 상태: 아이콘만 가운데, 글자는 마우스를 올리면 왼쪽 말풍선으로
-// itemClass의 lg:w-auto·lg:py-2와 부딪히지 않도록 !(우선 적용)를 붙인다 → 항상 44×44 정사각형
-const collapsedItemClass = 'group relative lg:h-11! lg:w-11! lg:justify-center lg:px-0! lg:py-0!';
-// 말풍선은 마우스를 올릴 때만 0.15초 동안 나타나고, 그 밖에는 바로 숨는다(duration-0).
-// 펼친 상태에서 접는 순간 글자가 말풍선으로 바뀌며 서서히 사라지는 잔상이 보이지 않게 하려는 것.
+const collapsedItemClass =
+  'group relative lg:h-11! lg:w-11! lg:justify-center lg:px-0! lg:py-0!';
+
+// 말풍선은 마우스를 올릴 때만 0.15초 동안 나타남
 const tooltipClass =
   'lg:pointer-events-none lg:absolute lg:right-full lg:top-1/2 lg:mr-3 lg:-translate-y-1/2 lg:whitespace-nowrap lg:rounded-md lg:bg-ink lg:px-2.5 lg:py-1 lg:text-[13px] lg:font-normal lg:text-white lg:opacity-0 lg:shadow-md lg:transition-opacity lg:duration-0 lg:group-hover:opacity-100 lg:group-hover:duration-150 lg:group-focus-visible:opacity-100 lg:group-focus-visible:duration-150';
 
+// 펼친 메뉴 내용의 폭을 고정
+const openContentClass =
+  'lg:ml-[34px] lg:w-[199px] lg:transition-opacity lg:duration-200 lg:starting:opacity-0';
+
 /**
- * 오른쪽 메뉴 접힘 상태 (2026-12-17 회의: 항상 접힌 상태로 시작).
- * 접으면 화살표만 보이고, 화살표를 눌러 펼쳐야 닉네임·이메일·메뉴가 보인다. 펼침 상태는 기억하지 않는다.
+ * 오른쪽 메뉴 접힘 상태
+ * 항상 접힌 상태로 시작하며 펼침 상태는 기억하지 않는다.
  */
 function useCollapsed() {
   const [collapsed, setCollapsed] = useState(true);
+
   const toggle = () => setCollapsed((current) => !current);
+
   return [collapsed, toggle];
 }
 
 /**
- * 오른쪽 메뉴 (모바일·태블릿에서는 화면 아래 고정 바, 닉네임·이메일은 숨김)
- * 1024px 이상: 맨 위 버튼으로 접기/펼치기. 접으면 사이드바는 숨기고 화살표만 띄운다.
+ * 오른쪽 메뉴
+ * 모바일·태블릿에서는 화면 아래 고정 바
+ * 1024px 이상에서는 오른쪽 사이드바
  */
 export default function SideMenu() {
   const [collapsed, toggleCollapsed] = useCollapsed();
+
   const showAlert = useAlert();
   const displayName = useSelector(selectDisplayName);
   const email = useSelector(selectEmail);
+
   const onFriendPage = Boolean(useMatch('/friends/:friendId'));
+
   const [signingOut, setSigningOut] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
+
   const [requestCount, setRequestCount] = useReceivedRequestCount(friendOpen);
 
-  // 다른 화면(친구 소식의 "친구 추가하기" 등)에서 친구 추가 팝업을 열 수 있게
+  // 다른 화면에서도 친구 추가 팝업을 열 수 있도록 이벤트 등록
   useEffect(() => {
     const open = () => setFriendOpen(true);
+
     window.addEventListener(OPEN_FRIEND_ADD_EVENT, open);
-    return () => window.removeEventListener(OPEN_FRIEND_ADD_EVENT, open);
+
+    return () => {
+      window.removeEventListener(OPEN_FRIEND_ADD_EVENT, open);
+    };
   }, []);
 
+  // 로그아웃
   async function handleSignOut() {
     setSigningOut(true);
+
     try {
-      await signOut(); // AuthListener가 SIGNED_OUT을 받아 /login 으로 보낸다
+      await signOut();
+      // AuthListener가 SIGNED_OUT을 받아 /login으로 이동
     } catch (error) {
       console.error('[Drewary] 로그아웃 실패', error);
-      showAlert({ title: '로그아웃하지 못했어요', message: '잠시 후 다시 시도해 주세요.' });
+
+      showAlert({
+        title: '로그아웃하지 못했어요',
+        message: '잠시 후 다시 시도해 주세요.',
+      });
+
       setSigningOut(false);
     }
   }
 
   return (
     <aside
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-side pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(59,42,32,0.06)] lg:relative lg:z-auto lg:shrink-0 lg:border-t-0 lg:pb-0 lg:shadow-none lg:transition-[width] lg:duration-200 lg:ease-out ${
-        collapsed
-          ? 'lg:w-0 lg:border-l-0 lg:bg-transparent'
-          : 'lg:w-[268px] lg:border-l'
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-side pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(59,42,32,0.06)] lg:static lg:z-auto lg:shrink-0 lg:border-l lg:border-t-0 lg:pb-0 lg:shadow-none lg:overflow-x-clip lg:transition-[width] lg:duration-200 lg:ease-out ${
+        collapsed ? 'lg:w-[76px]' : 'lg:w-[268px]'
       }`}
     >
       <nav
         id="side-menu"
         aria-label="사용자 메뉴"
-        className={`px-2 py-1.5 sm:px-8 lg:py-0 ${
-          collapsed
-            ? 'lg:absolute lg:right-2 lg:top-4 lg:z-50 lg:w-10 lg:px-0'
-            : 'lg:sticky lg:top-0 lg:px-[34px] lg:pt-4'
-        }`}
+        className="px-2 py-1.5 sm:px-8 lg:sticky lg:top-0 lg:px-0 lg:py-0 lg:pt-4"
       >
-        {/* 접기/펼치기 버튼 (1024px 이상에서만) */}
-        <div className={`mb-[14px] hidden h-10 lg:flex ${collapsed ? 'justify-center' : 'justify-end'}`}>
+        {/* 접기/펼치기 버튼 */}
+        <div className="mb-[14px] hidden h-10 justify-end pr-[17px] lg:flex">
           <button
             type="button"
             onClick={toggleCollapsed}
@@ -90,9 +115,7 @@ export default function SideMenu() {
             aria-controls="side-menu"
             aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
             title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
-            className={`flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition hover:bg-slide hover:text-ink focus-visible:outline-2 focus-visible:outline-brown ${
-              collapsed ? '' : '-mr-2'
-            }`}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition hover:bg-slide hover:text-ink focus-visible:outline-2 focus-visible:outline-brown"
           >
             {collapsed ? (
               <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
@@ -102,64 +125,103 @@ export default function SideMenu() {
           </button>
         </div>
 
-        {/* 내 닉네임·이메일: 오른쪽 메뉴 위쪽. 모바일·태블릿 하단 바에서는 숨김 */}
-        {/* 1줄: "닉네임님"  2줄: 가입한 이메일
-            닉네임이 길면 닉네임만 말줄임(…)으로 줄이고 "님"은 항상 보이게 한다.
-            CSS로만 잘리므로 스크린리더는 전체 닉네임을 읽고, 마우스를 올리면 title로 전체가 보인다. */}
-        <div className={`mb-6 hidden border-b border-line px-2 pb-6 text-[18px] text-ink ${collapsed ? '' : 'lg:block'}`}>
+        {/* 닉네임 및 이메일 */}
+        <div
+          className={`mb-6 hidden border-b border-line px-2 pb-6 text-[18px] text-ink ${
+            collapsed ? '' : `lg:block ${openContentClass}`
+          }`}
+        >
           <p className="flex min-w-0 whitespace-nowrap">
-            <span className="min-w-0 truncate font-bold" title={displayName}>
+            <span
+              className="min-w-0 truncate font-bold"
+              title={displayName}
+            >
               {displayName}
             </span>
+
             <span className="shrink-0 text-ink-soft">님</span>
           </p>
-          {/* 가입한 이메일. 소셜 제공자가 이메일을 주지 않았으면 줄 자체를 숨긴다. 길면 말줄임 */}
+
+          {/* 이메일이 존재하는 경우에만 표시 */}
           {email && (
-            <p className="mt-1 truncate text-[14px] text-ink-soft" title={email}>
+            <p
+              className="mt-1 truncate text-[14px] text-ink-soft"
+              title={email}
+            >
               {email}
             </p>
           )}
         </div>
-        {/* 접었을 때(넓은 화면)는 메뉴 아이콘도 숨기고 화살표만 남긴다. 모바일·태블릿 하단 바에서는 그대로 보인다 */}
-        <ul className={`grid grid-cols-3 gap-1 lg:flex-col ${collapsed ? 'lg:hidden' : 'lg:flex lg:gap-5'}`}>
+
+        {/* 메뉴 목록 */}
+        <ul
+          className={`grid grid-cols-3 gap-1 lg:flex-col ${
+            collapsed
+              ? 'lg:hidden'
+              : `lg:flex lg:gap-5 ${openContentClass}`
+          }`}
+        >
+          {/* 친구 추가 */}
           <li>
             <button
               type="button"
-              className={`${itemClass} ${collapsed ? collapsedItemClass : ''}`}
+              className={`${itemClass} ${
+                collapsed ? collapsedItemClass : ''
+              }`}
               aria-haspopup="dialog"
               onClick={() => setFriendOpen(true)}
-              aria-label={requestCount > 0 ? `친구 추가, 받은 친구 요청 ${requestCount}개` : undefined}
+              aria-label={
+                requestCount > 0
+                  ? `친구 추가, 받은 친구 요청 ${requestCount}개`
+                  : undefined
+              }
             >
-              {/* 모바일·태블릿 하단 바: 아이콘 오른쪽 위에 숫자 */}
+              {/* 모바일·태블릿: 아이콘 위에 숫자 표시 */}
               <span className="relative">
                 <UserPlusIcon />
+
                 {requestCount > 0 && (
                   <RequestBadge
                     count={requestCount}
-                    className={`absolute -top-1 left-2.5 inline-flex ${collapsed ? '' : 'lg:hidden'}`}
+                    className={`absolute -top-1 left-2.5 inline-flex ${
+                      collapsed ? '' : 'lg:hidden'
+                    }`}
                   />
                 )}
               </span>
-              <span className={collapsed ? tooltipClass : ''}>친구 추가</span>
-              {/* 1024px 이상 펼친 메뉴: 글자 옆에 숫자 (접으면 아이콘 위 숫자) */}
-              {requestCount > 0 && !collapsed && <RequestBadge count={requestCount} className="hidden lg:-ml-1.5 lg:inline-flex" />}
+
+              <span className={collapsed ? tooltipClass : ''}>
+                친구 추가
+              </span>
+
+              {/* 데스크톱 펼친 상태: 메뉴 글자 옆에 숫자 */}
+              {requestCount > 0 && !collapsed && (
+                <RequestBadge
+                  count={requestCount}
+                  className="hidden lg:-ml-1.5 lg:inline-flex"
+                />
+              )}
             </button>
           </li>
+
+          {/* 마이페이지 */}
           <li>
-            {/* 지금 마이페이지면 배경색으로 선택 표시 */}
             <NavLink
               to="/mypage"
-              // 친구 마이페이지(/friends/:id)도 마이페이지 › 친구 목록에서 들어가므로 같이 표시
-              // 지금 페이지 표시: 1024px 이상 오른쪽 메뉴는 배경 없이 굵은 글씨만 (1024px 미만 하단 바는 배경색)
               className={({ isActive }) =>
-                `${itemClass} ${collapsed ? collapsedItemClass : ''} ${
-                  isActive || onFriendPage ? 'bg-slide font-bold lg:bg-transparent lg:hover:bg-slide/60' : ''
+                `${itemClass} ${
+                  collapsed ? collapsedItemClass : ''
+                } ${
+                  isActive || onFriendPage
+                    ? 'bg-slide font-bold lg:bg-transparent lg:hover:bg-slide/60'
+                    : ''
                 }`
               }
             >
-              {/* 1024px 이상 오른쪽 메뉴(펼침·접힘 모두): 친구 추가 아이콘의 +처럼 사람 아이콘 오른쪽 아래에 작은 MY */}
+              {/* 사람 아이콘 오른쪽 아래 MY 표시 */}
               <span className="relative">
                 <UserIcon />
+
                 <span
                   aria-hidden="true"
                   className="absolute -bottom-1 -right-2.5 hidden rounded-sm bg-side px-px text-[8px] font-extrabold leading-none tracking-tight text-ink lg:block"
@@ -167,22 +229,34 @@ export default function SideMenu() {
                   MY
                 </span>
               </span>
-              <span className={collapsed ? tooltipClass : ''}>마이페이지</span>
+
+              <span className={collapsed ? tooltipClass : ''}>
+                마이페이지
+              </span>
             </NavLink>
           </li>
+
+          {/* 로그아웃 */}
           <li>
             <button
               type="button"
-              className={`${itemClass} ${collapsed ? collapsedItemClass : ''}`}
+              className={`${itemClass} ${
+                collapsed ? collapsedItemClass : ''
+              }`}
               onClick={handleSignOut}
               disabled={signingOut}
             >
               <LogoutIcon />
-              <span className={collapsed ? tooltipClass : ''}>{signingOut ? '로그아웃 중…' : '로그아웃'}</span>
+
+              <span className={collapsed ? tooltipClass : ''}>
+                {signingOut ? '로그아웃 중…' : '로그아웃'}
+              </span>
             </button>
           </li>
         </ul>
       </nav>
+
+      {/* 친구 추가 모달 */}
       <FriendAddModal
         open={friendOpen}
         onClose={() => setFriendOpen(false)}
@@ -194,27 +268,42 @@ export default function SideMenu() {
 }
 
 /**
- * 받은 친구 요청 수 (GET /friends/requests?type=received, 대기 중인 요청만 옴).
- * 팝업 안에서 수락·거절하면 팝업이 setCount로 바로 고친다.
- * 실시간 알림 API가 없어서 이럴 때 다시 센다: 처음, 페이지를 옮길 때, 브라우저 창으로 돌아올 때, 친구 추가 팝업을 닫을 때(수락·거절 반영)
+ * 받은 친구 요청 수
+ * GET /friends/requests?type=received
+ *
+ * 처음 진입, 페이지 이동, 브라우저 포커스 복귀,
+ * 친구 추가 팝업 닫기 시 요청 수를 다시 조회한다.
  */
 function useReceivedRequestCount(modalOpen) {
   const { pathname } = useLocation();
+
   const [count, setCount] = useState(0);
 
   const refresh = useCallback(() => {
     listFriendRequests('received')
       .then((items) => setCount(items.length))
-      .catch((error) => console.error('[Drewary] 받은 친구 요청 수 조회 실패', error)); // 실패하면 이전 숫자 유지
+      .catch((error) => {
+        console.error(
+          '[Drewary] 받은 친구 요청 수 조회 실패',
+          error
+        );
+      });
   }, []);
 
+  // 페이지 이동 및 모달 상태 변경 시 갱신
   useEffect(() => {
-    if (!modalOpen) refresh();
+    if (!modalOpen) {
+      refresh();
+    }
   }, [pathname, modalOpen, refresh]);
 
+  // 브라우저 창으로 돌아왔을 때 갱신
   useEffect(() => {
     window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+
+    return () => {
+      window.removeEventListener('focus', refresh);
+    };
   }, [refresh]);
 
   return [count, setCount];

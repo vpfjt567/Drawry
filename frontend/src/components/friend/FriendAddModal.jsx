@@ -199,7 +199,7 @@ function SearchPanel({ onGoRequests }) {
           autoCorrect="off"
           spellCheck={false}
           maxLength={SITE_NAME_MAX_LENGTH}
-          placeholder="친구 닉네임 일부를 입력해 주세요 (2자 이상)"
+          placeholder="닉네임을 입력해주세요(2자 이상)"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="h-14 w-full rounded-xl border border-line bg-white pl-13 pr-4 text-[17px] text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-brown focus:ring-1 focus:ring-brown"
