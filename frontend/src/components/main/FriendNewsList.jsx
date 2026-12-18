@@ -19,9 +19,9 @@ function formatTimeAgo(createdAt) {
  * 친구 소식 목록 (예전 "친구의 일기"). 친구의 새 일기·한주 만화 완성·친구 수락을 최신순으로 섞어 보여 준다.
  * - 알림은 notifications 테이블에서 읽지 않은 항목만 가져온다.
  *
- * 넓은 화면(xl, 1280px 이상)에서는 목록 상자 높이를 옆의 "한주 만화" 슬라이드와 똑같이 맞춘다.
+ * 넓은 화면(xl, 1280px 이상)에서는 위의 "이달의 감정"과 합친 높이가 옆의 "한주 만화" 슬라이드와 같도록, 남는 높이를 채운다.
  *  - 목록이 짧아도(예: 3개) 상자는 같은 높이를 유지하고,
- *  - 칸 높이는 상자 높이의 1/7 → 항상 7개가 꽉 차게 보이고, 8번째부터는 상자 안에서 스크롤된다.
+ *  - 칸 높이는 상자 높이의 1/4 → 항상 4개가 꽉 차게 보이고, 5번째부터는 상자 안에서 스크롤된다.
  * 좁은 화면(1280px 미만)에서는 칸 높이를 84px로 고정하고, 상자를 5칸 높이(440px)까지만 키운다 → 6번째부터 스크롤.
  * 그래서 상자 자체는 높이를 만들지 않고(absolute), 부모 행(row)의 높이를 따라간다.
  */
@@ -178,7 +178,7 @@ export default function FriendNewsList({ className = '' }) {
             </button>
           </div>
         ) : (
-          <ul className="divide-y divide-line xl:grid xl:h-full xl:auto-rows-[calc(100%/7)]">
+          <ul className="divide-y divide-line xl:grid xl:h-full xl:auto-rows-[calc(100%/4)]">
             {news.map((item) => (
               <li key={`${item.type}-${item.id}`} className="xl:min-h-0">
                 <button
