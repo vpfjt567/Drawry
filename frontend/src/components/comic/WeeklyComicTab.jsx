@@ -21,7 +21,7 @@ export default function WeeklyComicTab() {
       setComics(await listWeeklyComics());
       setError('');
     } catch {
-      setError('주간 만화를 불러오지 못했어요.');
+      setError('한주 만화를 불러오지 못했어요.');
     } finally {
       setLoading(false);
     }
@@ -62,9 +62,9 @@ export default function WeeklyComicTab() {
   }
 
   return (
-    <section aria-label="저장된 주간 만화">
+    <section aria-label="저장된 한주 만화">
       {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error} <button type="button" onClick={refresh} className="ml-2 underline">다시 시도</button></p>}
-      {loading ? <p className="flex min-h-[220px] items-center justify-center text-ink-soft">주간 만화를 불러오는 중…</p> : (
+      {loading ? <p className="flex min-h-[220px] items-center justify-center text-ink-soft">한주 만화를 불러오는 중…</p> : (
         <ComicGrid
           comics={comics}
           emptyMessage="저장된 한주만화가 아직 없어요. 메인 화면에서 한주만화를 만들 수 있어요."
