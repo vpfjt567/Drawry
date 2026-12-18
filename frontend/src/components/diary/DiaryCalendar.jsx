@@ -36,7 +36,7 @@ import FadeImage from '../FadeImage.jsx';
  * friendId가 있으면 친구 마이페이지 달력 (보기 전용)
  * - 친구의 공개 일기만 표시 (GET /friends/{id}/diaries)
  * - 일기가 있는 날: 친구 일기 상세(/friends/:friendId/diaries/:diaryId)로 이동
- * - 일기가 없는 날: 누를 수 없음 (점선·+ 없이 빈 칸). 그림이 없는 일기는 그림 아이콘
+ * - 일기가 없는 날: 누를 수 없음 (점선·+ 없이 빈 칸). 텍스트 일기는 내 달력처럼 글 줄 3개
  */
 /**
  * onDiaryOpen: 넘기면 내 일기가 있는 날을 눌렀을 때 상세 화면 대신 이 함수를 부른다 (메인: 나의 일기 슬라이드에 글 보기)
@@ -241,6 +241,8 @@ function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
   }`;
 
   const isDraft = diary?.status === 'draft';
+  // 친구의 그림 일기인데 그림 주소만 못 받은 경우. 내 달력 데이터에는 그림 저장 경로(hasImage)가 없어 구분할 수 없다
+  const imageMissing = readOnly && Boolean(diary?.hasImage) && !diary.imageUrl;
   let boxClass = 'border border-dashed border-dash hover:border-ink-soft'; // 지난날(일기 없음), 임시저장
   if (diary && !isDraft) boxClass = 'bg-slide overflow-hidden';
   else if (isToday) boxClass = 'border-2 border-dashed border-brown';
@@ -259,11 +261,11 @@ function DayCell({ day, today, selected, diaries, onClick, fill, readOnly }) {
         }`}
       >
         {diary && !isDraft && diary.imageUrl && <FadeImage src={diary.imageUrl} alt="" className="h-full w-full object-cover" draggable={false} />}
-        {/* 내 달력: 임시저장은 점선 칸에 연한 연필, 그림 없이 글로만 쓴 일기는 베이지 칸에 글 줄 3개 */}
+        {/* 임시저장(내 달력)은 점선 칸에 연한 연필, 그림 없이 글로만 쓴 일기는 베이지 칸에 글 줄 3개 */}
         {isDraft && !readOnly && <PencilIcon className="h-4 w-4 text-ink-soft opacity-75" strokeWidth={1.6} />}
-        {diary && !isDraft && !diary.imageUrl && !readOnly && <TextLinesIcon className="h-5 w-5 text-ink" strokeWidth={1.8} />}
-        {/* 친구 달력: 그림이 없는 일기는 그림 아이콘 */}
-        {diary && !diary.imageUrl && readOnly && <ImageIcon className="h-5 w-5 text-ink-soft" strokeWidth={1.6} />}
+        {diary && !isDraft && !diary.imageUrl && !imageMissing && <TextLinesIcon className="h-5 w-5 text-ink" strokeWidth={1.8} />}
+        {/* 그림 일기인데 그림을 못 불러온 날은 그림 아이콘 */}
+        {imageMissing && <ImageIcon className="h-5 w-5 text-ink-soft" strokeWidth={1.6} />}
         {!diary && isToday && <PlusIcon className="h-4 w-4 text-ink" strokeWidth={2.2} />}
         {!diary && !isToday && !future && (
           <PlusIcon className="h-4 w-4 text-ink-soft opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100" />

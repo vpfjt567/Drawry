@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { listFriends } from '../api/friendApi.js';
 import FriendComicTab from '../components/comic/FriendComicTab.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
-import { CheckIcon, ChevronLeftIcon } from '../components/icons.jsx';
+import FriendMenu from '../components/friend/FriendMenu.jsx';
+import { ChevronLeftIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
 import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import ProfileCard from '../components/profile/ProfileCard.jsx';
@@ -17,7 +18,7 @@ const TABS = [
 /**
  * 친구 마이페이지 (/friends/:friendId, 주간 만화 탭은 ?tab=comics)
  * < 친구 목록
- * [닉네임                     ✓ 친구]
+ * [닉네임                   ✓ 친구 ▾]  ← 누르면 "친구 삭제"
  * [일기 | 주간 만화]
  * 일기: 친구의 공개 일기 달력 (보기 전용). 일기를 누르면 친구 일기 상세로
  * 주간 만화: 친구가 공개한 주간 만화 (GET /friends/{id}/weekly-comics), 누르면 한주 만화 팝업
@@ -26,6 +27,7 @@ const TABS = [
 export default function FriendProfilePage() {
   const { friendId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const from = location.state?.from;
   const backTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')
     ? from
@@ -66,10 +68,13 @@ export default function FriendProfilePage() {
             <ProfileCard
               name={state.friend.user.siteName || '닉네임 설정 전'}
               trailing={
-                <span className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-slide px-4 text-[15px] font-semibold text-ink sm:text-[16px]">
-                  <CheckIcon className="h-4 w-4" strokeWidth={2.2} />
-                  친구
-                </span>
+                <FriendMenu
+                  key={friendId}
+                  friendId={friendId}
+                  name={state.friend.user.siteName || '이 친구'}
+                  // 친구가 아니면 이 화면을 볼 수 없으므로 들어온 곳(메인·친구 목록)으로 돌아간다
+                  onRemoved={() => navigate(backTo, { replace: true })}
+                />
               }
             />
 
@@ -78,7 +83,8 @@ export default function FriendProfilePage() {
                 tabs={TABS}
                 value={tab}
                 idPrefix="friend"
-                onChange={(id) => setSearchParams(id === 'diary' ? {} : { tab: id }, { replace: true })}
+                // state를 같이 넘겨야 탭을 바꿔도 들어온 곳("< 메인")을 잊지 않는다
+                onChange={(id) => setSearchParams(id === 'diary' ? {} : { tab: id }, { replace: true, state: location.state })}
               />
               {tab === 'diary' ? (
                 <ProfileTabPanel id="diary" idPrefix="friend">
