@@ -12,16 +12,16 @@ import ProfileTabs, { ProfileTabPanel } from '../components/profile/ProfileTabs.
 
 const TABS = [
   { id: 'diary', label: '일기' },
-  { id: 'comics', label: '주간 만화' },
+  { id: 'comics', label: '한주 만화' },
 ];
 
 /**
- * 친구 마이페이지 (/friends/:friendId, 주간 만화 탭은 ?tab=comics)
+ * 친구 마이페이지 (/friends/:friendId, 한주 만화 탭은 ?tab=comics)
  * < 친구 목록
  * [닉네임                   ✓ 친구 ▾]  ← 누르면 "친구 삭제"
- * [일기 | 주간 만화]
+ * [일기 | 한주 만화]
  * 일기: 친구의 공개 일기 달력 (보기 전용). 일기를 누르면 친구 일기 상세로
- * 주간 만화: 친구가 공개한 주간 만화 (GET /friends/{id}/weekly-comics), 누르면 한주 만화 팝업
+ * 한주 만화: 친구가 공개한 한주 만화 (GET /friends/{id}/weekly-comics), 누르면 한주 만화 팝업
  * 친구 이름은 GET /friends 목록에서 찾는다 (친구가 아니면 "친구가 아니에요")
  */
 export default function FriendProfilePage() {

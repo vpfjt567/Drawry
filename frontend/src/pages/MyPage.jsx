@@ -17,14 +17,14 @@ import { selectDisplayName } from '../store/authSlice.js';
 
 const TABS = [
   { id: 'diary', label: '나의 일기' },
-  { id: 'comics', label: '주간 만화' },
+  { id: 'comics', label: '한주 만화' },
 ];
 
 /**
- * 나의 마이페이지 (/mypage, 주간 만화 탭은 /mypage?tab=comics)
+ * 나의 마이페이지 (/mypage, 한주 만화 탭은 /mypage?tab=comics)
  * [이름] [계정 설정]          [친구 수 | 토큰(남은 그림 생성 횟수)]
- * [나의 일기 | 주간 만화]
- * 나의 일기: 메인과 같은 달력(크게) / 주간 만화: 한주 만화 3열 모아 보기
+ * [나의 일기 | 한주 만화]
+ * 나의 일기: 메인과 같은 달력(크게) / 한주 만화: 한주 만화 3열 모아 보기
  * 친구 마이페이지도 ProfileCard·ProfileTabs·DiaryCalendar·ComicGrid를 같이 쓴다.
  */
 export default function MyPage() {

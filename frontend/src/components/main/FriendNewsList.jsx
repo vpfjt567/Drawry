@@ -16,7 +16,7 @@ function formatTimeAgo(createdAt) {
 }
 
 /**
- * 친구 소식 목록 (예전 "친구의 일기"). 친구의 새 일기·주간 만화 완성·친구 수락을 최신순으로 섞어 보여 준다.
+ * 친구 소식 목록 (예전 "친구의 일기"). 친구의 새 일기·한주 만화 완성·친구 수락을 최신순으로 섞어 보여 준다.
  * - 알림은 notifications 테이블에서 읽지 않은 항목만 가져온다.
  *
  * 넓은 화면(xl, 1280px 이상)에서는 목록 상자 높이를 옆의 "한주 만화" 슬라이드와 똑같이 맞춘다.
@@ -44,7 +44,7 @@ function DateBadge({ dateKey }) {
   );
 }
 
-/** 주간 만화 주차 표시: "12월" 작게, "3주" 크게 (주 이름은 한주 만화 팝업과 같은 규칙: 월~일, 목요일 기준) */
+/** 한주 만화 주차 표시: "12월" 작게, "3주" 크게 (주 이름은 한주 만화 팝업과 같은 규칙: 월~일, 목요일 기준) */
 function WeekBadge({ weekKey }) {
   if (!weekKey) return null;
   const { year, month, week, label } = getWeekOfMonth(weekKey);
@@ -75,11 +75,11 @@ function CalendarBadge({ year, month, label, children }) {
 /** 소식 종류: 스크린리더용 이름, 왼쪽 아이콘 */
 const NEWS_TYPES = {
   diary: { label: '일기' },
-  comic: { label: '주간 만화' },
+  comic: { label: '한주 만화' },
   friend: { label: '친구', Icon: UserCheckIcon },
 };
 
-/** 왼쪽 상자: 일기는 날짜, 주간 만화는 주차, 친구는 아이콘 (모두 같은 크기·색) */
+/** 왼쪽 상자: 일기는 날짜, 한주 만화는 주차, 친구는 아이콘 (모두 같은 크기·색) */
 function NewsBadge({ item }) {
   if (item.type === 'diary') return <DateBadge dateKey={item.diaryDate} />;
   if (item.type === 'comic') return <WeekBadge weekKey={item.weekStartDate} />;

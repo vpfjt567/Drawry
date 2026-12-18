@@ -18,7 +18,7 @@ import { profileUpdated } from '../store/authSlice.js';
  * 1 기본 정보(닉네임·태어난 해·성별) → [Drewary 시작하기]
  * 저장: PATCH /users/me { site_name, birth_year, gender, onboarding_completed: true }
  * 일기 글씨체·그림체 선택은 뺐다 (그림체는 일기 쓰기 화면에서 고름, 글씨체도 나중에 일기 쓰기 화면에서 고를 예정)
- * 주의: 기본 그림체(theme_id)를 저장하지 않아서, 백엔드가 바뀌기 전까지 새 사용자는 주간 만화 생성 시 테마 오류가 난다
+ * 기본 그림체(theme_id)는 저장하지 않는다. 그림체는 일기와 한주 만화를 만들 때마다 그 화면에서 고른다
  * 입력 칸·선택 버튼은 계정 설정 화면과 같이 쓴다 (components/account/AccountFields.jsx)
  */
 export default function OnboardingPage() {
