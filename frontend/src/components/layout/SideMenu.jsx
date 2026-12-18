@@ -49,7 +49,7 @@ function useCollapsed() {
 /**
  * 오른쪽 메뉴
  * 모바일·태블릿에서는 화면 아래 고정 바
- * 1024px 이상에서는 오른쪽 사이드바
+ * 1024px 이상에서는 오른쪽 사이드바. 접으면 배경과 경계를 숨기고 화살표만 남긴다.
  */
 export default function SideMenu() {
   const [collapsed, toggleCollapsed] = useCollapsed();
@@ -97,17 +97,29 @@ export default function SideMenu() {
 
   return (
     <aside
-      className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-side pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(59,42,32,0.06)] lg:static lg:z-auto lg:shrink-0 lg:border-l lg:border-t-0 lg:pb-0 lg:shadow-none lg:overflow-x-clip lg:transition-[width] lg:duration-200 lg:ease-out ${
-        collapsed ? 'lg:w-[76px]' : 'lg:w-[268px]'
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-side pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(59,42,32,0.06)] lg:relative lg:z-auto lg:shrink-0 lg:border-t-0 lg:pb-0 lg:shadow-none lg:transition-[width] lg:duration-200 lg:ease-out ${
+        collapsed
+          ? 'lg:w-0 lg:border-l-0 lg:bg-transparent'
+          : 'lg:w-[268px] lg:border-l'
       }`}
     >
       <nav
         id="side-menu"
         aria-label="사용자 메뉴"
-        className="px-2 py-1.5 sm:px-8 lg:sticky lg:top-0 lg:px-0 lg:py-0 lg:pt-4"
+        className={`px-2 py-1.5 sm:px-8 lg:px-0 lg:py-0 ${
+          collapsed
+            ? 'lg:absolute lg:right-2 lg:top-4 lg:z-50 lg:w-10'
+            : 'lg:sticky lg:top-0 lg:pt-4'
+        }`}
       >
         {/* 접기/펼치기 버튼 */}
-        <div className="mb-[14px] hidden h-10 justify-end pr-[17px] lg:flex">
+        <div
+          className={`hidden h-10 lg:flex ${
+            collapsed
+              ? 'justify-center'
+              : 'mb-[14px] justify-end pr-[17px]'
+          }`}
+        >
           <button
             type="button"
             onClick={toggleCollapsed}
