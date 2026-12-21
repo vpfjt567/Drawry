@@ -1,6 +1,7 @@
 """Cloudflare Workers AI를 이용한 테마 프롬프트 및 이미지 생성."""
 
 import base64
+import logging
 import os
 import time
 from dataclasses import dataclass
@@ -14,7 +15,17 @@ load_dotenv()
 
 
 IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-9b"
+logger = logging.getLogger(__name__)
 
+IMAGE_FAILURE_MESSAGES = {
+    "quota": "무료 그리기 사용량을 모두 사용했어요! 잠시 후 다시 이용해 주세요.",
+    "rate_limit": "현재 그림 생성 요청이 많아요. 잠시 후 다시 시도해 주세요.",
+    "service": "그림 생성 서비스에 일시적인 문제가 발생했어요. 잠시 후 다시 시도해 주세요.",
+    "server": "그림 생성 서비스가 일시적으로 불안정해요. 잠시 후 다시 시도해 주세요.",
+    "timeout": "그림을 만드는 시간이 너무 오래 걸렸어요. 다시 시도해 주세요.",
+    "network": "서버와 연결할 수 없어요. 인터넷 연결을 확인해 주세요.",
+    "unknown": "그림을 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
+}
 
 
 
@@ -28,11 +39,35 @@ class ThemeGenerationError(RuntimeError):
         retryable: bool = False,
         retry_after: float | None = None,
         api_retries: int = 0,
+        user_message: str | None = None,
     ):
         super().__init__(message)
         self.retryable = retryable
         self.retry_after = retry_after
         self.api_retries = api_retries
+        self.user_message = user_message
+
+
+def image_failure_message(error: Exception) -> str:
+    if isinstance(error, ThemeGenerationError) and error.user_message:
+        return error.user_message
+    return IMAGE_FAILURE_MESSAGES["unknown"]
+
+
+def _failure_kind(status: int | None, body: object) -> str:
+    errors = body.get("errors", []) if isinstance(body, dict) else []
+    if not isinstance(errors, list):
+        errors = []
+    messages = " ".join(str(item.get("message", "")) for item in errors if isinstance(item, dict)).lower()
+    if "used up your daily free allocation" in messages:
+        return "quota"
+    if status == 429:
+        return "rate_limit"
+    if status in (401, 403):
+        return "service"
+    if status in (500, 502, 503, 504):
+        return "server"
+    return "network" if status is None else "unknown"
 
 
 @dataclass(frozen=True)
@@ -100,6 +135,7 @@ def _post_model(
         raise ThemeGenerationError(
             "Cloudflare 요청 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.",
             retryable=True,
+            user_message=IMAGE_FAILURE_MESSAGES["timeout"],
         ) from error
     except requests.RequestException as error:
         status = error.response.status_code if error.response is not None else None
@@ -128,19 +164,25 @@ def _post_model(
                         detail += f" (Cloudflare code(s): {', '.join(codes[:5])})"
                     if messages:
                         detail += f" {' | '.join(messages)[:500]}"
+        kind = _failure_kind(status, error_body)
+        logger.warning("image_generation_request_failed status=%s kind=%s error_type=%s codes=%s",
+                       status, kind, type(error).__name__,
+                       [item.get("code") for item in error_body.get("errors", []) if isinstance(item, dict)]
+                       if isinstance(error_body, dict) and isinstance(error_body.get("errors"), list) else [])
         retryable = status is None or status in (408, 425) or status >= 500
         if status == 429:
             # Rate limit은 재시도할 수 있지만 계정 크레딧/사용량 소진은 반복하지 않는다.
             error_text = str(error_body).lower()
             quota_markers = ("quota", "usage exceeded", "credit", "billing", "payment required")
-            retryable = not any(marker in error_text for marker in quota_markers)
+            retryable = kind != "quota" and not any(marker in error_text for marker in quota_markers)
         retry_after = None
         if error.response is not None:
             try:
                 retry_after = float(error.response.headers.get("Retry-After", "")) or None
             except (TypeError, ValueError):
                 retry_after = None
-        raise ThemeGenerationError(detail, retryable=retryable, retry_after=retry_after) from error
+        raise ThemeGenerationError(detail, retryable=retryable, retry_after=retry_after,
+                                   user_message=IMAGE_FAILURE_MESSAGES[kind]) from error
     except (ValueError, TypeError) as error:
         raise ThemeGenerationError("Cloudflare 응답을 JSON으로 읽지 못했습니다.", retryable=True) from error
 
@@ -180,6 +222,7 @@ def generate_image_with_retries(
                     retryable=error.retryable,
                     retry_after=error.retry_after,
                     api_retries=api_retries,
+                    user_message=error.user_message,
                 ) from error
             delay = error.retry_after if error.retry_after is not None else min(2 ** attempt, 8)
             time.sleep(max(0.0, min(delay, 20.0)))
