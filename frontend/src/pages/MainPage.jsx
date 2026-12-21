@@ -41,6 +41,7 @@ export default function MainPage() {
   const diaryWeeks = useMemo(() => {
     const weeks = new Map();
     for (const diary of diaries) {
+      if (diary.status !== 'completed') continue;
       const monday = startOfWeek(diary.date);
       const week = weeks.get(monday) || { count: 0, latestDate: diary.date };
       week.count += 1;
@@ -112,15 +113,15 @@ export default function MainPage() {
             <button
               type="button"
               onClick={() => setComicCreateOpen(true)}
-              disabled={comicDiaryCount === 0}
+              disabled={comicDiaryCount < 2}
               className="rounded-full bg-brown sm:ml-2 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
             >
               한주만화 그리기
             </button>
             <p className="text-sm text-ink-soft">
-              {comicDiaryCount > 0
+              {comicDiaryCount >= 2
                 ? `${comicDiaryCount}개의 일기가 쌓였어요! 한주만화를 그려보세요!`
-                : '일기를 쓰면 한주만화를 그릴 수 있어요.'}
+                : '한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!'}
             </p>
             </>
             )}

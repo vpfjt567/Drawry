@@ -105,14 +105,14 @@ export default function ComicSlider({
               <img src="/img/drori/joy.svg" alt="" className="mb-1 h-20 w-20 object-contain" draggable={false} />
               <p className="text-[16px] text-ink">아직 한주 만화가 없어요</p>
               <p className="text-[14px] text-ink-soft">
-                {diaryCount > 0
+                {diaryCount >= 2
                   ? `${diaryCount}개의 일기가 쌓였어요! 한 주를 만화로 그려 보세요.`
-                  : '일기를 쓰면 한 주의 일기를 모아 만화로 그릴 수 있어요.'}
+                  : '한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!'}
               </p>
               <button
                 type="button"
                 onClick={onCreateRequest}
-                disabled={diaryCount === 0}
+                disabled={diaryCount < 2}
                 className="mt-3 rounded-full bg-brown px-5 py-2.5 text-[14px] font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
               >
                 한주만화 그리기
