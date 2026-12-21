@@ -8,7 +8,9 @@ export default function MainLayout({ children }) {
   return (
     // 1024px 미만: 메뉴가 화면 아래 고정 바(약 67px)라서, 그만큼 아래 여백을 둬 푸터가 가려지지 않게 한다
     <div className="flex min-h-dvh flex-col pb-[calc(72px+env(safe-area-inset-bottom))] lg:pb-0">
-      <div className="flex flex-1 flex-col lg:flex-row">
+      {/* overflow-x-clip: 오른쪽 메뉴가 넓어지는 0.2초 동안 화면 밖으로 넘치는 메뉴 내용을 가려 가로 스크롤이 생기지 않게 한다.
+          (hidden을 쓰면 메뉴의 sticky가 풀리므로 clip) */}
+      <div className="flex flex-1 flex-col lg:flex-row lg:overflow-x-clip">
         <div className="hanji-bg flex min-w-0 flex-1 flex-col">
           <header className="flex flex-col items-center pb-10 pt-5 lg:pb-12">
             <Link to="/" aria-label="Drewary 메인으로" className="rounded-lg focus-visible:outline-2 focus-visible:outline-brown">

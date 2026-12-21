@@ -31,19 +31,45 @@ const tooltipClass =
   'lg:pointer-events-none lg:absolute lg:right-full lg:top-1/2 lg:mr-3 lg:-translate-y-1/2 lg:whitespace-nowrap lg:rounded-md lg:bg-ink lg:px-2.5 lg:py-1 lg:text-[13px] lg:font-normal lg:text-white lg:opacity-0 lg:shadow-md lg:transition-opacity lg:duration-0 lg:group-hover:opacity-100 lg:group-hover:duration-150 lg:group-focus-visible:opacity-100 lg:group-focus-visible:duration-150';
 
 // 펼친 메뉴 내용의 폭을 고정
-const openContentClass =
-  'lg:ml-[34px] lg:w-[199px] lg:transition-opacity lg:duration-200 lg:starting:opacity-0';
+const openContentClass = 'lg:ml-[34px] lg:w-[199px]';
+// 버튼으로 펼칠 때만 서서히 나타난다 (처음부터 열려 있으므로, 화면을 옮길 때마다 깜빡이지 않게)
+const openFadeClass = 'lg:transition-opacity lg:duration-200 lg:starting:opacity-0';
+
+// 접힘 상태를 이 탭에서만 기억한다 (저장소를 쓸 수 없는 브라우저면 기억하지 않고 펼친 상태로 시작)
+const COLLAPSED_KEY = 'drewary:side-menu-collapsed';
+
+function readCollapsed() {
+  try {
+    return sessionStorage.getItem(COLLAPSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveCollapsed(collapsed) {
+  try {
+    sessionStorage.setItem(COLLAPSED_KEY, String(collapsed));
+  } catch {
+    // 저장하지 못해도 이 화면에서는 그대로 동작한다
+  }
+}
 
 /**
  * 오른쪽 메뉴 접힘 상태
- * 항상 접힌 상태로 시작하며 펼침 상태는 기억하지 않는다.
+ * 처음에는 펼친 상태 (2026-12-21). 접으면 화면을 옮기거나 새로고침해도 접힌 채로 유지하고, 탭을 새로 열면 다시 펼친 상태로 시작한다.
+ * toggled: 이 화면에서 접기/펼치기 버튼을 누른 적이 있는지
  */
 function useCollapsed() {
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [toggled, setToggled] = useState(false);
 
-  const toggle = () => setCollapsed((current) => !current);
+  const toggle = () => {
+    setToggled(true);
+    setCollapsed(!collapsed);
+    saveCollapsed(!collapsed);
+  };
 
-  return [collapsed, toggle];
+  return [collapsed, toggle, toggled];
 }
 
 /**
@@ -52,7 +78,8 @@ function useCollapsed() {
  * 1024px 이상에서는 오른쪽 사이드바. 접으면 배경과 경계를 숨기고 화살표만 남긴다.
  */
 export default function SideMenu() {
-  const [collapsed, toggleCollapsed] = useCollapsed();
+  const [collapsed, toggleCollapsed, toggled] = useCollapsed();
+  const openClass = `${openContentClass} ${toggled ? openFadeClass : ''}`;
 
   const showAlert = useAlert();
   const displayName = useSelector(selectDisplayName);
@@ -106,20 +133,13 @@ export default function SideMenu() {
       <nav
         id="side-menu"
         aria-label="사용자 메뉴"
-        className={`px-2 py-1.5 sm:px-8 lg:px-0 lg:py-0 ${
-          collapsed
-            ? 'lg:absolute lg:right-2 lg:top-4 lg:z-50 lg:w-10'
-            : 'lg:sticky lg:top-0 lg:pt-4'
+        className={`px-2 py-1.5 sm:px-8 lg:sticky lg:top-0 lg:px-0 lg:py-0 lg:pt-4 ${
+          collapsed ? 'lg:z-50' : ''
         }`}
       >
-        {/* 접기/펼치기 버튼 */}
-        <div
-          className={`hidden h-10 lg:flex ${
-            collapsed
-              ? 'justify-center'
-              : 'mb-[14px] justify-end pr-[17px]'
-          }`}
-        >
+        {/* 접기/펼치기 버튼. nav가 sticky라서 화면을 내려도 (접은 상태 포함) 오른쪽 위에 따라온다.
+            absolute로 오른쪽 끝에서 8px에 두어야 메뉴 폭이 바뀌는 동안 화살표가 밀리지 않는다 */}
+        <div className="mb-[14px] hidden h-10 lg:flex">
           <button
             type="button"
             onClick={toggleCollapsed}
@@ -127,7 +147,7 @@ export default function SideMenu() {
             aria-controls="side-menu"
             aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
             title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
-            className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition hover:bg-slide hover:text-ink focus-visible:outline-2 focus-visible:outline-brown"
+            className="absolute right-2 top-4 flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition hover:bg-slide hover:text-ink focus-visible:outline-2 focus-visible:outline-brown"
           >
             {collapsed ? (
               <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
@@ -140,7 +160,7 @@ export default function SideMenu() {
         {/* 닉네임 및 이메일 */}
         <div
           className={`mb-6 hidden border-b border-line px-2 pb-6 text-[18px] text-ink ${
-            collapsed ? '' : `lg:block ${openContentClass}`
+            collapsed ? '' : `lg:block ${openClass}`
           }`}
         >
           <p className="flex min-w-0 whitespace-nowrap">
@@ -170,7 +190,7 @@ export default function SideMenu() {
           className={`grid grid-cols-3 gap-1 lg:flex-col ${
             collapsed
               ? 'lg:hidden'
-              : `lg:flex lg:gap-5 ${openContentClass}`
+              : `lg:flex lg:gap-5 ${openClass}`
           }`}
         >
           {/* 친구 추가 */}
