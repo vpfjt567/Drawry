@@ -88,7 +88,7 @@ export default function CloudflareCredentialsCard() {
         <div>
           <h2 id="cloudflare-credentials-title" className="text-[16px] font-bold sm:text-[18px]">내 Cloudflare 계정 연결</h2>
           <p className="mt-1 text-[13px] text-ink-soft sm:text-[14px]">
-            연결하면 내 Workers AI 키로 그림을 생성해요. 연결하지 않아도 계속 진행할 수 있습니다.
+            키를 등록하지 않아도 일반 텍스트 일기는 작성할 수 있어요. 그림 생성 기능을 사용하려면 Cloudflare 계정을 연결해 주세요.
           </p>
         </div>
         <span className={`rounded-full px-3 py-1 text-[12px] font-semibold ${connected ? 'bg-[#e8f2e9] text-[#315b38]' : 'bg-slide text-ink-soft'}`}>
