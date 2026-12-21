@@ -53,13 +53,35 @@ from backend.app.services.weekly_comic_quality import (
     review_weekly_comic_panel,
     verify_weekly_panel_prompts,
 )
-from backend.app.services.theme_image_generator import ThemeGenerationError, generate_image_with_retries
+from backend.app.services.theme_image_generator import (
+    IMAGE_FAILURE_MESSAGES, ThemeGenerationError, generate_image_with_retries, image_failure_message,
+)
 from backend.app.services.user_cloudflare_credentials import get_credentials as get_cloudflare_credentials
 
 logger = logging.getLogger(__name__)
 KST = timezone(timedelta(hours=9))
 ORDINALS = ("첫째", "둘째", "셋째", "넷째", "다섯째")
 MAX_PARALLEL_PANEL_GENERATIONS = 4
+MIN_WEEKLY_COMIC_DIARIES = 2
+MIN_DIARIES_MESSAGE = "한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!"
+
+
+def _require_minimum_diaries(count: int) -> None:
+    if count < MIN_WEEKLY_COMIC_DIARIES:
+        raise AppError("WEEKLY_COMIC_NOT_ENOUGH_DIARIES", MIN_DIARIES_MESSAGE, 422)
+
+
+def _require_analyzable_diaries(count: int) -> None:
+    if count < MIN_WEEKLY_COMIC_DIARIES:
+        raise AppError("WEEKLY_COMIC_ANALYSIS_NOT_READY", "일기 분석이 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.", 422)
+
+
+def _panel_failure_message(panels: list[dict]) -> str:
+    messages = {panel.get("error_message") for panel in panels if panel.get("status") == "failed"}
+    for kind in ("quota", "rate_limit", "service", "server", "timeout", "network", "unknown"):
+        if IMAGE_FAILURE_MESSAGES[kind] in messages:
+            return IMAGE_FAILURE_MESSAGES[kind]
+    return IMAGE_FAILURE_MESSAGES["unknown"]
 
 # 작업 상태는 기존 테이블 구조를 바꾸지 않도록 서버 메모리에만 둔다.
 # 서버 재시작 시 진행 중 상태는 사라지며, 완성된 만화는 기존 weekly_comics에 남는다.
@@ -356,8 +378,7 @@ def analyze_week_for_user(db: Session, user_id: uuid.UUID, reference_date: date)
         )
         .order_by(Diary.diary_date.asc(), Diary.created_at.asc())
     ).all()
-    if not diaries:
-        raise AppError("WEEKLY_COMIC_NO_DIARIES", "선택한 주차에 일기가 없어 만화를 만들 수 없습니다.", 422)
+    _require_minimum_diaries(len(diaries))
     analyses = db.scalars(
         select(DiaryAnalysisResult).where(DiaryAnalysisResult.diary_id.in_([diary.id for diary in diaries]))
     ).all()
@@ -382,8 +403,7 @@ def analyze_week_for_user(db: Session, user_id: uuid.UUID, reference_date: date)
             "keywords": item.keywords if item else [],
         })
         valid_diary_ids.append(diary.id)
-    if not diary_inputs:
-        raise WeeklyComicAnalysisError("선택한 주차에 emotion_rate와 ai_summaries가 있는 분석 가능한 일기가 없습니다.")
+    _require_analyzable_diaries(len(diary_inputs))
     eligible_diary_count = len(diary_inputs)
     diary_inputs = select_weekly_diaries_by_emotion_rate(diary_inputs)
     valid_diary_ids = [row["diary_id"] for row in diary_inputs]
@@ -434,8 +454,7 @@ def create_or_resume_job(
             Diary.diary_date <= end_date,
         ).order_by(Diary.diary_date.asc())
     ).all()
-    if not diaries:
-        raise AppError("WEEKLY_COMIC_NO_DIARIES", "선택한 주차에 일기가 없어 만화를 만들 수 없습니다.", 422)
+    _require_minimum_diaries(len(diaries))
     if any(panel.event_date < start_date or panel.event_date > end_date for panel in analysis.panels):
         raise AppError("WEEKLY_COMIC_SCENE_DATE_INVALID", "장면 날짜가 선택한 주간을 벗어났습니다. 다시 분석해 주세요.", 422)
     theme = db.get(Theme, theme_id)
@@ -558,8 +577,7 @@ def _refresh_job_analysis(job_id: uuid.UUID) -> tuple[WeeklyComicAnalysis, list[
                 "keywords": item.keywords if item else [],
             })
             diary_ids.append(diary.id)
-        if not sources:
-            raise WeeklyComicAnalysisError("최신 주간 DB에 emotion_rate와 ai_summaries가 있는 분석 가능한 일기가 없습니다.")
+        _require_analyzable_diaries(len(sources))
         sources = select_weekly_diaries_by_emotion_rate(sources)
         diary_ids = [row["diary_id"] for row in sources]
         db_user = db.get(User, user_id)
@@ -689,7 +707,7 @@ def retry_weekly_comic_panel(user_id: uuid.UUID, job_id: uuid.UUID, panel_number
                     panel.update(status="succeeded", error_message="다시 생성이 실패해 기존 성공 이미지를 유지했어요.")
                 else:
                     panel.update(status="failed", retry_count=panel.get("retry_count", 0) + 1,
-                                 error_message=str(error)[:300])
+                                 error_message=image_failure_message(error))
                 if all(p.get("image_data_uri") for p in job["panel_results"]):
                     job["image_data_uri"] = compose_square_comic([
                         square_panel_bytes(p["image_data_uri"]) for p in job["panel_results"]
@@ -700,7 +718,7 @@ def retry_weekly_comic_panel(user_id: uuid.UUID, job_id: uuid.UUID, panel_number
                     has_completed_panel = any(p.get("image_data_uri") for p in job["panel_results"])
                     job.update(status="partial" if has_completed_panel else "failed",
                                 stage="partial" if has_completed_panel else "failed",
-                                error_message="패널 재생성에 실패했습니다. 다시 시도할 수 있어요.")
+                                error_message=image_failure_message(error))
                 job["updated_at"] = datetime.now(timezone.utc)
         return
     panel_quality = None
@@ -1148,8 +1166,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             )
             .order_by(Diary.diary_date.asc(), Diary.created_at.asc())
         ).all()
-        if not diaries:
-            raise ValueError("선택한 주차의 일기를 찾을 수 없습니다.")
+        _require_minimum_diaries(len(diaries))
 
         db_user = db.get(User, user_id)
         cloudflare_credentials = get_cloudflare_credentials(db, user_id)
@@ -1182,8 +1199,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                 "keywords": diary_analysis.keywords if diary_analysis else [],
             })
             valid_diary_ids.append(diary.id)
-        if not db_diary_sources:
-            raise WeeklyComicAnalysisError("선택한 주차에 emotion_rate와 ai_summaries가 있는 분석 가능한 일기가 없습니다.")
+        _require_analyzable_diaries(len(db_diary_sources))
         db_diary_sources = select_weekly_diaries_by_emotion_rate(db_diary_sources)
         valid_diary_ids = [row["diary_id"] for row in db_diary_sources]
 
@@ -1280,13 +1296,13 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                             "timestamp=%s stage=image_api job_id=%s panel=%s error_type=%s file=theme_image_generator.py function=generate_image_with_retries message=%s",
                             datetime.now(timezone.utc).isoformat(), job_id, number, type(error).__name__, error,
                         )
-                        return number, None, panel_attempt, error.api_retries, str(error), None
+                        return number, None, panel_attempt, error.api_retries, image_failure_message(error), None
                     except Exception as error:
                         logger.exception(
                             "timestamp=%s stage=image_api job_id=%s panel=%s error_type=%s file=weekly_comic_service.py function=generate_panel message=%s",
                             datetime.now(timezone.utc).isoformat(), job_id, number, type(error).__name__, error,
                         )
-                        return number, None, panel_attempt, getattr(error, "api_retries", 0), str(error), None
+                        return number, None, panel_attempt, getattr(error, "api_retries", 0), image_failure_message(error), None
                     try:
                         uri = normalize_weekly_comic_image(generated.image_data_uri)
                     except WeeklyComicImageError as error:
@@ -1441,7 +1457,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                 _update_job(
                     job_id, status="partial" if failed < 4 else "failed",
                     stage="partial" if failed < 4 else "failed",
-                    error_message=f"패널 {failed}개 생성에 실패했습니다. 실패한 패널만 다시 시도할 수 있어요.",
+                    error_message=_panel_failure_message(_JOBS[job_id]["panel_results"]),
                     generation_attempts=sum(p.get("retry_count", 0) + 1
                                             for p in _JOBS[job_id]["panel_results"]),
                     api_retries=_JOBS[job_id].get("api_retries", 0),
@@ -1489,6 +1505,9 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
 
         safe_message = "만화 생성 중 오류가 발생했어요. 설정과 연결 상태를 확인한 뒤 다시 시도해 주세요."
 
+        if isinstance(error, AppError):
+            safe_message = error.message
+
         if isinstance(error, (StorageError,)):
             safe_message = str(error)
 
@@ -1503,7 +1522,9 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                     api_retries=prior_retries + error.api_retries,
                 )
 
-            if isinstance(error, (ThemeGenerationError, WeeklyComicAnalysisError)):
+            if isinstance(error, ThemeGenerationError):
+                safe_message = image_failure_message(error)
+            elif isinstance(error, WeeklyComicAnalysisError):
                 safe_message = str(error)
 
             elif isinstance(error, ValueError) and "프롬프트" in str(error):

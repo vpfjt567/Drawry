@@ -5,10 +5,15 @@ from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
+import requests
 from PIL import Image
 from pydantic import ValidationError
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from backend.app.core.errors import AppError
+from backend.app.models.diary import Diary
+from backend.app.models.font import Font
 from backend.app.schemas.weekly_comics import (
     WeeklyComicAnalysis,
     WeeklyComicAnalysisPanel,
@@ -27,6 +32,61 @@ from backend.app.services.weekly_comic_service import (
     week_bounds,
 )
 from backend.app.services import weekly_comic_service
+
+
+@pytest.mark.parametrize(("completed", "drafts"), [(0, 2), (1, 1), (2, 0), (2, 3)])
+def test_weekly_count_and_creation_use_completed_diaries_only(completed: int, drafts: int) -> None:
+    engine = create_engine("sqlite:///:memory:")
+    Font.__table__.create(engine)
+    Diary.__table__.create(engine)
+    user_id = uuid.uuid4()
+    start = date(2020, 1, 6)
+    with Session(engine) as db:
+        for index in range(completed + drafts):
+            db.add(Diary(user_id=user_id, content="diary", diary_date=start + timedelta(days=index),
+                         status="completed" if index < completed else "draft"))
+        db.commit()
+        assert weekly_comic_service.diary_count(db, user_id, start, start + timedelta(days=6)) == completed
+        if completed < 2:
+            with pytest.raises(AppError) as error:
+                weekly_comic_service.create_or_resume_job(
+                    db, SimpleNamespace(id=user_id), start, 1, True, _analysis(), [],
+                )
+            assert error.value.code == "WEEKLY_COMIC_NOT_ENOUGH_DIARIES"
+            with pytest.raises(AppError):
+                weekly_comic_service.analyze_week_for_user(db, user_id, start)
+        else:
+            weekly_comic_service._require_minimum_diaries(completed)
+    engine.dispose()
+
+
+@pytest.mark.parametrize(("status", "message", "kind"), [
+    (429, "used up your daily free allocation of 10,000 neurons", "quota"),
+    (429, "Too many requests", "rate_limit"),
+    (401, "Unauthorized", "service"),
+    (403, "Forbidden", "service"),
+    (503, "Unavailable", "server"),
+    (400, "Unknown", "unknown"),
+])
+def test_image_failure_shows_safe_message(monkeypatch, status, message, kind) -> None:
+    body = {"errors": [{"code": 4006 if kind == "quota" else 123, "message": message}]}
+    response = SimpleNamespace(status_code=status, headers={}, json=lambda: body)
+
+    def fail(*args, **kwargs):
+        raise requests.HTTPError("request failed", response=response)
+
+    monkeypatch.setattr(theme_image_generator.requests, "post", fail)
+    with pytest.raises(theme_image_generator.ThemeGenerationError) as error:
+        theme_image_generator._post_model("model", {"prompt": "example"}, 1, ("id", "token"))
+    assert theme_image_generator.image_failure_message(error.value) == theme_image_generator.IMAGE_FAILURE_MESSAGES[kind]
+    if kind == "quota":
+        assert error.value.retryable is False
+
+
+def test_internal_review_details_are_not_used_as_public_failure() -> None:
+    assert weekly_comic_service._panel_failure_message([
+        {"status": "failed", "error_message": "internal review detail"},
+    ]) == theme_image_generator.IMAGE_FAILURE_MESSAGES["unknown"]
 
 
 def _panel(index: int, *, keywords: list[str] | None = None) -> WeeklyComicAnalysisPanel:
@@ -128,7 +188,7 @@ def test_invalid_prompt_is_blocked_before_image_api(monkeypatch: pytest.MonkeyPa
 def test_weekly_preflight_sends_valid_prompt_to_generator(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = []
 
-    def fake_generator(prompt):
+    def fake_generator(prompt, credentials=None):
         captured.append(prompt)
         return SimpleNamespace(image_data_uri="mock", api_retries=0)
 

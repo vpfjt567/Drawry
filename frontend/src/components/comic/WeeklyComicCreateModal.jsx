@@ -15,8 +15,8 @@ const STAGES = {
   queued: '생성을 준비하고 있어요…',
   composing: '그림 구성을 준비하고 있어요…',
   generating: '이번 주의 이야기를 그림으로 그리고 있어요…',
-  validating: '그림을 확인하고 있어요…',
-  retrying: '그림을 다듬어 다시 그리고 있어요…',
+  validating: '만화를 마무리하고 있어요…',
+  retrying: '그림을 그리고 있어요…',
   completed: '완성했어요!',
 };
 
@@ -207,7 +207,7 @@ const weekCounts = useMemo(() => {
   }
 
   async function analyze() {
-    if (!selectedDate || selectedCount < 1 || analyzing) return;
+    if (!selectedDate || selectedCount < 2 || analyzing) return;
     setAnalyzing(true);
     const version = ++requestVersion.current;
     setError('');
@@ -227,7 +227,7 @@ const weekCounts = useMemo(() => {
   }
 
   async function generate() {
-    if (!analysis || !themeId || generating) return;
+    if (!analysis || !themeId || generating || analyzedDiaryCount < 2) return;
     const version = ++requestVersion.current;
     setGenerating(true);
     setError('');
@@ -363,8 +363,8 @@ const weekCounts = useMemo(() => {
             {calendarLoading && <p className="mt-3 text-center text-sm text-ink-soft">일기 달력을 불러오는 중…</p>}
             {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error} {analyzeImmediately && <button type="button" onClick={() => setAnalysisRetry((value) => value + 1)} className="ml-2 underline">다시 분석</button>}</p>}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6f0e8] px-4 py-3">
-              <p className="text-sm text-ink-soft">{selectedCount ? `${formatDateRange(selectedMonday, selectedSunday)} · 일기 ${selectedCount}개` : '일기가 있는 주간을 선택해 주세요.'}</p>
-              <button type="button" onClick={analyze} disabled={!selectedCount || analyzing || calendarLoading} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">
+              <p className="text-sm text-ink-soft">{selectedCount >= 2 ? `${formatDateRange(selectedMonday, selectedSunday)} · 일기 ${selectedCount}개` : '한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!'}</p>
+              <button type="button" onClick={analyze} disabled={selectedCount < 2 || analyzing || calendarLoading} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">
                 {analyzing ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-white" />이번 주 이야기를 정리하고 있어요…</span> : '다음'}
               </button>
             </div>
@@ -412,7 +412,7 @@ const weekCounts = useMemo(() => {
             {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
             <div className="mt-6 flex justify-between gap-3">
               <button type="button" onClick={() => { setStep('calendar'); setError(''); }} className="rounded-full border border-line bg-white px-5 py-2.5 text-sm">이전</button>
-              <button type="button" onClick={() => generate()} disabled={!themeId || themesLoading || generating} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">생성하기</button>
+              <button type="button" onClick={() => generate()} disabled={!themeId || themesLoading || generating || analyzedDiaryCount < 2} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">생성하기</button>
             </div>
           </>
         )}
@@ -448,7 +448,6 @@ const weekCounts = useMemo(() => {
               <h3 className="font-semibold text-brown">이번 주 이야기</h3>
               <p className="mt-1 text-sm leading-relaxed">{analysis?.summary}</p>
             </section>
-            {job?.finalWarning && <p className="mt-3 text-sm text-amber-800">{job.finalWarning}</p>}
             {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => { setThemeId(null); setError(''); setStep('setup'); }} disabled={generating || saving || !analysis} className="rounded-full border border-line bg-white px-5 py-2.5 text-sm disabled:opacity-50">다시 그리기</button>
