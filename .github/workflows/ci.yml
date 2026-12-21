@@ -5,10 +5,11 @@ on:
   push:
     branches:
       - cbi
-
+      - main
   pull_request:
     branches:
       - cbi
+      - main
 
 permissions:
   contents: read
