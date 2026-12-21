@@ -8,6 +8,7 @@ import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import ComicSlider from '../components/main/ComicSlider.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
 import DiarySlider from '../components/main/DiarySlider.jsx';
+import EmotionDonut from '../components/main/EmotionDonut.jsx';
 import FriendNewsList from '../components/main/FriendNewsList.jsx';
 import TodayComment from '../components/main/TodayComment.jsx';
 import useMyDiaries from '../hooks/useMyDiaries.js';
@@ -21,7 +22,7 @@ const sectionTitle = 'font-serif text-[22px] font-bold text-ink xl:text-[24px]';
  * 메인 화면 (/)
  * 넓은 화면(xl, 1280px 이상): 2열
  *   [나의 일기 슬라이드] [달력 + 오늘의 코멘트]   ← 슬라이드는 정사각형
- *   [한주 만화 슬라이드] [친구의 일기]             ← 친구 목록 높이 = 만화 슬라이드 높이
+ *   [한주 만화 슬라이드] [이달의 감정 + 친구 소식]   ← 감정 + 친구 목록 높이 = 만화 슬라이드 높이
  * 그보다 좁으면 1열로 쌓는다.
  */
 export default function MainPage() {
@@ -142,15 +143,29 @@ export default function MainPage() {
           />
         </section>
 
-        {/* 친구 소식 (친구의 일기 + 한주 만화 완성 + 친구 수락) */}
-        <section aria-labelledby="friend-title" className="flex flex-col">
-          <div className="mb-5 flex h-12 items-center">
-            <h2 id="friend-title" className={sectionTitle}>
-              친구 소식
-            </h2>
-          </div>
-          <FriendNewsList className="xl:flex-1" />
-        </section>
+        {/* 이달의 감정 + 친구 소식 (xl: 둘을 합친 높이 = 왼쪽 한주 만화 높이, 친구 소식이 남는 높이를 채움) */}
+        <div className="flex flex-col gap-12 xl:gap-6">
+          {/* 이달의 감정: 달력·슬라이드에서 고른 날짜의 달 기준, 일기 수가 바뀌면 다시 불러옴 */}
+          <section aria-labelledby="emotion-title">
+            {/* 제목 줄 높이·간격을 옆의 "한주 만화" 제목 줄(48px + 아래 20px)과 같게 → 제목과 상자 위끝이 나란히 */}
+            <div className="mb-5 flex h-12 items-center">
+              <h2 id="emotion-title" className={sectionTitle}>
+                이달의 감정
+              </h2>
+            </div>
+            <EmotionDonut month={(selectedDate ?? todayKey()).slice(0, 7)} refreshKey={diaries.length} />
+          </section>
+
+          {/* 친구 소식 (친구의 일기 + 한주 만화 완성 + 친구 수락) */}
+          <section aria-labelledby="friend-title" className="flex flex-col xl:flex-1">
+            <div className="mb-5 flex h-12 items-center xl:mb-2 xl:h-9">
+              <h2 id="friend-title" className={sectionTitle}>
+                친구 소식
+              </h2>
+            </div>
+            <FriendNewsList className="xl:flex-1" />
+          </section>
+        </div>
       </div>
 
       <ChatbotButton />

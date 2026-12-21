@@ -13,7 +13,8 @@ from backend.app.services.image_theme import MAX_IMAGE_PROMPT_LENGTH
 load_dotenv()
 
 
-IMAGE_MODEL = "@@cf/black-forest-labs/flux-2-klein-9b"
+IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-9b"
+
 
 
 
