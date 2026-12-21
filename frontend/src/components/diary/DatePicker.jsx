@@ -12,12 +12,13 @@ import {
   WEEKDAYS,
   weekendTextClass,
 } from '../../utils/date.js';
-import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '../icons.jsx';
+import { CalendarIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon } from '../icons.jsx';
 import FadeImage from '../FadeImage.jsx';
 
 /**
  * 일기 쓰기·수정 화면 오른쪽 위의 날짜 선택 버튼 + 펼쳐지는 달력.
- * - 일기가 있는 날은 숫자 아래 점(•)으로 표시
+ * - 일기가 있는 날은 숫자 아래 점(•), 임시 저장만 있는 날은 메인 달력처럼 연필로 표시
+ * - disableExisting(쓰기 화면): 완성된 일기가 있는 날은 고를 수 없음. 임시 저장은 이어 쓸 수 있으므로 고를 수 있음
  * - 오늘 이후 날짜와 다음 달 이후로는 고를 수 없음
  * - 날짜를 고르면 onSelect(dateKey)를 부르고 달력을 닫는다. (쓰기/수정 이동은 부모가 결정)
  * - 바깥 클릭·Esc로 닫힘
@@ -136,7 +137,8 @@ export default function DatePicker({ value, diaries, onSelect, disableExisting =
                         day={day}
                         isToday={day.key === today}
                         selected={day.key === value}
-                        hasDiary={Boolean(diariesByDate[day.key])}
+                        hasDiary={Boolean(diariesByDate[day.key]?.some((diary) => diary.status !== 'draft'))}
+                        hasDraft={Boolean(diariesByDate[day.key]?.some((diary) => diary.status === 'draft'))}
                         thumbnailUrl={diariesByDate[day.key]?.[0]?.imageUrl}
                         disableExisting={disableExisting}
                         onClick={() => choose(day.key)}
@@ -158,10 +160,10 @@ export default function DatePicker({ value, diaries, onSelect, disableExisting =
   );
 }
 
-function DayButton({ day, isToday, selected, hasDiary, thumbnailUrl, disableExisting, onClick }) {
+function DayButton({ day, isToday, selected, hasDiary, hasDraft, thumbnailUrl, disableExisting, onClick }) {
   const future = isFuture(day.key);
   const label = `${formatMonthDayWeekday(day.key)}${isToday ? ' (오늘)' : ''}${
-    hasDiary ? ', 일기 있음' : future ? ', 아직 쓸 수 없는 날' : ''
+    hasDiary ? ', 일기 있음' : hasDraft ? ', 임시 저장된 일기 있음' : future ? ', 아직 쓸 수 없는 날' : ''
   }`;
 
   const weekend = weekendTextClass(day.key); // 일요일 빨강, 토요일 파랑
@@ -190,6 +192,12 @@ function DayButton({ day, isToday, selected, hasDiary, thumbnailUrl, disableExis
         <span
           aria-hidden="true"
           className={`absolute bottom-1 h-1 w-1 rounded-full ${selected ? 'bg-white' : 'bg-ink'}`}
+        />
+      )}
+      {hasDraft && !hasDiary && (
+        <PencilIcon
+          className={`absolute bottom-0.5 h-2.5 w-2.5 ${selected ? 'text-white' : 'text-ink-soft'}`}
+          strokeWidth={2}
         />
       )}
     </button>

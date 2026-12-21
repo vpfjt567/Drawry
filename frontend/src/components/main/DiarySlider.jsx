@@ -87,7 +87,15 @@ export default function DiarySlider({ onWrite, className = '', textOpen = false,
         <div className="text-center">
           <p className="font-serif text-[20px] text-ink">{formatMonthDayWeekday(selectedDate)}</p>
           <p className="mt-2 text-[15px] text-ink-soft">
-            {hasDraft ? '쓰다 만 일기가 있어요. 이어서 써 보세요.' : '아직 이 날의 일기가 없어요.'}
+            {hasDraft ? (
+              <>
+                {/* 모바일(640px 미만)에서는 두 줄로 */}
+                쓰다 만 일기가 있어요. <br className="sm:hidden" />
+                이어서 써 보세요.
+              </>
+            ) : (
+              '아직 이 날의 일기가 없어요.'
+            )}
           </p>
           <button
             type="button"
