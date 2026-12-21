@@ -65,8 +65,13 @@ def _image_data_uri(encoded: str) -> str:
     return f"data:{mime};base64,{encoded}"
 
 
-def _post_model(model: str, payload: dict, timeout: float) -> dict:
-    account_id, api_token = _credentials()
+def _post_model(
+    model: str,
+    payload: dict,
+    timeout: float,
+    credentials: tuple[str, str] | None = None,
+) -> dict:
+    account_id, api_token = credentials or _credentials()
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
     try:
         if model.startswith("@cf/black-forest-labs/flux-2-"):
@@ -141,7 +146,11 @@ def _post_model(model: str, payload: dict, timeout: float) -> dict:
     return result
 
 
-def generate_image_with_retries(prompt: str, max_retries: int = 2) -> GeneratedImage:
+def generate_image_with_retries(
+    prompt: str,
+    max_retries: int = 2,
+    credentials: tuple[str, str] | None = None,
+) -> GeneratedImage:
     if not prompt.strip():
         raise ValueError("이미지 생성 프롬프트가 비어 있습니다.")
     if len(prompt) > MAX_IMAGE_PROMPT_LENGTH:
@@ -154,6 +163,7 @@ def generate_image_with_retries(prompt: str, max_retries: int = 2) -> GeneratedI
                 IMAGE_MODEL,
                 {"prompt": prompt, "width": 1024, "height": 1024},
                 timeout=120.0,
+                credentials=credentials,
             )
             result = payload.get("result")
             image = result.get("image") if isinstance(result, dict) else None
@@ -174,7 +184,7 @@ def generate_image_with_retries(prompt: str, max_retries: int = 2) -> GeneratedI
     raise ThemeGenerationError("Cloudflare 이미지 생성 재시도를 완료하지 못했습니다.")
 
 
-def generate_image(prompt: str) -> str:
+def generate_image(prompt: str, credentials: tuple[str, str] | None = None) -> str:
     """기존 이미지 생성 호출부는 이전과 같이 단일 요청을 사용한다."""
     if not prompt.strip():
         raise ValueError("이미지 생성 프롬프트가 비어 있습니다.")
@@ -184,6 +194,7 @@ def generate_image(prompt: str) -> str:
         IMAGE_MODEL,
         {"prompt": prompt, "width": 1024, "height": 1024},
         timeout=120.0,
+        credentials=credentials,
     )
     result = payload.get("result")
     image = result.get("image") if isinstance(result, dict) else None

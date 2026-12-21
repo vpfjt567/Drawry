@@ -8,6 +8,7 @@ import {
   isValidBirthYear,
   NicknameField,
 } from '../components/account/AccountFields.jsx';
+import CloudflareCredentialsCard from '../components/account/CloudflareCredentialsCard.jsx';
 import { useAlert } from '../components/AlertDialog.jsx';
 import Footer from '../components/Footer.jsx';
 import useSiteNameCheck from '../hooks/useSiteNameCheck.js';
@@ -103,21 +104,7 @@ export default function OnboardingPage() {
           </button>
         </form>
 
-        <a
-          href="/guides/cloudflare-workers-ai-setup.html"
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Cloudflare API Token 발급 안내, 새 탭에서 열기"
-          className="mt-5 flex w-full max-w-[820px] items-center justify-between gap-4 rounded-2xl border border-line bg-card px-5 py-4 text-ink transition hover:border-brown/50 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown sm:px-7"
-        >
-          <span>
-            <span className="block text-[15px] font-bold sm:text-[16px]">Cloudflare API Token 발급 방법 안내</span>
-            <span className="mt-1 block text-[13px] text-ink-soft sm:text-[14px]">
-              Account ID와 API Token을 .env에 설정하는 방법을 확인해요.
-            </span>
-          </span>
-          <span aria-hidden="true" className="shrink-0 text-xl text-ink-soft">↗</span>
-        </a>
+        <CloudflareCredentialsCard />
       </main>
 
       <Footer />

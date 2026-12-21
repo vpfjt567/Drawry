@@ -26,6 +26,26 @@ export async function checkSiteName(name) {
   return data;
 }
 
+/** 사용자별 Cloudflare 키 상태만 조회한다. 토큰 값은 서버가 반환하지 않는다. */
+export async function getCloudflareCredentials() {
+  const { data } = await client.get('/users/me/cloudflare-credentials');
+  return data;
+}
+
+/** 내 Cloudflare Account ID와 API Token을 사용자별로 저장한다. */
+export async function saveCloudflareCredentials({ accountId, apiToken }) {
+  const { data } = await client.put('/users/me/cloudflare-credentials', {
+    account_id: accountId,
+    api_token: apiToken,
+  });
+  return data;
+}
+
+/** 저장된 내 Cloudflare 키를 연결 해제한다. */
+export async function removeCloudflareCredentials() {
+  await client.delete('/users/me/cloudflare-credentials');
+}
+
 /** 탈퇴 중간 단계: 로그인 수단 하나의 연결만 해제 (204). 계정은 그대로 */
 export async function unlinkProvider({ provider, providerAccessToken }) {
   await client.post('/users/me/unlink', { provider, provider_access_token: providerAccessToken });

@@ -48,4 +48,12 @@ Vite가 출력하는 로컬 주소에서 기본 화면을 확인할 수 있습�
 
 ### 환경 변수
 
-필요한 경우 `.env.example`을 참고해 로컬 `.env` 파일을 만들고 각 환경변수를 설정하세요. 실제 키를 저장소에 커밋하지 마세요.
+로컬 개발은 프로젝트 루트의 `.env`에서 환경 변수를 읽습니다. 실제 Cloudflare API Token은 사용자가 Drewary의 온보딩 또는 계정 설정에서 등록하며, 백엔드가 사용자별로 암호화해 저장합니다.
+
+개인 토큰 암호화에 쓸 서버 비밀값을 한 번 생성해 `.env`와 배포 환경변수에 `CLOUDFLARE_CREDENTIALS_ENCRYPTION_KEY`로 설정하세요.
+
+```powershell
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+생성한 값을 백업하고 유지하세요. 이 값이 바뀌면 기존 사용자 토큰을 복호화할 수 없어 다시 등록해야 합니다. 실제 API Token이나 암호화 키를 저장소에 커밋하지 마세요.

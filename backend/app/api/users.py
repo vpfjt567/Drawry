@@ -8,8 +8,15 @@ from sqlalchemy.orm import Session
 from backend.app.core.database import get_db
 from backend.app.core.security import AuthUser, get_current_user
 from backend.app.models.user import User
-from backend.app.schemas.user import SiteNameCheckResponse, UserResponse, UserUpdateRequest
+from backend.app.schemas.user import (
+    CloudflareCredentialsResponse,
+    CloudflareCredentialsUpdate,
+    SiteNameCheckResponse,
+    UserResponse,
+    UserUpdateRequest,
+)
 from backend.app.services import user_service
+from backend.app.services import user_cloudflare_credentials
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -67,6 +74,42 @@ def check_site_name(
     """닉네임 형식·중복 확인 (가입 화면, 마이페이지 변경). 항상 200으로 available을 알려 준다."""
     user, _ = user_service.get_or_create_user(db, auth_user)
     return user_service.check_site_name(db, user, name)
+
+
+@router.get("/me/cloudflare-credentials", response_model=CloudflareCredentialsResponse)
+def read_cloudflare_credentials(
+    auth_user: AuthUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CloudflareCredentialsResponse:
+    """Return connection status only; never return the stored token."""
+    user_service.get_or_create_user(db, auth_user)
+    record = user_cloudflare_credentials.get_connection(db, auth_user.id)
+    return CloudflareCredentialsResponse(
+        connected=record is not None,
+        account_id=record.account_id if record else None,
+    )
+
+
+@router.put("/me/cloudflare-credentials", response_model=CloudflareCredentialsResponse)
+def save_cloudflare_credentials(
+    body: CloudflareCredentialsUpdate,
+    auth_user: AuthUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CloudflareCredentialsResponse:
+    """Encrypt and replace the signed-in user's Workers AI token."""
+    user_service.get_or_create_user(db, auth_user)
+    user_cloudflare_credentials.save_credentials(db, auth_user.id, body.account_id, body.api_token)
+    return CloudflareCredentialsResponse(connected=True, account_id=body.account_id)
+
+
+@router.delete("/me/cloudflare-credentials", status_code=status.HTTP_204_NO_CONTENT)
+def remove_cloudflare_credentials(
+    auth_user: AuthUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    user_service.get_or_create_user(db, auth_user)
+    user_cloudflare_credentials.delete_credentials(db, auth_user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/me/unlink", status_code=status.HTTP_204_NO_CONTENT)

@@ -20,6 +20,7 @@ from backend.app.services import image_pipeline
 from backend.app.services.image_theme import build_diary_image_prompt
 from backend.app.services.storage_service import StorageImageError, decode_image_data_uri
 from backend.app.services.theme_image_generator import ThemeGenerationError
+from backend.app.services.user_cloudflare_credentials import get_credentials as get_cloudflare_credentials
 
 logger = logging.getLogger(__name__)
 DRAFT_TTL = timedelta(minutes=30)
@@ -125,7 +126,8 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
         else:
             from backend.app.services.theme_image_generator import generate_image
 
-            image_data_uri = generate_image(final_prompt)
+            credentials = get_cloudflare_credentials(db, user.id)
+            image_data_uri = generate_image(final_prompt, credentials=credentials)
             decode_image_data_uri(image_data_uri)
     except Exception as error:
         try:
