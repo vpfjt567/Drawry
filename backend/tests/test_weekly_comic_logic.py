@@ -128,7 +128,7 @@ def test_invalid_prompt_is_blocked_before_image_api(monkeypatch: pytest.MonkeyPa
 def test_weekly_preflight_sends_valid_prompt_to_generator(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = []
 
-    def fake_generator(prompt):
+    def fake_generator(prompt, credentials=None):
         captured.append(prompt)
         return SimpleNamespace(image_data_uri="mock", api_retries=0)
 
