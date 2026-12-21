@@ -147,7 +147,8 @@ export default function MainPage() {
         <div className="flex flex-col gap-12 xl:gap-6">
           {/* 이달의 감정: 달력·슬라이드에서 고른 날짜의 달 기준, 일기 수가 바뀌면 다시 불러옴 */}
           <section aria-labelledby="emotion-title">
-            <div className="mb-5 flex h-12 items-center xl:mb-2 xl:h-9">
+            {/* 제목 줄 높이·간격을 옆의 "한주 만화" 제목 줄(48px + 아래 20px)과 같게 → 제목과 상자 위끝이 나란히 */}
+            <div className="mb-5 flex h-12 items-center">
               <h2 id="emotion-title" className={sectionTitle}>
                 이달의 감정
               </h2>
