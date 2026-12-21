@@ -17,6 +17,9 @@
 
       * { box-sizing: border-box; }
       body { margin: 0; line-height: 1.7; }
+      .return-bar { position: sticky; top: 0; z-index: 2; padding: 10px max(16px, calc((100% - 880px) / 2)); border-bottom: 1px solid #e5ddd4; background: rgb(247 243 237 / 94%); backdrop-filter: blur(10px); }
+      .return-link { display: inline-flex; min-height: 42px; align-items: center; gap: 8px; border-radius: 10px; padding: 0 12px; color: #5b4435; font-weight: 700; text-decoration: none; }
+      .return-link:hover, .return-link:focus-visible { background: #eee9e1; }
       a { color: #815d45; text-underline-offset: 3px; }
       code, pre { font-family: ui-monospace, Consolas, monospace; }
       code { overflow-wrap: anywhere; }
@@ -54,6 +57,9 @@
     </style>
   </head>
   <body>
+    <nav class="return-bar" aria-label="Drewary로 돌아가기">
+      <a class="return-link" id="return-to-drewary" href="/onboarding">← Drewary로 돌아가기</a>
+    </nav>
     <main class="page">
       <p class="eyebrow">DREWARY · DEVELOPER SETUP</p>
       <h1>내 Cloudflare 키 연결하기</h1>
@@ -129,5 +135,11 @@
         </ul>
       </nav>
     </main>
+    <script>
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+        document.getElementById('return-to-drewary').href = returnTo;
+      }
+    </script>
   </body>
 </html>
