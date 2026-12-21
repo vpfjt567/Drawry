@@ -322,22 +322,15 @@ def _delete_user_images(user_id: uuid.UUID, db_paths: list[str]) -> None:
 def delete_account(
     db: Session,
     user_id: uuid.UUID,
-    *,
-    linked_providers: list[str],
-    login_provider: str | None = None,
-    provider_access_token: str | None = None,
 ) -> None:
     """회원 탈퇴 (완전 삭제).
 
-    1) 이번에 로그인한 소셜 수단의 연결을 해제한다 (카카오: unlink / 구글: 토큰 취소 / 네이버: 토큰 삭제)
-    2) 지울 그림 경로를 DB에서 미리 모은다 (계정을 지우면 일기 행이 같이 사라지므로)
-    3) Supabase Auth Admin API로 로그인 계정을 삭제한다 → 외래키로 users, 일기 등이 함께 지워진다
-    4) 계정 삭제가 성공한 뒤에 Storage의 그림 파일(일기 그림·한주 만화)을 지운다
+    1) 지울 그림 경로를 DB에서 미리 모은다 (계정을 지우면 일기 행이 같이 사라지므로)
+    2) Supabase Auth Admin API로 로그인 계정을 삭제한다 → 외래키로 users, 일기 등이 함께 지워진다
+    3) 계정 삭제가 성공한 뒤에 Storage의 그림 파일(일기 그림·한주 만화)을 지운다
        (먼저 지우면 계정 삭제가 실패했을 때 그림만 사라진 계정이 남으므로 순서를 지킨다)
     관리자 키는 서버 설정에서만 읽는다.
     """
-    # 연결 해제가 성공해야만 아래 계정 삭제로 넘어간다 (실패하면 AppError로 중단)
-    unlink_provider(linked_providers, login_provider, provider_access_token)
     image_paths = _collect_user_image_paths(db, user_id)
 
     supabase_url = settings.supabase_url.rstrip("/")

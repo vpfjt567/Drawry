@@ -21,12 +21,6 @@ from backend.app.services import user_cloudflare_credentials
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-class DeleteMeRequest(BaseModel):
-    # 이번에 로그인한 소셜 수단과 그 토큰 (브라우저 세션의 provider_token). 그 수단의 연결만 해제할 수 있다
-    provider: Literal["kakao", "google", "naver"] | None = None
-    provider_access_token: str | None = Field(default=None, min_length=1, max_length=8192)
-
-
 class UnlinkProviderRequest(BaseModel):
     # 탈퇴 직전 다시 로그인해서 받은 소셜 토큰 (브라우저 세션의 provider_token)
     provider: Literal["kakao", "google", "naver"]
@@ -130,16 +124,9 @@ def unlink_me(
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_me(
-    body: DeleteMeRequest,
     auth_user: AuthUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
-    """회원 탈퇴. provider(방금 다시 로그인한 수단)의 연결을 해제하고, 성공해야만 로그인 계정과 앱 데이터를 삭제한다."""
-    user_service.delete_account(
-        db,
-        auth_user.id,
-        linked_providers=user_service.normalize_providers(auth_user.providers),
-        login_provider=body.provider,
-        provider_access_token=body.provider_access_token,
-    )
+    """회원 탈퇴. 로그인 계정과 앱 데이터를 삭제한다. 소셜 제공자 재인증은 요구하지 않는다."""
+    user_service.delete_account(db, auth_user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

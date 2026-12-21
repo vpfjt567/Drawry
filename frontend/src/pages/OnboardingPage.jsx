@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { updateMe } from '../api/userApi.js';
+import { signOut } from '../api/supabaseClient.js';
 import {
   BirthYearField,
   GenderField,
@@ -69,6 +70,26 @@ export default function OnboardingPage() {
   return (
     <div className="hanji-bg flex min-h-dvh flex-col">
       <main className="flex flex-1 flex-col items-center px-4 pb-20 pt-10 sm:pt-14">
+        <div className="w-full max-w-[820px]">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={async () => {
+              try {
+                // 현재 브라우저 세션만 종료해 로그인 시작 화면에서 소셜 계정을 다시 고를 수 있게 한다.
+                await signOut({ scope: 'local' });
+                navigate('/login', { replace: true });
+              } catch (error) {
+                console.error('[Drewary] 로그인 화면으로 돌아가기 실패', error);
+                showAlert({ title: '돌아가지 못했어요', message: '잠시 후 다시 시도해 주세요.' });
+              }
+            }}
+            className="mb-5 inline-flex items-center gap-2 rounded-lg px-2 py-2 text-[15px] font-medium text-ink-soft transition hover:bg-card hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="text-xl leading-none">←</span>
+            처음으로 돌아가기
+          </button>
+        </div>
         <img src="/img/logo-main.png" alt="Drewary" className="h-auto w-[200px] sm:w-[250px]" />
 
         <h1 className="mt-8 break-keep text-center font-serif text-[26px] font-bold leading-snug text-ink sm:text-[36px]">

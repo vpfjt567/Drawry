@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { signInWithProvider } from '../api/supabaseClient.js';
-import { hasPendingWithdraw } from '../api/withdrawFlow.js';
 import Footer from '../components/Footer.jsx';
 import LoadingScreen from '../components/LoadingScreen.jsx';
 import SocialLoginButton from '../components/auth/SocialLoginButton.jsx';
@@ -51,8 +50,7 @@ export default function LoginPage() {
   }, []);
 
   if (sessionStatus === 'loading') return <LoadingScreen />;
-  // 탈퇴 본인 확인(재로그인)으로 돌아온 경우에는 계정 설정으로 보내 탈퇴를 이어 간다
-  if (sessionStatus === 'signedIn') return <Navigate to={hasPendingWithdraw() ? '/mypage/settings?withdraw=1' : '/'} replace />;
+  if (sessionStatus === 'signedIn') return <Navigate to="/" replace />;
 
   async function handleLogin(provider) {
     setMessage('');

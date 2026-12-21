@@ -190,17 +190,12 @@ def test_naver_unlink_success(monkeypatch):
     assert sent["grant_type"] == "delete" and sent["service_provider"] == "NAVER"
 
 
-# ------------------------------------------------------------------ 탈퇴: 순서 (해제 → 경로 수집 → 계정 삭제 → 그림 삭제)
+# ------------------------------------------------------------------ 탈퇴: 순서 (경로 수집 → 계정 삭제 → 그림 삭제)
 @pytest.fixture
 def account_env(monkeypatch):
     """탈퇴 흐름의 외부 호출을 모두 가짜로 바꾸고 호출 순서를 기록한다."""
     calls = []
-    state = {"unlink_error": None, "admin_status": 200}
-
-    def fake_unlink(linked, provider, token):
-        calls.append("unlink")
-        if state["unlink_error"]:
-            raise state["unlink_error"]
+    state = {"admin_status": 200}
 
     def fake_collect(_db, _user_id):
         calls.append("collect")
@@ -213,7 +208,6 @@ def account_env(monkeypatch):
     def fake_delete_images(_user_id, paths):
         calls.append(("delete_images", tuple(paths)))
 
-    monkeypatch.setattr(user_service, "unlink_provider", fake_unlink)
     monkeypatch.setattr(user_service, "_collect_user_image_paths", fake_collect)
     monkeypatch.setattr(user_service.requests, "delete", fake_admin_delete)
     monkeypatch.setattr(user_service, "_delete_user_images", fake_delete_images)
@@ -222,24 +216,14 @@ def account_env(monkeypatch):
     return calls, state
 
 
-def _delete(provider="kakao"):
-    user_service.delete_account(
-        MagicMock(), uuid.uuid4(), linked_providers=[provider], login_provider=provider, provider_access_token="t"
-    )
+def _delete():
+    user_service.delete_account(MagicMock(), uuid.uuid4())
 
 
 def test_withdrawal_runs_in_safe_order(account_env):
     calls, _ = account_env
     _delete()
-    assert calls == ["unlink", "collect", "admin_delete", ("delete_images", ("diaries/u/d/image.jpg",))]
-
-
-def test_unlink_failure_keeps_account_and_images(account_env):
-    calls, state = account_env
-    state["unlink_error"] = AppError("KAKAO_UNLINK_FAILED", "실패", 502)
-    with pytest.raises(AppError):
-        _delete()
-    assert calls == ["unlink"]  # 계정 삭제·그림 삭제로 넘어가지 않음
+    assert calls == ["collect", "admin_delete", ("delete_images", ("diaries/u/d/image.jpg",))]
 
 
 def test_account_delete_failure_keeps_images(account_env):
@@ -248,7 +232,7 @@ def test_account_delete_failure_keeps_images(account_env):
     with pytest.raises(AppError) as error:
         _delete()
     assert error.value.code == "ACCOUNT_DELETE_FAILED"
-    assert calls == ["unlink", "collect", "admin_delete"]  # 그림은 지우지 않음
+    assert calls == ["collect", "admin_delete"]  # 그림은 지우지 않음
 
 
 def test_already_deleted_account_still_cleans_images(account_env):
