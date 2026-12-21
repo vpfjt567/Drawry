@@ -4,11 +4,13 @@ import {
   removeCloudflareCredentials,
   saveCloudflareCredentials,
 } from '../../api/userApi.js';
+import { useLocation } from 'react-router-dom';
 import { useAlert, useConfirm } from '../AlertDialog.jsx';
 
 const ACCOUNT_ID_PATTERN = /^[0-9a-fA-F]{32}$/;
 
 export default function CloudflareCredentialsCard() {
+  const location = useLocation();
   const showAlert = useAlert();
   const confirm = useConfirm();
   const [accountId, setAccountId] = useState('');
@@ -142,9 +144,7 @@ export default function CloudflareCredentialsCard() {
             </button>
           )}
           <a
-            href="/guides/cloudflare-workers-ai-setup.html"
-            target="_blank"
-            rel="noreferrer"
+            href={`/guides/cloudflare-workers-ai-setup.html?returnTo=${encodeURIComponent(`${location.pathname}${location.search}`)}`}
             className="text-[13px] font-semibold text-brown underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brown sm:ml-auto"
           >
             키 발급 방법 안내 ↗
