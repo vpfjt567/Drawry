@@ -10,6 +10,7 @@ import {
   isValidBirthYear,
   NicknameField,
 } from '../components/account/AccountFields.jsx';
+import CloudflareCredentialsCard from '../components/account/CloudflareCredentialsCard.jsx';
 import { useAlert, useConfirm } from '../components/AlertDialog.jsx';
 import { ChevronLeftIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
@@ -263,6 +264,8 @@ export default function AccountSettingsPage() {
             </button>
           </div>
         </form>
+
+        <CloudflareCredentialsCard />
 
         <div className="mt-6 flex justify-end">
           <button

@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     naver_client_id: str = ""
     naver_client_secret: str = ""
 
+    # 사용자별 Cloudflare API Token 암호화 키 (Fernet.generate_key()로 생성, 백엔드 전용)
+    cloudflare_credentials_encryption_key: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

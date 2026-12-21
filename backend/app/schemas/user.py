@@ -94,3 +94,29 @@ class SiteNameCheckResponse(BaseModel):
     available: bool
     reason: Literal["INVALID_FORMAT", "TAKEN"] | None = None
     message: str
+
+
+class CloudflareCredentialsUpdate(BaseModel):
+    account_id: str = Field(min_length=32, max_length=32)
+    api_token: str = Field(min_length=1, max_length=4096)
+
+    @field_validator("account_id")
+    @classmethod
+    def validate_account_id(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) != 32 or any(character not in "0123456789abcdefABCDEF" for character in value):
+            raise ValueError("Cloudflare Account ID는 32자리 16진수여야 합니다.")
+        return value
+
+    @field_validator("api_token")
+    @classmethod
+    def strip_api_token(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Cloudflare API Token을 입력해 주세요.")
+        return value
+
+
+class CloudflareCredentialsResponse(BaseModel):
+    connected: bool
+    account_id: str | None = None

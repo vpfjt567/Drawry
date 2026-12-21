@@ -8,4 +8,5 @@ from backend.app.models.image_usage import ImageGenerationUsage  # noqa: F401
 from backend.app.models.notification import Notification  # noqa: F401
 from backend.app.models.theme import Theme  # noqa: F401
 from backend.app.models.user import User  # noqa: F401
+from backend.app.models.user_cloudflare_credential import UserCloudflareCredential  # noqa: F401
 from backend.app.models.weekly_comic import WeeklyComic, WeeklyComicDiary  # noqa: F401

@@ -54,6 +54,7 @@ from backend.app.services.weekly_comic_quality import (
     verify_weekly_panel_prompts,
 )
 from backend.app.services.theme_image_generator import ThemeGenerationError, generate_image_with_retries
+from backend.app.services.user_cloudflare_credentials import get_credentials as get_cloudflare_credentials
 
 logger = logging.getLogger(__name__)
 KST = timezone(timedelta(hours=9))
@@ -667,7 +668,11 @@ def retry_weekly_comic_panel(user_id: uuid.UUID, job_id: uuid.UUID, panel_number
         return
 
     try:
-        result = _PANEL_EXECUTOR.submit(_generate_image_after_preflight, prompt).result()
+        with SessionLocal() as credentials_db:
+            credentials = get_cloudflare_credentials(credentials_db, user_id)
+        result = _PANEL_EXECUTOR.submit(
+            _generate_image_after_preflight, prompt, credentials
+        ).result()
         uri = normalize_weekly_comic_image(result.image_data_uri)
     except Exception as error:
         logger.exception(
@@ -715,7 +720,7 @@ def retry_weekly_comic_panel(user_id: uuid.UUID, job_id: uuid.UUID, panel_number
             if corrected_prompt != prompt:
                 try:
                     corrected_result = _PANEL_EXECUTOR.submit(
-                        _generate_image_after_preflight, corrected_prompt,
+                        _generate_image_after_preflight, corrected_prompt, credentials,
                     ).result()
                     generation_attempts_for_panel += 1
                     api_retries_for_panel += corrected_result.api_retries
@@ -954,7 +959,7 @@ def _set_stage(job_id: uuid.UUID, stage: str) -> bool:
     return bool(job and job["status"] == "processing")
 
 
-def _generate_image_after_preflight(prompt: str):
+def _generate_image_after_preflight(prompt: str, credentials: tuple[str, str] | None = None):
     """프롬프트 검증에 통과한 경우에만 유료 이미지 API를 호출한다."""
     prompt_length = validate_weekly_comic_prompt(prompt)
     logger.info(
@@ -962,7 +967,7 @@ def _generate_image_after_preflight(prompt: str):
         prompt_length,
         MAX_IMAGE_PROMPT_LENGTH,
     )
-    return generate_image_with_retries(prompt)
+    return generate_image_with_retries(prompt, credentials=credentials)
 
 
 def _build_fact_checked_panel_prompts(
@@ -1147,6 +1152,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
             raise ValueError("선택한 주차의 일기를 찾을 수 없습니다.")
 
         db_user = db.get(User, user_id)
+        cloudflare_credentials = get_cloudflare_credentials(db, user_id)
         user_gender = db_user.gender if db_user and db_user.gender in {"male", "female"} else None
 
         analyses = db.scalars(
@@ -1268,7 +1274,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                 first_reviewed_candidate = None
                 for panel_attempt in range(2):
                     try:
-                        generated = _generate_image_after_preflight(prompt)
+                        generated = _generate_image_after_preflight(prompt, cloudflare_credentials)
                     except ThemeGenerationError as error:
                         logger.exception(
                             "timestamp=%s stage=image_api job_id=%s panel=%s error_type=%s file=theme_image_generator.py function=generate_image_with_retries message=%s",
