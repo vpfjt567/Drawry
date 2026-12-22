@@ -92,8 +92,9 @@ export default function MainPage() {
 
         {/* 한주 만화 */}
         <section aria-labelledby="comic-title" className="flex flex-col">
-          <div className="mb-5 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 id="comic-title" className={sectionTitle}>
+          {/* xl(2열)에서는 제목 줄을 한 줄·48px로 고정 → 옆의 "이달의 감정" 제목 줄과 높이가 같다 (긴 안내 문구는 말줄임) */}
+          <div className="mb-5 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 xl:h-12 xl:flex-nowrap">
+            <h2 id="comic-title" className={`shrink-0 ${sectionTitle}`}>
               한주 만화
             </h2>
             {/* 만화가 하나라도 있을 때만 제목 옆에 버튼·안내 (없으면 상자 안에 같은 버튼이 있음) */}
@@ -103,11 +104,14 @@ export default function MainPage() {
               type="button"
               onClick={() => setComicCreateOpen(true)}
               disabled={comicDiaryCount < 2}
-              className="rounded-full bg-brown sm:ml-2 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
+              className="shrink-0 whitespace-nowrap rounded-full bg-brown sm:ml-2 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
             >
               한주만화 그리기
             </button>
-            <p className="text-sm text-ink-soft">
+            <p
+              className="text-sm text-ink-soft xl:min-w-0 xl:truncate"
+              title={`이번 주에 그림 일기 ${comicImageDiaryCount}개가 쌓였어요!${comicDiaryCount < 2 ? ' 한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!' : ''}`}
+            >
               {`이번 주에 그림 일기 ${comicImageDiaryCount}개가 쌓였어요!`}
               {comicDiaryCount < 2 && ' 한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!'}
             </p>
@@ -116,7 +120,7 @@ export default function MainPage() {
             <button
               type="button"
               onClick={() => navigate('/mypage?tab=comics')}
-              className="ml-auto rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
+              className="ml-auto shrink-0 whitespace-nowrap rounded text-[16px] text-ink underline underline-offset-4 hover:text-ink-soft focus-visible:outline-2 focus-visible:outline-brown"
             >
               전체 보기
             </button>
