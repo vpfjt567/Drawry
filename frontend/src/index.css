@@ -168,33 +168,49 @@ html textarea {
 
 @container (min-width: 380px) {
   .emotion-donut-card {
-    gap: 1rem;
+    gap: 0.5rem;
     padding-inline: 1.25rem;
   }
 
-  .emotion-donut-chart {
-    width: 108px;
-    height: 108px;
-  }
-
-  .emotion-donut-face {
-    width: 50px;
-    height: 50px;
-  }
-
-  .emotion-donut-legend {
-    flex: 1;
-    width: auto;
-  }
-
   .emotion-donut-summary {
-    text-align: left;
+    text-align: center;
   }
 
   .emotion-donut-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 0.75rem;
     row-gap: 0.25rem;
+  }
+}
+
+@container (max-width: 460px) {
+  .emotion-donut-card {
+    height: 160px;
+    gap: 0.5rem;
+    padding-block: 0.625rem;
+  }
+
+  .emotion-donut-chart {
+    width: 72px;
+    height: 72px;
+  }
+
+  .emotion-donut-face {
+    width: 34px;
+    height: 34px;
+  }
+
+  .emotion-donut-legend {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  .emotion-donut-list-scroll {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
   }
 }
 
