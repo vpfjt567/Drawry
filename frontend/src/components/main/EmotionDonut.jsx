@@ -54,13 +54,10 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
   const percent = (count) => Math.round((count / (total || 1)) * 100);
 
   return (
-    // 좁은 화면(모바일, 640px 미만): 도넛 위 · 범례 아래로 쌓는다 (가로로 두면 범례가 상자 밖으로 넘침)
-    // sm 이상: 도넛 왼쪽 · 범례 오른쪽
-    <div
-      className={`flex flex-col items-center gap-5 rounded-[20px] border border-line bg-card px-5 py-5 sm:flex-row sm:gap-6 sm:px-6 ${className}`}
-    >
+    <div className="emotion-donut-container">
+      <div className={`emotion-donut-card flex flex-col items-center gap-5 rounded-[20px] border border-line bg-card px-5 py-5 ${className}`}>
       {/* 도넛 + 가운데 드로리 */}
-      <div className="relative h-[128px] w-[128px] shrink-0 sm:h-[140px] sm:w-[140px]">
+      <div className="emotion-donut-chart relative h-[128px] w-[128px] shrink-0">
         <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" role="img" aria-label={`${monthNumber}월 감정 비율`}>
           <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="var(--color-slide)" strokeWidth={STROKE} />
           {status === 'done' &&
@@ -84,7 +81,7 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
         <img
           src={`/img/drori/${shown.length ? topCategory : 'calm'}.svg`}
           alt=""
-          className={`absolute left-1/2 top-1/2 h-[58px] w-[58px] -translate-x-1/2 sm:h-[64px] sm:w-[64px] -translate-y-1/2 object-contain ${
+          className={`emotion-donut-face absolute left-1/2 top-1/2 h-[58px] w-[58px] -translate-x-1/2 -translate-y-1/2 object-contain ${
             status === 'loading' ? 'animate-pulse opacity-60' : ''
           }`}
           draggable={false}
@@ -92,7 +89,7 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
       </div>
 
       {/* 범례·안내 (모바일: 상자 너비 전체) */}
-      <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+      <div className="emotion-donut-legend w-full min-w-0">
         {status === 'loading' && (
           <div className="space-y-3" aria-hidden="true">
             <span className="block h-4 w-32 animate-pulse rounded-full bg-slide" />
@@ -115,7 +112,7 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
         )}
 
         {status === 'done' && shown.length === 0 && (
-          <p className="text-center text-[15px] leading-relaxed text-ink-soft sm:text-left">
+          <p className="emotion-donut-summary text-center text-[15px] leading-relaxed text-ink-soft">
             {monthNumber}월에는 아직 감정 기록이 없어요.
             <br />
             일기를 쓰면 드로리가 감정을 모아 둘게요.
@@ -124,20 +121,20 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
 
         {status === 'done' && shown.length > 0 && (
           <>
-            <p className="mb-2.5 text-center text-[14px] text-ink-soft sm:text-left">
+            <p className="emotion-donut-summary mb-2.5 text-center text-[14px] text-ink-soft">
               {monthNumber}월 가장 많이 느낀 감정 ·{' '}
               <strong className="font-semibold text-ink">{shown[0].label}</strong>
             </p>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:gap-x-8" aria-label={`${monthNumber}월 감정 순위`}>
+            <ul className="emotion-donut-list grid grid-cols-2 gap-x-4 gap-y-1.5" aria-label={`${monthNumber}월 감정 순위`}>
               {shown.map((item) => (
-                <li key={item.category} className="flex h-[22px] min-w-0 items-center gap-2 text-[14px] text-dark">
+                <li key={item.category} className="grid h-[30px] min-w-0 grid-cols-[10px_minmax(0,1fr)] grid-rows-[16px_12px] items-center gap-x-2 text-[13px] text-dark">
                   <span
                     aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    className="h-2.5 w-2.5 rounded-full"
                     style={{ backgroundColor: emotionColor(item.category) }}
                   />
                   <span className="min-w-0 truncate">{item.label}</span>
-                  <span className="ml-auto shrink-0 tabular-nums text-ink-soft">
+                  <span className="col-start-2 row-start-2 whitespace-nowrap text-[12px] leading-3 tabular-nums text-ink-soft">
                     {item.count}일 · {percent(item.count)}%
                   </span>
                 </li>
@@ -145,6 +142,7 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
             </ul>
           </>
         )}
+      </div>
       </div>
     </div>
   );
