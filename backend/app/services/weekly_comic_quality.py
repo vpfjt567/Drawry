@@ -64,6 +64,8 @@ def verify_weekly_panel_prompts(candidates: list[dict]) -> list[WeeklyPromptFact
             instructions=(
                 "Audit each prompt against the ai_summary and original_text for its source_diary_id. "
                 "The scene must depict the event selected from ai_summary; original_text must corroborate every depicted fact. "
+                "Different framing or focus on a recorded person, object, or action is allowed for repeated dates; "
+                "camera framing is not a new event and needs no diary evidence. "
                 "Do not mine unrelated details from original_text or combine facts from separate diary entries. "
                 "trusted_protagonist_profile is verified user-profile metadata, not a diary claim. Accept the stated author age/gender "
                 "without requiring diary evidence, and do not reject a prompt because those profile details are absent from the diary. "

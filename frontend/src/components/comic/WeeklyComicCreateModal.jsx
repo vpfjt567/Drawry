@@ -332,9 +332,9 @@ const weekCounts = useMemo(() => {
                   <button
                     key={key}
                     type="button"
-                    disabled={!count || key > todayKey()}
+                    disabled={count < 2 || key > todayKey()}
                     onClick={() => { setSelectedDate(key); setError(''); restoreWeek(key); }}
-                    aria-label={`${key}, 해당 주 일기 ${count}개`}
+                    aria-label={`${key}, 해당 주 저장 완료 일기 ${count}개${count < 2 ? ', 선택 불가' : ''}`}
                     aria-pressed={selected}
                     className={`relative flex min-h-[76px] flex-col items-center justify-start gap-1 border-y border-transparent py-1 text-sm transition disabled:cursor-default disabled:opacity-35 ${inSelectedWeek ? 'border-y-[#f0c7b4] bg-[#fbede5]' : ''} ${selected ? 'z-[1] rounded-lg bg-[#a95e3d] text-white shadow-sm disabled:opacity-100' : 'hover:bg-slide'} ${!inMonth ? 'opacity-55' : ''}`}
                   >
@@ -363,7 +363,7 @@ const weekCounts = useMemo(() => {
             {calendarLoading && <p className="mt-3 text-center text-sm text-ink-soft">일기 달력을 불러오는 중…</p>}
             {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error} {analyzeImmediately && <button type="button" onClick={() => setAnalysisRetry((value) => value + 1)} className="ml-2 underline">다시 분석</button>}</p>}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6f0e8] px-4 py-3">
-              <p className="text-sm text-ink-soft">{selectedCount >= 2 ? `${formatDateRange(selectedMonday, selectedSunday)} · 일기 ${selectedCount}개` : '한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!'}</p>
+              <p className="text-sm text-ink-soft">{selectedCount >= 2 ? `${formatDateRange(selectedMonday, selectedSunday)} · 일기 ${selectedCount}개` : '일기가 2개 이상인 주를 선택해 주세요.'}</p>
               <button type="button" onClick={analyze} disabled={selectedCount < 2 || analyzing || calendarLoading} className="rounded-full bg-brown px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-45">
                 {analyzing ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-white" />이번 주 이야기를 정리하고 있어요…</span> : '다음'}
               </button>
