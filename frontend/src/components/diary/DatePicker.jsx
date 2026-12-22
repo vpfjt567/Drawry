@@ -86,15 +86,16 @@ export default function DatePicker({ value, diaries, onSelect, disableExisting =
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`날짜 선택: ${formatFullDate(value)} ${weekday}요일`}
-        className={`inline-flex h-12 items-center gap-2.5 rounded-full border bg-card px-4 text-[15px] text-ink transition hover:border-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown sm:px-5 sm:text-[16px] ${
+        // 640px 미만: 390px 화면에서 "일기 쓰기"와 한 줄에 들어가도록 글자 13px·여백·아이콘을 줄인다
+        className={`inline-flex h-11 items-center gap-[5px] rounded-full border bg-card px-3 text-[13px] text-ink transition hover:border-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown sm:h-12 sm:gap-2.5 sm:px-5 sm:text-[16px] ${
           open ? 'border-brown ring-1 ring-brown' : 'border-line'
         }`}
       >
-        <CalendarIcon className="h-[18px] w-[18px]" />
+        <CalendarIcon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
         <span>
           {formatFullDate(value)} {weekday}요일
         </span>
-        <ChevronDownIcon className={`h-4 w-4 transition ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
+        <ChevronDownIcon className={`h-3.5 w-3.5 transition sm:h-4 sm:w-4 ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
       </button>
 
       {open && (

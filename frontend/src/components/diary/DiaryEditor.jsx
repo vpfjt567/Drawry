@@ -316,7 +316,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     // max-lg:pb-8: 이 화면엔 챗봇 버튼 자리가 없어서, 1024px 미만에서 [저장하기] → 푸터를 64px로 맞춘다 (공통 틀 32px + 32px)
     <div className="mx-auto w-full max-w-[820px] max-lg:pb-8">
       {/* 머리: 뒤로 + 제목 / 날짜 선택 */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:mb-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-3 sm:gap-x-4 lg:mb-8">
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
