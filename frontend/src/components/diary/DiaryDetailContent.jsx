@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { isLargeFont, toCssFontFamily } from '../../api/fontApi.js';
 import { ChevronLeftIcon, ImageIcon, LockIcon } from '../icons.jsx';
 import { formatFullDate, fromDateKey, WEEKDAYS } from '../../utils/date.js';
+import { downloadImage } from '../../utils/downloadImage.js';
 import FadeImage from '../FadeImage.jsx';
 import { useAlert } from '../AlertDialog.jsx';
 
@@ -28,19 +29,7 @@ export default function DiaryDetailContent({
     if (!diary.imageUrl || savingImage) return;
     setSavingImage(true);
     try {
-      const response = await fetch(diary.imageUrl);
-      if (!response.ok) throw new Error('Image download failed');
-      const image = await response.blob();
-      if (!image.type.startsWith('image/')) throw new Error('Invalid image response');
-      const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' })[image.type] || 'jpg';
-      const imageUrl = URL.createObjectURL(image);
-      const link = document.createElement('a');
-      link.href = imageUrl;
-      link.download = `drawry-${diary.date || diary.id}.${extension}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
+      await downloadImage(diary.imageUrl, `drawry-${diary.date || diary.id}`);
       showAlert({ title: '그림 저장 완료!', message: '그림 다운로드를 시작했어요. 기기의 다운로드 목록을 확인해 주세요.' });
     } catch {
       showAlert({ title: '그림을 저장하지 못했어요', message: '그림을 불러올 수 없어요. 잠시 후 다시 시도해 주세요.' });
