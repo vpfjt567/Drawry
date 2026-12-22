@@ -78,10 +78,17 @@ def _require_analyzable_diaries(count: int) -> None:
 
 def _panel_failure_message(panels: list[dict]) -> str:
     messages = {panel.get("error_message") for panel in panels if panel.get("status") == "failed"}
-    for kind in ("quota", "rate_limit", "service", "server", "timeout", "network", "unknown"):
-        if IMAGE_FAILURE_MESSAGES[kind] in messages:
-            return IMAGE_FAILURE_MESSAGES[kind]
+    for message in IMAGE_FAILURE_MESSAGES.values():
+        if message in messages:
+            return message
     return IMAGE_FAILURE_MESSAGES["unknown"]
+
+
+def _image_credentials(db: Session, user_id: uuid.UUID) -> tuple[str, str]:
+    try:
+        return get_cloudflare_credentials(db, user_id)
+    except AppError as error:
+        raise AppError("IMAGE_NOT_CONNECTED", IMAGE_FAILURE_MESSAGES["not_connected"], 422) from error
 
 # 작업 상태는 기존 테이블 구조를 바꾸지 않도록 서버 메모리에만 둔다.
 # 서버 재시작 시 진행 중 상태는 사라지며, 완성된 만화는 기존 weekly_comics에 남는다.
@@ -687,7 +694,7 @@ def retry_weekly_comic_panel(user_id: uuid.UUID, job_id: uuid.UUID, panel_number
 
     try:
         with SessionLocal() as credentials_db:
-            credentials = get_cloudflare_credentials(credentials_db, user_id)
+            credentials = _image_credentials(credentials_db, user_id)
         result = _PANEL_EXECUTOR.submit(
             _generate_image_after_preflight, prompt, credentials
         ).result()
@@ -707,7 +714,7 @@ def retry_weekly_comic_panel(user_id: uuid.UUID, job_id: uuid.UUID, panel_number
                     panel.update(status="succeeded", error_message="다시 생성이 실패해 기존 성공 이미지를 유지했어요.")
                 else:
                     panel.update(status="failed", retry_count=panel.get("retry_count", 0) + 1,
-                                 error_message=image_failure_message(error))
+                                 error_message=error.message if isinstance(error, AppError) else image_failure_message(error))
                 if all(p.get("image_data_uri") for p in job["panel_results"]):
                     job["image_data_uri"] = compose_square_comic([
                         square_panel_bytes(p["image_data_uri"]) for p in job["panel_results"]
@@ -718,7 +725,7 @@ def retry_weekly_comic_panel(user_id: uuid.UUID, job_id: uuid.UUID, panel_number
                     has_completed_panel = any(p.get("image_data_uri") for p in job["panel_results"])
                     job.update(status="partial" if has_completed_panel else "failed",
                                 stage="partial" if has_completed_panel else "failed",
-                                error_message=image_failure_message(error))
+                                error_message=error.message if isinstance(error, AppError) else image_failure_message(error))
                 job["updated_at"] = datetime.now(timezone.utc)
         return
     panel_quality = None
@@ -1169,7 +1176,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
         _require_minimum_diaries(len(diaries))
 
         db_user = db.get(User, user_id)
-        cloudflare_credentials = get_cloudflare_credentials(db, user_id)
+        cloudflare_credentials = _image_credentials(db, user_id)
         user_gender = db_user.gender if db_user and db_user.gender in {"male", "female"} else None
 
         analyses = db.scalars(
@@ -1313,7 +1320,7 @@ def run_weekly_comic_job(job_id: uuid.UUID) -> None:
                         last_error = error
                         if panel_attempt == 0:
                             continue
-                        return number, None, panel_attempt, generated.api_retries, str(error), None
+                        return number, None, panel_attempt, generated.api_retries, IMAGE_FAILURE_MESSAGES["image"], None
                     try:
                         panel_review = None
                         try:

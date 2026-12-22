@@ -19,7 +19,9 @@ from backend.app.schemas.diary import DiaryAnalysis
 from backend.app.services import image_pipeline
 from backend.app.services.image_theme import build_diary_image_prompt
 from backend.app.services.storage_service import StorageImageError, decode_image_data_uri
-from backend.app.services.theme_image_generator import ThemeGenerationError, image_failure_message
+from backend.app.services.theme_image_generator import (
+    IMAGE_FAILURE_MESSAGES, ThemeGenerationError, image_failure_code, image_failure_message,
+)
 from backend.app.services.user_cloudflare_credentials import get_credentials as get_cloudflare_credentials
 
 logger = logging.getLogger(__name__)
@@ -108,12 +110,17 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
         else:
             from backend.app.services.theme_image_generator import generate_image
 
-            credentials = get_cloudflare_credentials(db, user.id)
+            try:
+                credentials = get_cloudflare_credentials(db, user.id)
+            except AppError as error:
+                raise AppError("IMAGE_NOT_CONNECTED", IMAGE_FAILURE_MESSAGES["not_connected"], 422) from error
             image_data_uri = generate_image(final_prompt, credentials=credentials)
             decode_image_data_uri(image_data_uri)
+    except AppError:
+        raise
     except Exception as error:
         if isinstance(error, (ValueError, StorageImageError)):
-            raise AppError("IMAGE_GENERATION_FAILED", "생성된 이미지 데이터가 올바르지 않아 그림을 만들지 못했어요.", 502) from error
+            raise AppError("IMAGE_INVALID_FILE", IMAGE_FAILURE_MESSAGES["image"], 502) from error
         if isinstance(error, ThemeGenerationError):
             logger.warning(
                 "일기 이미지 미리보기 생성 실패: user_id=%s error=%s detail=%s",
@@ -123,7 +130,7 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
             )
         else:
             logger.warning("일기 이미지 미리보기 생성 실패: user_id=%s error=%s", user.id, type(error).__name__)
-        raise AppError("IMAGE_GENERATION_FAILED", image_failure_message(error), 502) from error
+        raise AppError(image_failure_code(error), image_failure_message(error), 502) from error
 
     now = datetime.now(timezone.utc)
     preview_id = str(uuid.uuid4())

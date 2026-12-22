@@ -19,6 +19,17 @@ const ERROR_TITLES = {
 
   // 그림 생성·저장
   IMAGE_GENERATION_FAILED: '그림을 그리지 못했어요',
+  IMAGE_QUOTA: '무료 그리기를 모두 사용했어요',
+  IMAGE_NOT_CONNECTED: 'Cloudflare 계정을 연결해 주세요',
+  IMAGE_CREDITS: '그림 생성 사용량을 확인해 주세요',
+  IMAGE_RATE_LIMIT: '그림 요청이 몰리고 있어요',
+  IMAGE_SERVICE: 'Cloudflare 연결을 확인해 주세요',
+  IMAGE_SAFETY: '이 장면을 그릴 수 없었어요',
+  IMAGE_REQUEST: '그림 요청을 확인해 주세요',
+  IMAGE_SERVER: '그림 서비스가 잠시 쉬고 있어요',
+  IMAGE_TIMEOUT: '그림 생성이 오래 걸려요',
+  IMAGE_NETWORK: '그림 서비스에 연결하지 못했어요',
+  IMAGE_INVALID_FILE: '그림 파일을 받지 못했어요',
   IMAGE_PROMPT_TOO_LONG: '그림을 그리지 못했어요',
   IMAGE_PREVIEW_BUSY: '잠시 후 다시 시도해 주세요',
   IMAGE_PREVIEW_EXPIRED: '그림을 다시 생성해 주세요',

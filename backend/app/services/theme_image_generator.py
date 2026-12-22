@@ -18,15 +18,22 @@ IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-9b"
 logger = logging.getLogger(__name__)
 
 IMAGE_FAILURE_MESSAGES = {
-    "quota": "무료 그리기 사용량을 모두 사용했어요! 잠시 후 다시 이용해 주세요.",
-    "rate_limit": "현재 그림 생성 요청이 많아요. 잠시 후 다시 시도해 주세요.",
-    "service": "그림 생성 서비스에 일시적인 문제가 발생했어요. 잠시 후 다시 시도해 주세요.",
-    "server": "그림 생성 서비스가 일시적으로 불안정해요. 잠시 후 다시 시도해 주세요.",
-    "timeout": "그림을 만드는 시간이 너무 오래 걸렸어요. 다시 시도해 주세요.",
-    "network": "서버와 연결할 수 없어요. 인터넷 연결을 확인해 주세요.",
+    "quota": "무료 그리기를 다 사용했어요! 사용량이 초기화되는 최대 24시간 뒤에 다시 시도해 주세요.",
+    "not_connected": "그림을 그리려면 Cloudflare 계정을 연결해 주세요! 계정 설정에서 연결할 수 있어요.",
+    "credits": "연결된 Cloudflare 계정의 그림 생성 사용량이 부족해요. 계정 사용량을 확인해 주세요.",
+    "rate_limit": "지금 그림 요청이 몰리고 있어요. 잠깐 쉬었다가 다시 그려 주세요!",
+    "service": "Cloudflare 연결을 확인하지 못했어요. 계정 연결 상태를 확인해 주세요.",
+    "safety": "이 장면은 그림 서비스의 안전 기준에 걸렸어요. 표현을 확인한 뒤 다시 시도해 주세요.",
+    "request": "그림 요청을 처리하지 못했어요. 일기 내용이나 그림체를 확인하고 다시 그려 주세요.",
+    "server": "그림을 그려 주는 서비스가 잠시 쉬고 있어요. 조금 뒤에 다시 시도해 주세요!",
+    "timeout": "그림을 그리는 데 시간이 너무 오래 걸렸어요. 다시 한번 시도해 주세요!",
+    "network": "그림 서비스에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",
+    "image": "그림 파일을 제대로 받지 못했어요. 한 번 더 그려 주세요!",
     "unknown": "그림을 만들지 못했어요. 잠시 후 다시 시도해 주세요.",
 }
 
+IMAGE_FAILURE_CODES = {kind: f"IMAGE_{kind.upper()}" for kind in IMAGE_FAILURE_MESSAGES}
+IMAGE_FAILURE_CODES.update(image="IMAGE_INVALID_FILE", unknown="IMAGE_GENERATION_FAILED")
 
 
 class ThemeGenerationError(RuntimeError):
@@ -54,6 +61,12 @@ def image_failure_message(error: Exception) -> str:
     return IMAGE_FAILURE_MESSAGES["unknown"]
 
 
+def image_failure_code(error: Exception) -> str:
+    message = image_failure_message(error)
+    return next((IMAGE_FAILURE_CODES[kind] for kind, value in IMAGE_FAILURE_MESSAGES.items()
+                 if value == message), IMAGE_FAILURE_CODES["unknown"])
+
+
 def _failure_kind(status: int | None, body: object) -> str:
     errors = body.get("errors", []) if isinstance(body, dict) else []
     if not isinstance(errors, list):
@@ -61,12 +74,22 @@ def _failure_kind(status: int | None, body: object) -> str:
     messages = " ".join(str(item.get("message", "")) for item in errors if isinstance(item, dict)).lower()
     if "used up your daily free allocation" in messages:
         return "quota"
+    if any(text in messages for text in ("insufficient credits", "credits exhausted", "credit balance is too low")):
+        return "credits"
+    if "8007" in {str(item.get("code")) for item in errors if isinstance(item, dict)}:
+        return "safety"
     if status == 429:
         return "rate_limit"
+    if status == 402:
+        return "credits"
     if status in (401, 403):
         return "service"
-    if status in (500, 502, 503, 504):
+    if status in (408, 504):
+        return "timeout"
+    if status in (500, 502, 503):
         return "server"
+    if status in (413, 422) or (status == 400 and "invalid prompt" in messages):
+        return "request"
     return "network" if status is None else "unknown"
 
 
@@ -80,7 +103,7 @@ def _credentials() -> tuple[str, str]:
     account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
     api_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
     if not account_id or not api_token:
-        raise ThemeGenerationError("Cloudflare 설정이 없습니다. .env의 계정 ID와 API 토큰을 확인해 주세요.")
+        raise ThemeGenerationError("Cloudflare 설정이 없습니다.", user_message=IMAGE_FAILURE_MESSAGES["not_connected"])
     return account_id, api_token
 
 
@@ -89,7 +112,8 @@ def _image_data_uri(encoded: str) -> str:
     try:
         image = base64.b64decode(encoded, validate=True)
     except (ValueError, TypeError) as error:
-        raise ThemeGenerationError("Cloudflare 이미지 응답의 데이터 형식이 올바르지 않습니다.", retryable=True) from error
+        raise ThemeGenerationError("Cloudflare 이미지 응답의 데이터 형식이 올바르지 않습니다.", retryable=True,
+                                   user_message=IMAGE_FAILURE_MESSAGES["image"]) from error
     if image.startswith(b"\xff\xd8\xff") and image.endswith(b"\xff\xd9"):
         mime = "image/jpeg"
     elif image.startswith(b"\x89PNG\r\n\x1a\n") and image.endswith(b"IEND\xaeB`\x82"):
@@ -99,7 +123,8 @@ def _image_data_uri(encoded: str) -> str:
     elif image.startswith((b"GIF87a", b"GIF89a")) and image.endswith(b"\x3b"):
         mime = "image/gif"
     else:
-        raise ThemeGenerationError("Cloudflare가 지원하지 않거나 손상된 이미지 형식을 반환했습니다.", retryable=True)
+        raise ThemeGenerationError("Cloudflare가 지원하지 않거나 손상된 이미지 형식을 반환했습니다.", retryable=True,
+                                   user_message=IMAGE_FAILURE_MESSAGES["image"])
     return f"data:{mime};base64,{encoded}"
 
 
@@ -184,10 +209,13 @@ def _post_model(
         raise ThemeGenerationError(detail, retryable=retryable, retry_after=retry_after,
                                    user_message=IMAGE_FAILURE_MESSAGES[kind]) from error
     except (ValueError, TypeError) as error:
-        raise ThemeGenerationError("Cloudflare 응답을 JSON으로 읽지 못했습니다.", retryable=True) from error
+        raise ThemeGenerationError("Cloudflare 응답을 JSON으로 읽지 못했습니다.", retryable=True,
+                                   user_message=IMAGE_FAILURE_MESSAGES["image"]) from error
 
     if not isinstance(result, dict) or result.get("success") is False:
-        raise ThemeGenerationError("Cloudflare가 요청을 처리하지 못했습니다. 계정 권한과 모델 설정을 확인해 주세요.")
+        kind = _failure_kind(400, result) if isinstance(result, dict) else "image"
+        raise ThemeGenerationError("Cloudflare가 요청을 처리하지 못했습니다.",
+                                   user_message=IMAGE_FAILURE_MESSAGES[kind])
     return result
 
 
@@ -213,7 +241,8 @@ def generate_image_with_retries(
             result = payload.get("result")
             image = result.get("image") if isinstance(result, dict) else None
             if not isinstance(image, str) or not image:
-                raise ThemeGenerationError("Cloudflare 이미지 응답에 그림 데이터가 없습니다.", retryable=True)
+                raise ThemeGenerationError("Cloudflare 이미지 응답에 그림 데이터가 없습니다.", retryable=True,
+                                           user_message=IMAGE_FAILURE_MESSAGES["image"])
             return GeneratedImage(_image_data_uri(image), api_retries)
         except ThemeGenerationError as error:
             if not error.retryable or attempt >= max_retries:
@@ -245,5 +274,6 @@ def generate_image(prompt: str, credentials: tuple[str, str] | None = None) -> s
     result = payload.get("result")
     image = result.get("image") if isinstance(result, dict) else None
     if not isinstance(image, str) or not image:
-        raise ThemeGenerationError("Cloudflare 이미지 응답에 그림 데이터가 없습니다.")
+        raise ThemeGenerationError("Cloudflare 이미지 응답에 그림 데이터가 없습니다.",
+                                   user_message=IMAGE_FAILURE_MESSAGES["image"])
     return _image_data_uri(image)

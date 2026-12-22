@@ -422,7 +422,7 @@ const weekCounts = useMemo(() => {
             {['failed', 'partial'].includes(job?.status) ? (
               <div className="flex min-h-[420px] flex-col items-center justify-center px-4 text-center">
                 <p role="alert" className="font-semibold text-red-700">{job.errorMessage || '한주만화 생성에 실패했어요.'}</p>
-                <p className="mt-2 text-sm text-ink-soft">완성된 4컷 이미지는 표시하지 않았어요. 테마와 장면을 확인한 뒤 다시 시도해 주세요.</p>
+                <p className="mt-2 text-sm text-ink-soft">완성된 4컷 이미지는 아직 표시되지 않아요.</p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button type="button" onClick={() => generate()} disabled={generating || !themeId} className="rounded-full bg-brown px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-45">4컷 모두 다시 생성</button>
                   <button type="button" onClick={() => { setStep('setup'); setError(''); }} disabled={generating} className="rounded-full border border-line bg-white px-5 py-2.5 text-sm">장면과 테마 확인</button>
