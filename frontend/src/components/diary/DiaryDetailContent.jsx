@@ -58,20 +58,9 @@ export default function DiaryDetailContent({
           )}
         </div>
 
-        <p
-          // 텍스트 일기는 그림 영역이 없어서, 공책 줄을 최소 8줄까지 그어 빈 곳을 채운다 (그림 일기는 기본 4줄)
-          style={{
-            ...(fontFamily ? { fontFamily } : {}),
-            ...(diary.hasImage === false ? { minHeight: 'calc(var(--line) * 8)' } : {}),
-          }}
-          className={`ruled-lines mt-6 whitespace-pre-wrap break-words font-serif text-dark sm:mt-8 ${largeFont ? 'text-[24px] sm:text-[27px]' : 'text-[17px] sm:text-[19px]'}`}
-        >
-          {diary.content}
-        </p>
-
-        {/* 텍스트 일기(그림 없음)는 그림 영역을 보여 주지 않는다 */}
+        {/* 순서: 제목 → 그림 → 일기글. 텍스트 일기(그림 없음)는 그림 영역 없이 제목 바로 아래에 일기글 */}
         {diary.hasImage !== false && (
-          <div className="mt-8 aspect-square overflow-hidden rounded-xl bg-slide">
+          <div className="mt-6 aspect-square sm:mt-8 overflow-hidden rounded-xl bg-slide">
             {diary.imageUrl ? (
               <FadeImage
                 src={diary.imageUrl}
@@ -86,6 +75,17 @@ export default function DiaryDetailContent({
             )}
           </div>
         )}
+
+        <p
+          // 텍스트 일기는 그림 영역이 없어서, 공책 줄을 최소 8줄까지 그어 빈 곳을 채운다 (그림 일기는 기본 4줄)
+          style={{
+            ...(fontFamily ? { fontFamily } : {}),
+            ...(diary.hasImage === false ? { minHeight: 'calc(var(--line) * 8)' } : {}),
+          }}
+          className={`ruled-lines whitespace-pre-wrap break-words font-serif text-dark ${diary.hasImage === false ? 'mt-6 sm:mt-8' : 'mt-8'} ${largeFont ? 'text-[24px] sm:text-[27px]' : 'text-[17px] sm:text-[19px]'}`}
+        >
+          {diary.content}
+        </p>
 
         {showAiReview && (
           <section

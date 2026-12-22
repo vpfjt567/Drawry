@@ -32,7 +32,7 @@ export default function MainPage() {
   const selectedDate = useSelector((state) => state.diary.selectedDate);
   const [comicCreateOpen, setComicCreateOpen] = useState(false);
   const [comicCount, setComicCount] = useState(0); // 내 한주 만화 개수 (불러오기 전에는 0)
-  // 달력에서 일기 있는 날을 누르면 나의 일기 슬라이드에 그 일기의 글을 띄운다
+  // 달력에서 일기 있는 날을 누르면 그 일기를 선택하고, 나의 일기 슬라이드에 글을 띄운다
   const [diaryTextOpen, setDiaryTextOpen] = useState(false);
   const openDiaryText = (diary) => {
     dispatch(selectDiary(diary.id));
