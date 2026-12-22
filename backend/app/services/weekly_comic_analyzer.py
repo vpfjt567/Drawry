@@ -147,11 +147,16 @@ def select_weekly_diaries_by_emotion_rate(entries: list[dict], limit: int = 4) -
 
 
 def _four_chronological_groups(entries: list[dict]) -> list[list[dict]]:
-    """장면 후보를 날짜순으로 정리하고, 부족한 수만큼 기록된 일기만 재사용한다."""
+    """부족한 컷은 감정 강도가 높은 기록에 배정하고 날짜순을 유지한다."""
     if not entries:
         raise WeeklyComicAnalysisError("분석할 주간 일기 요약이 없습니다.")
     if len(entries) < 4:
-        return [[entries[index * len(entries) // 4]] for index in range(4)]
+        ranked = sorted(entries, key=lambda row: (-row["emotion_rate"], row["date"]))
+        expanded = list(entries)
+        for index in range(4 - len(entries)):
+            expanded.append(ranked[index % len(ranked)])
+        expanded.sort(key=lambda row: row["date"])
+        return [[entry] for entry in expanded]
     return [[entry] for entry in entries]
 
 
@@ -207,6 +212,7 @@ def analyze_weekly_diaries(entries: list[dict], user_profile: dict | None = None
     input_text = json.dumps(
         {
             "diary_entries": unique_diaries,
+            "suggested_panel_dates": [group[0]["date"] for group in groups],
             "user_profile": user_profile or {},
         },
         ensure_ascii=False,
@@ -229,16 +235,17 @@ instructions=(
     "- Use ai_summary as the exact source for selecting diary events and scene actions.\n"
     "- Use original_text only to corroborate the selected summary; do not mine unrelated details from it.\n"
     "- Every scene fact must be supported by both ai_summary and original_text. If they conflict, omit the disputed detail.\n"
-    "- Translate ai_summary into concise English action with minimal paraphrase. Do not split it into new moments or add framing actions.\n"
+    "- If fewer than four diaries are supplied, use every diary and fill remaining panels with related views of the same recorded events. This is not a request for new stories.\n"
+    "- For repeated dates, vary the visual focus (participants together, a recorded key object, or the recorded action) or camera framing. Use only supported details; do not imply new actions, time, places or reactions. If details are sparse, vary framing of the same moment.\n"
+    "- Translate each chosen view into concise English action. Keep all views connected to their source event.\n"
     "- analyzed_emotion and analyzed_keywords are visual cues only when supported by both sources. emotion_rate ranks diary selection; never infer emotion from its score.\n"
     "- Never invent, replace, infer, or embellish any fact.\n"
     "- Each panel uses exactly one supplied diary date; return that exact date. Never merge dates.\n"
-    "- Entries are already prioritized by emotion_rate. Select their meaningful documented events and return exactly four scenes.\n"
-    "- For a reused date, depict the same explicitly recorded event from a different framing; do not imply a new action, moment or setting.\n"
+    "- Entries are selected by emotion_rate. Return exactly four scenes; when fewer than four dates are available, include each date at least once. suggested_panel_dates is a suggested allocation; choose repeats by meaningful recorded detail.\n"
     "- Use only emotions supported by both summary and original text; otherwise use a neutral expression.\n"
     "- Keep action concise and grounded; include no unsupported person, action, object, location or emotion.\n"
-    "- display_summary is a concise Korean caption of the same ai_summary event for the UI. It must describe the same event as action.\n"
-    "- action is a concise English rendering of ai_summary for the image prompt; preserve names/nicknames exactly. Do not add facts. Return protagonist description in concise English.\n"
+    "- display_summary is a concise Korean caption of this panel's actual focus, matching action. Avoid identical generic captions for reused dates.\n"
+    "- action is a concise English rendering of the chosen supported view; preserve names/nicknames exactly. Do not add facts. Return protagonist description in concise English.\n"
     "- If the diary author appears, use the supplied gender consistently in all panels; if absent, keep the author gender-neutral. Never guess missing profile details.\n"
     "- Do not force people appearing on different dates to have identical appearances. Keep only the diary author's supplied gender consistent.\n"
     "- Order scenes by diary date; preserve source order for same-date scenes. One landscape 10:7 page, four equal panels in a 2x2 grid. No text, dates, numbers, logos, watermark, or speech/thought bubbles."
@@ -297,6 +304,8 @@ def _validate_and_ground_analysis(
     panels = []
     if len(entries_by_date) >= 4 and len(set(panel_dates)) != 4:
         raise WeeklyComicAnalysisError("일기가 네 개 이상이면 네 날짜의 장면을 각각 선택해야 합니다.")
+    if len(entries_by_date) < 4 and set(panel_dates) != set(entries_by_date):
+        raise WeeklyComicAnalysisError("선정된 일기의 날짜가 장면 구성에서 누락되었습니다.")
 
     for index, panel in enumerate(ordered_panels, start=1):
         source_entry = entries_by_date.get(panel.event_date.isoformat())
@@ -319,11 +328,13 @@ def _validate_and_ground_analysis(
         except (TypeError, ValueError):
             emotion_rate = 3
         keywords = [value[:40] for value in source_entry.get("keywords", []) if value][:8]
-        # The UI caption comes from the same source summary as the image action,
-        # preventing an independent LLM caption from describing another event.
-        display_summary = str(source_entry.get("summary") or "").strip()
-        if not display_summary:
+        source_summary = str(source_entry.get("summary") or "").strip()
+        if not source_summary:
             raise WeeklyComicAnalysisError("장면의 ai_summaries가 비어 있습니다.")
+        # Repeated dates can show different views of the same event. The LLM
+        # caption describes the panel focus and is instructed to match action.
+        caption = panel.display_summary.strip()
+        display_summary = caption if _HANGUL_RE.search(caption) else source_summary
         if len(display_summary) > 180:
             display_summary = display_summary[:177].rstrip() + "..."
         location = panel.location.strip()

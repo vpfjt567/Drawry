@@ -107,12 +107,11 @@ export default function ComicSlider({
               <p className="text-[16px] text-ink">아직 한주 만화가 없어요</p>
               <p className="text-[14px] text-ink-soft">
                 {`이번 주에 그림 일기 ${imageDiaryCount}개가 쌓였어요!`}
-                {diaryCount < 2 && ' 한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!'}
+                {diaryCount < 2 && ' 일기가 2개 이상인 지난 주도 선택할 수 있어요.'}
               </p>
               <button
                 type="button"
                 onClick={onCreateRequest}
-                disabled={diaryCount < 2}
                 className="mt-3 rounded-full bg-brown px-5 py-2.5 text-[14px] font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
               >
                 한주만화 그리기
