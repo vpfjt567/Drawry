@@ -99,7 +99,6 @@ export default function MainPage() {
             <button
               type="button"
               onClick={() => setComicCreateOpen(true)}
-              disabled={comicDiaryCount < 2}
               className="shrink-0 whitespace-nowrap rounded-full bg-brown sm:ml-2 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-45"
             >
               한주만화 그리기
@@ -109,7 +108,6 @@ export default function MainPage() {
               title={`이번 주에 하루 일기 ${comicDiaryCount}개가 쌓였어요!${comicDiaryCount < 2 ? ' 한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!' : ''}`}
             >
               {`이번 주에 하루 일기 ${comicDiaryCount}개가 쌓였어요!`}
-              {comicDiaryCount < 2 && ' 일기가 2개 이상인 지난 주도 선택할 수 있어요.'}
             </p>
             </>
             )}
