@@ -55,13 +55,13 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
 
   return (
     <div className="emotion-donut-container">
-      <div className={`emotion-donut-card flex flex-row items-center gap-2 rounded-[20px] border border-line bg-card px-3 py-4 ${className}`}>
+      <div className={`emotion-donut-card flex flex-col items-center gap-2 rounded-[20px] border border-line bg-card px-4 py-4 ${className}`}>
       {/* 도넛 + 가운데 드로리 */}
       <div className="emotion-donut-visual flex shrink-0 flex-col items-center gap-1">
       <p className="h-4 text-[12px] font-medium leading-4 text-ink-soft">
         {status === 'done' ? `총 ${total}일` : '\u00a0'}
       </p>
-      <div className="emotion-donut-chart relative h-[84px] w-[84px]">
+      <div className="emotion-donut-chart relative h-[108px] w-[108px]">
         <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" role="img" aria-label={`${monthNumber}월 감정 비율`}>
           <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="var(--color-slide)" strokeWidth={STROKE} />
           {status === 'done' &&
@@ -85,7 +85,7 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
         <img
           src={`/img/drori/${shown.length ? topCategory : 'calm'}.svg`}
           alt=""
-          className={`emotion-donut-face absolute left-1/2 top-1/2 h-[38px] w-[38px] -translate-x-1/2 -translate-y-1/2 object-contain ${
+          className={`emotion-donut-face absolute left-1/2 top-1/2 h-[50px] w-[50px] -translate-x-1/2 -translate-y-1/2 object-contain ${
             status === 'loading' ? 'animate-pulse opacity-60' : ''
           }`}
           draggable={false}
@@ -94,22 +94,21 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
       </div>
 
       {/* 범례·안내 (모바일: 상자 너비 전체) */}
-      <div className="emotion-donut-legend min-w-0 flex-1">
+      <div className="emotion-donut-legend w-full min-w-0">
         {status === 'loading' && (
-          <div className="space-y-3" aria-hidden="true">
-            <span className="block h-4 w-32 animate-pulse rounded-full bg-slide" />
-            <span className="block h-4 w-24 animate-pulse rounded-full bg-slide" />
-            <span className="block h-4 w-28 animate-pulse rounded-full bg-slide" />
+          <div className="space-y-2" aria-hidden="true">
+            <span className="block h-3 w-32 animate-pulse rounded-full bg-slide" />
+            <span className="block h-3 w-24 animate-pulse rounded-full bg-slide" />
           </div>
         )}
 
         {status === 'error' && (
-          <div role="alert" className="flex flex-col items-start gap-2">
-            <p className="text-[15px] text-ink-soft">감정 통계를 불러오지 못했어요.</p>
+          <div role="alert" className="flex h-full flex-col items-center justify-center gap-1">
+            <p className="text-center text-[12px] leading-tight text-ink-soft">불러오지 못했어요.</p>
             <button
               type="button"
               onClick={() => setReloadCount((count) => count + 1)}
-              className="rounded-full border border-line px-4 py-1.5 text-[14px] text-ink hover:bg-slide"
+              className="rounded-full border border-line px-3 py-0.5 text-[12px] text-ink hover:bg-slide"
             >
               다시 시도
             </button>
@@ -117,7 +116,7 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
         )}
 
         {status === 'done' && shown.length === 0 && (
-          <p className="emotion-donut-summary text-left text-[14px] leading-snug text-ink-soft">
+          <p className="emotion-donut-summary text-center text-[14px] leading-snug text-ink-soft">
             {monthNumber}월에는 아직 감정 기록이 없어요.
             <br />
             일기를 쓰면 드로리가 감정을 모아 둘게요.
@@ -126,25 +125,26 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
 
         {status === 'done' && shown.length > 0 && (
           <>
-            <p className="emotion-donut-summary mb-1.5 text-left text-[13px] leading-snug text-ink-soft">
-              {monthNumber}월 가장 많이 느낀 감정 ·{' '}
-              <strong className="font-semibold text-ink">{shown[0].label}</strong>
+            <p className="mb-1 shrink-0 text-center text-[12px] leading-4 text-ink-soft">
+              가장 많이 느낀 감정: <strong className="font-semibold text-ink">{shown[0].label}</strong>
             </p>
-            <ul className="emotion-donut-list grid grid-cols-2 gap-x-3 gap-y-1" aria-label={`${monthNumber}월 감정 순위`}>
-              {shown.map((item) => (
-                <li key={item.category} className="flex h-5 min-w-0 items-center gap-1.5 text-[12px] text-dark">
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: emotionColor(item.category) }}
-                  />
-                  <span className="min-w-0 truncate">{item.label}</span>
-                  <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-ink-soft">
-                    {percent(item.count)}%
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="emotion-donut-list-scroll">
+              <ul className="emotion-donut-list grid grid-cols-2 gap-x-3 gap-y-1" aria-label={`${monthNumber}월 감정 순위`}>
+                {shown.map((item) => (
+                  <li key={item.category} className="flex h-5 min-w-0 items-center gap-1.5 text-[12px] text-dark">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: emotionColor(item.category) }}
+                    />
+                    <span className="min-w-0 truncate">{item.label}</span>
+                    <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-ink-soft">
+                      {percent(item.count)}%
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </>
         )}
       </div>
