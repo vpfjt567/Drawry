@@ -68,7 +68,6 @@ export default function ComicSlider({
         canNext={index < comics.length - 1}
         onPrev={() => setIndex((i) => Math.max(0, i - 1))}
         onNext={() => setIndex((i) => Math.min(comics.length - 1, i + 1))}
-        onSelect={setIndex}
         renderItem={(comic, isCurrent) => (
           <button
             type="button"

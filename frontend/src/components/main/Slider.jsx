@@ -1,9 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from '../icons.jsx';
 
-const MAX_DOTS = 10; // 이보다 많으면 점 대신 "3 / 12" 표시
-
 /**
- * 좌우 버튼 + 점 표시가 있는 공통 슬라이드.
+ * 좌우 버튼으로 넘기는 공통 슬라이드. (아래 점 표시는 일기가 많아지면 너무 길어져 2026-12-22에 뺐다)
  * 현재 위치(index)는 부모가 관리한다. index가 -1이면 슬라이드 대신 emptyContent를 보여 준다.
  * 카드 높이는 className으로 정한다. (예: aspect-[757/531], 또는 flex-1)
  */
@@ -17,7 +15,6 @@ export default function Slider({
   onNext,
   canPrev,
   canNext,
-  onSelect,
   className = '',
 }) {
   const isEmpty = index < 0 || items.length === 0;
@@ -54,31 +51,6 @@ export default function Slider({
 
       <ArrowButton side="left" label="이전" onClick={onPrev} disabled={!canPrev} />
       <ArrowButton side="right" label="다음" onClick={onNext} disabled={!canNext} />
-
-      {items.length > 1 && (
-        <div className="absolute inset-x-0 bottom-5 flex justify-center">
-          {items.length <= MAX_DOTS ? (
-            <div className="flex items-center gap-2">
-              {items.map((item, i) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-label={`${i + 1}번째로 이동`}
-                  aria-current={i === index}
-                  onClick={() => onSelect(i)}
-                  className={`h-2 rounded-full transition-all ${
-                    i === index ? 'w-7 bg-ink' : 'w-2 bg-[#D8CABA] hover:bg-ink-soft'
-                  }`}
-                />
-              ))}
-            </div>
-          ) : (
-            <span className="rounded-full bg-white/85 px-3 py-1 text-[13px] text-ink">
-              {isEmpty ? '-' : index + 1} / {items.length}
-            </span>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -91,11 +63,12 @@ function ArrowButton({ side, label, onClick, disabled }) {
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className={`absolute top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-[0_4px_14px_rgba(59,42,32,0.12)] transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-brown disabled:pointer-events-none disabled:opacity-0 lg:h-[58px] lg:w-[58px] ${
-        side === 'left' ? 'left-4' : 'right-4'
+      // 1024px 미만: 그림을 덜 가리게 작게(36px)·반투명 흰색·가장자리에서 8px. 1024px 이상은 58px 흰색, 가장자리에서 16px
+      className={`absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink max-lg:bg-white/70 shadow-[0_4px_14px_rgba(59,42,32,0.12)] transition hover:scale-105 hover:bg-white focus-visible:outline-2 focus-visible:outline-brown disabled:pointer-events-none disabled:opacity-0 lg:h-[58px] lg:w-[58px] ${
+        side === 'left' ? 'left-2 lg:left-4' : 'right-2 lg:right-4'
       }`}
     >
-      <Icon className="h-5 w-5" strokeWidth={2.2} />
+      <Icon className="h-4 w-4 lg:h-5 lg:w-5" strokeWidth={2.2} />
     </button>
   );
 }

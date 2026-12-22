@@ -143,11 +143,12 @@ function NavButton({ side, label, disabled, onClick }) {
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`absolute top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-[0_2px_8px_rgba(59,42,32,0.12)] transition hover:bg-paper-strong focus-visible:outline-2 focus-visible:outline-brown disabled:cursor-default disabled:text-ink-soft/40 disabled:hover:bg-white ${
-        side === 'left' ? 'left-4' : 'right-4'
+      // 1024px 미만: 메인 슬라이드 화살표와 같게 작게(36px)·반투명 흰색·가장자리에서 8px. 1024px 이상은 48px 흰색, 가장자리에서 16px
+      className={`absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink max-lg:bg-white/70 shadow-[0_2px_8px_rgba(59,42,32,0.12)] transition hover:bg-paper-strong focus-visible:outline-2 focus-visible:outline-brown disabled:cursor-default disabled:text-ink-soft/40 disabled:hover:bg-white lg:h-12 lg:w-12 ${
+        side === 'left' ? 'left-2 lg:left-4' : 'right-2 lg:right-4'
       }`}
     >
-      <Icon className="h-5 w-5" strokeWidth={2.2} />
+      <Icon className="h-4 w-4 lg:h-5 lg:w-5" strokeWidth={2.2} />
     </button>
   );
 }

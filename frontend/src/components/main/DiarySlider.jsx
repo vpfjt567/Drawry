@@ -42,7 +42,6 @@ export default function DiarySlider({ onWrite, className = '' }) {
       canNext={Boolean(nextDiary)}
       onPrev={() => go(prevDiary)}
       onNext={() => go(nextDiary)}
-      onSelect={(i) => go(completedDiaries[i])}
       renderItem={(diary, isCurrent) => (
         <button
           type="button"
@@ -99,11 +98,11 @@ function diaryFontStyle(diary) {
   return { style: { fontFamily: toCssFontFamily(diary.fontFamily) }, large: isLargeFont(diary.fontFamily) };
 }
 
-/** 글로만 쓴 일기의 슬라이드 표지 (날짜는 위 "나의 일기" 옆에 있으므로 넣지 않음. 좌우 여백은 화살표와 겹치지 않게) */
+/** 글로만 쓴 일기의 슬라이드 표지 (날짜는 위 "나의 일기" 옆에 있으므로 넣지 않음. 좌우 여백은 화살표와 겹치지 않게: 1024px 미만 56px, 이상 104px) */
 function TextOnlyCover({ diary }) {
   const { style, large } = diaryFontStyle(diary);
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-[72px] text-center lg:gap-4 lg:px-[104px]">
+    <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-14 text-center lg:gap-4 lg:px-[104px]">
       <p
         style={style}
         className={`font-serif leading-[1.35] font-bold text-ink ${large ? 'text-[30px] lg:text-[40px]' : 'text-[24px] lg:text-[32px]'}`}
