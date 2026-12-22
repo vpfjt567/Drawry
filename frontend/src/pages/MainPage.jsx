@@ -32,13 +32,8 @@ export default function MainPage() {
   const selectedDate = useSelector((state) => state.diary.selectedDate);
   const [comicCreateOpen, setComicCreateOpen] = useState(false);
   const [comicCount, setComicCount] = useState(0); // 내 한주 만화 개수 (불러오기 전에는 0)
-  // 달력에서 일기 있는 날을 누르면 나의 일기 슬라이드가 그 일기로 이동한다.
-  // 그림 일기는 그림만 보여 주고(누르면 상세), 글로만 쓴 일기만 글 패널을 띄운다.
-  const [diaryTextOpen, setDiaryTextOpen] = useState(false);
-  const openDiaryText = (diary) => {
-    dispatch(selectDiary(diary.id));
-    setDiaryTextOpen(!diary.imageUrl);
-  };
+  // 달력에서 일기 있는 날을 누르면 나의 일기 슬라이드가 그 일기로 이동한다 (그림·글 일기 모두 표지만, 누르면 상세)
+  const openDiary = (diary) => dispatch(selectDiary(diary.id));
   const comicInitialDate = todayKey();
   const currentMonday = startOfWeek(comicInitialDate);
   const { comicDiaryCount, comicImageDiaryCount } = useMemo(() => {
@@ -83,8 +78,6 @@ export default function MainPage() {
           <DiarySlider
             onWrite={handleWrite}
             className="aspect-square"
-            textOpen={diaryTextOpen}
-            onTextClose={() => setDiaryTextOpen(false)}
           />
         </section>
 
@@ -92,7 +85,7 @@ export default function MainPage() {
         <div className="flex flex-col gap-7 xl:gap-5">
           {/* xl: 달력이 남는 높이를 채워 → 오늘의 코멘트 아래 끝 = 왼쪽 정사각형 그림 아래 끝 */}
           <section aria-label="달력" className="xl:flex-1">
-            <DiaryCalendar onWrite={handleWrite} onDiaryOpen={openDiaryText} headingId="calendar-title" />
+            <DiaryCalendar onWrite={handleWrite} onDiaryOpen={openDiary} headingId="calendar-title" />
           </section>
           <TodayComment />
         </div>
