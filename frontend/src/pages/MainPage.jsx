@@ -50,7 +50,7 @@ export default function MainPage() {
     };
   }, [diaries, currentMonday]);
 
-  // 일기 쓰기 (미래 날짜·이미 쓴 날·그림 생성 횟수 확인 후 이동)
+  // 일기 쓰기 (미래 날짜·이미 쓴 날 확인 후 이동)
   const { write: handleWrite, checking: checkingQuota } = useWriteDiary(diaries);
 
   return (

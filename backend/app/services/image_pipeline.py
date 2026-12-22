@@ -1,6 +1,6 @@
 """일기 그림 생성 백그라운드 작업.
 
-흐름: pending → processing → (AI 분석 저장) → (하루 횟수 차감) → 그림 생성 → done
+흐름: pending → processing → AI 분석 저장 → 그림 생성 → done
       중간에 실패하면 failed + image_error(원인 코드)
 
 - 일기 저장/재시도 API가 응답을 보낸 뒤 FastAPI BackgroundTasks로 run_image_job을 실행한다.
@@ -10,7 +10,6 @@
 import logging
 import time
 import uuid
-from datetime import date, datetime, timedelta, timezone
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, update
@@ -21,21 +20,17 @@ from backend.app.core.config import settings
 from backend.app.core.database import SessionLocal, engine
 from backend.app.models.diary import Diary
 from backend.app.models.diary_analysis import DiaryAnalysisResult
-from backend.app.models.image_usage import ImageGenerationUsage
 from backend.app.models.theme import Theme
 from backend.app.schemas.diary import DiaryAnalysis
 from backend.app.services.image_theme import build_diary_image_prompt
 
 logger = logging.getLogger(__name__)
 
-KST = timezone(timedelta(hours=9))
-
 # image_error에 저장하는 원인 코드 (프론트가 메시지를 고를 때 사용)
 ERR_ANALYSIS_REJECTED = "ANALYSIS_REJECTED"  # 일기가 너무 길거나 비어 있음
 ERR_ANALYSIS_FAILED = "ANALYSIS_FAILED"  # OpenAI 호출 실패
 ERR_INVALID_ANALYSIS = "INVALID_ANALYSIS"  # LLM 출력이 약속한 형식과 다름
 ERR_SAFETY_FLAGGED = "SAFETY_FLAGGED"  # 위기 신호 → 그림 대신 도움 기관 안내
-ERR_DAILY_LIMIT = "DAILY_LIMIT_EXCEEDED"
 ERR_PROMPT_TOO_LONG = "PROMPT_TOO_LONG"
 ERR_IMAGE_NOT_READY = "IMAGE_STORAGE_NOT_READY"  # 실제 그림 + Storage 저장은 다음 단계에서 연결
 ERR_THEME_NOT_FOUND = "THEME_NOT_FOUND"
@@ -51,10 +46,6 @@ class PipelineError(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
-
-
-def today_kst() -> date:
-    return datetime.now(KST).date()
 
 
 # ---------------------------------------------------------------- 진입점
@@ -110,14 +101,10 @@ def _run(db: Session, diary_id: uuid.UUID) -> None:
     if safety_flag:
         raise PipelineError(ERR_SAFETY_FLAGGED)
 
-    # 4) 하루 생성 횟수 차감 (비용이 드는 그림 생성 직전에)
-    if not _consume_daily_quota(db, user_id):
-        raise PipelineError(ERR_DAILY_LIMIT)
-
-    # 5) 그림 생성 → URL
+    # 4) 그림 생성 → URL
     img_url = _generate_image(final_prompt)
 
-    # 6) 완료. processing일 때만 바꾼다 (그사이 재시도·삭제됐으면 덮어쓰지 않음)
+    # 5) 완료. processing일 때만 바꾼다 (그사이 재시도·삭제됐으면 덮어쓰지 않음)
     db.execute(
         update(Diary)
         .where(Diary.id == diary_id, Diary.image_status == "processing")
@@ -231,48 +218,6 @@ def _save_analysis(
     stmt = stmt.on_conflict_do_update(
         index_elements=[DiaryAnalysisResult.diary_id],
         set_={**values, "updated_at": func.now()},
-    )
-    db.execute(stmt)
-    db.commit()
-
-
-# ---------------------------------------------------------------- 횟수 제한
-def get_today_usage(db: Session, user_id: uuid.UUID) -> int:
-    usage = db.get(ImageGenerationUsage, (user_id, today_kst()))
-    return usage.count if usage else 0
-
-
-def _consume_daily_quota(
-    db: Session,
-    user_id: uuid.UUID,
-    usage_date: date | None = None,
-) -> bool:
-    """하루 횟수를 1 올린다. 이미 한도면 올리지 않고 False. (동시 요청에도 한도를 넘지 않게 한 문장으로 처리)"""
-    limit = settings.daily_image_limit
-    if limit <= 0:
-        return False
-    usage_date = usage_date or today_kst()
-    stmt = pg_insert(ImageGenerationUsage).values(user_id=user_id, usage_date=usage_date, count=1)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[ImageGenerationUsage.user_id, ImageGenerationUsage.usage_date],
-        set_={"count": ImageGenerationUsage.count + 1},
-        where=ImageGenerationUsage.count < limit,
-    ).returning(ImageGenerationUsage.count)
-    row = db.execute(stmt).first()
-    db.commit()
-    return row is not None
-
-
-def _refund_daily_quota(db: Session, user_id: uuid.UUID, usage_date: date) -> None:
-    """실패한 미리보기 생성의 예약 횟수를 돌려준다."""
-    stmt = (
-        update(ImageGenerationUsage)
-        .where(
-            ImageGenerationUsage.user_id == user_id,
-            ImageGenerationUsage.usage_date == usage_date,
-            ImageGenerationUsage.count > 0,
-        )
-        .values(count=ImageGenerationUsage.count - 1)
     )
     db.execute(stmt)
     db.commit()

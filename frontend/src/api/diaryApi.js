@@ -105,7 +105,7 @@ export async function saveDiaryDraft({ date, title, content, visibility, fontId 
   return fromApiDiary(data);
 }
 
-/** 저장 전 임시 그림 생성. 원고와 이미지는 저장하지 않고 생성 횟수만 반영한다. */
+/** 저장 전 임시 그림 생성 */
 export async function createDiaryImagePreview(content, themeId) {
   const { data } = await client.post('/diaries/image-preview', { content, theme_id: themeId });
   return data;
@@ -120,10 +120,6 @@ export async function deleteDiaryImagePreview(previewId) {
   await client.delete(`/diaries/image-preview/${previewId}`);
 }
 
-export async function getDiaryImageUsage() {
-  const { data } = await client.get('/diaries/image-usage');
-  return data;
-}
 
 /** 일기 수정 (제목·내용·공개 범위). 날짜는 바꿀 수 없다 */
 export async function updateDiary(id, { title, content, visibility, fontId, imagePreviewId, removeImage }) {

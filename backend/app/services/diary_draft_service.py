@@ -7,7 +7,7 @@ import time
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -19,7 +19,7 @@ from backend.app.schemas.diary import DiaryAnalysis
 from backend.app.services import image_pipeline
 from backend.app.services.image_theme import build_diary_image_prompt
 from backend.app.services.storage_service import StorageImageError, decode_image_data_uri
-from backend.app.services.theme_image_generator import ThemeGenerationError
+from backend.app.services.theme_image_generator import ThemeGenerationError, image_failure_message
 from backend.app.services.user_cloudflare_credentials import get_credentials as get_cloudflare_credentials
 
 logger = logging.getLogger(__name__)
@@ -35,13 +35,11 @@ class DiaryImageDraft:
     image_data_uri: str | None
     image_url: str | None
     analysis: DiaryAnalysis
-    usage_date: date
     created_at: datetime
 
 
 _drafts: OrderedDict[str, DiaryImageDraft] = OrderedDict()
 _drafts_lock = threading.Lock()
-_refunded_drafts: set[str] = set()
 
 
 def _content_hash(content: str) -> str:
@@ -52,18 +50,6 @@ def _prune_expired(now: datetime) -> None:
     expired = [key for key, draft in _drafts.items() if now - draft.created_at > DRAFT_TTL]
     for key in expired:
         _drafts.pop(key, None)
-        _refunded_drafts.discard(key)
-
-
-def get_image_usage(db: Session, user_id: uuid.UUID) -> dict:
-    used = image_pipeline.get_today_usage(db, user_id)
-    limit = max(0, settings.daily_image_limit)
-    return {
-        "used": used,
-        "limit": limit,
-        "remaining": max(0, limit - used),
-        "usage_date": image_pipeline.today_kst(),
-    }
 
 
 def create_image_preview(db: Session, user: User, content: str, theme_id: int | None = None) -> dict:
@@ -113,10 +99,6 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
             status_code=422,
         )
 
-    usage_date = image_pipeline.today_kst()
-    if not image_pipeline._consume_daily_quota(db, user.id, usage_date):
-        raise AppError("DAILY_LIMIT_EXCEEDED", "오늘의 그림 생성 횟수를 모두 사용했어요.", status_code=429)
-
     image_data_uri: str | None = None
     image_url: str | None = None
     try:
@@ -130,11 +112,6 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
             image_data_uri = generate_image(final_prompt, credentials=credentials)
             decode_image_data_uri(image_data_uri)
     except Exception as error:
-        try:
-            image_pipeline._refund_daily_quota(db, user.id, usage_date)
-        except Exception as refund_error:
-            db.rollback()
-            logger.error("이미지 생성 횟수 환불 실패: user_id=%s error=%s", user.id, type(refund_error).__name__)
         if isinstance(error, (ValueError, StorageImageError)):
             raise AppError("IMAGE_GENERATION_FAILED", "생성된 이미지 데이터가 올바르지 않아 그림을 만들지 못했어요.", 502) from error
         if isinstance(error, ThemeGenerationError):
@@ -146,7 +123,7 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
             )
         else:
             logger.warning("일기 이미지 미리보기 생성 실패: user_id=%s error=%s", user.id, type(error).__name__)
-        raise AppError("IMAGE_GENERATION_FAILED", "그림을 만들지 못했어요. 잠시 후 다시 시도해 주세요.", 502) from error
+        raise AppError("IMAGE_GENERATION_FAILED", image_failure_message(error), 502) from error
 
     now = datetime.now(timezone.utc)
     preview_id = str(uuid.uuid4())
@@ -157,23 +134,19 @@ def create_image_preview(db: Session, user: User, content: str, theme_id: int | 
         image_data_uri=image_data_uri,
         image_url=image_url,
         analysis=analysis,
-        usage_date=usage_date,
         created_at=now,
     )
     with _drafts_lock:
         _prune_expired(now)
         if len(_drafts) >= MAX_CACHED_DRAFTS:
-            image_pipeline._refund_daily_quota(db, user.id, usage_date)
             raise AppError("IMAGE_PREVIEW_BUSY", "저장 대기 중인 그림이 많아요. 다시 시도해 주세요.", 503)
         _drafts[preview_id] = draft
 
-    usage = get_image_usage(db, user.id)
     return {
         "preview_id": preview_id,
         "image_url": image_url,
         "image_data_uri": image_data_uri,
         "used_keywords": analysis.keywords,
-        "remaining": usage["remaining"],
     }
 
 
@@ -219,19 +192,3 @@ def save_analysis(db: Session, diary_id: uuid.UUID, draft: DiaryImageDraft) -> N
 
 def mark_image_draft_saved(preview_id: str, user_id: uuid.UUID) -> None:
     discard_image_draft(preview_id, user_id)
-    with _drafts_lock:
-        _refunded_drafts.discard(preview_id)
-
-
-def refund_image_draft_usage(db: Session, draft: DiaryImageDraft) -> None:
-    """업로드/DB 저장에 실패한 경우 해당 미리보기의 횟수를 한 번만 돌려준다."""
-    with _drafts_lock:
-        if draft.preview_id in _refunded_drafts:
-            return
-        _refunded_drafts.add(draft.preview_id)
-    try:
-        image_pipeline._refund_daily_quota(db, draft.user_id, draft.usage_date)
-    except Exception:
-        with _drafts_lock:
-            _refunded_drafts.discard(draft.preview_id)
-        raise

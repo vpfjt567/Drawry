@@ -133,11 +133,6 @@ export default diarySlice.reducer;
 /** 한 날짜에 쓸 수 있는 일기 수 (날짜당 1개) */
 export const DIARIES_PER_DATE = 1;
 
-/** 그림 생성 토큰이 남아 있지 않을 때 보여 주는 안내 */
-export const IMAGE_QUOTA_ALERT = {
-  title: '오늘은 더 쓸 수 없어요',
-  message: '오늘의 그림 생성 토큰을 모두 사용했어요. 내일 다시 써 주세요.',
-};
 
 /** 날짜별 일기 묶음 { 'YYYY-MM-DD': [diary, ...] } */
 export function groupDiariesByDate(diaries) {

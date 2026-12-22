@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { getDiaryImageUsage } from '../api/diaryApi.js';
 import { listFriends } from '../api/friendApi.js';
 import WeeklyComicTab from '../components/comic/WeeklyComicTab.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
@@ -22,7 +21,7 @@ const TABS = [
 
 /**
  * 나의 마이페이지 (/mypage, 한주 만화 탭은 /mypage?tab=comics)
- * [이름] [계정 설정]          [친구 수 | 토큰(남은 그림 생성 횟수)]
+ * [이름] [계정 설정]          [친구 수]
  * [나의 일기 | 한주 만화]
  * 나의 일기: 메인과 같은 달력(크게) / 한주 만화: 한주 만화 3열 모아 보기
  * 친구 마이페이지도 ProfileCard·ProfileTabs·DiaryCalendar·ComicGrid를 같이 쓴다.
@@ -35,16 +34,12 @@ export default function MyPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'comics' ? 'comics' : 'diary';
   const [friendCount, setFriendCount] = useState(null);
-  const [tokens, setTokens] = useState(null); // 오늘 남은 그림 생성 횟수
 
   useEffect(() => {
     let ignore = false;
     listFriends()
       .then((friends) => !ignore && setFriendCount(friends.length))
       .catch((err) => console.error('[Drewary] 친구 수를 불러오지 못했어요', err));
-    getDiaryImageUsage()
-      .then((usage) => !ignore && setTokens(usage.remaining))
-      .catch((err) => console.error('[Drewary] 그림 생성 횟수를 불러오지 못했어요', err));
     return () => {
       ignore = true;
     };
@@ -75,7 +70,6 @@ export default function MyPage() {
           stats={[
             // 누르면 친구 목록 (/mypage/friends)
             { label: '친구', value: friendCount ?? '–', onClick: () => navigate('/mypage/friends') },
-            { label: '토큰', value: tokens ?? '–' },
           ]}
         />
 
