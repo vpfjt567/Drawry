@@ -38,22 +38,17 @@ export default function MainPage() {
     dispatch(selectDiary(diary.id));
     setDiaryTextOpen(true);
   };
-  const diaryWeeks = useMemo(() => {
-    const weeks = new Map();
-    for (const diary of diaries) {
-      if (diary.status !== 'completed') continue;
-      const monday = startOfWeek(diary.date);
-      const week = weeks.get(monday) || { count: 0, latestDate: diary.date };
-      week.count += 1;
-      if (diary.date > week.latestDate) week.latestDate = diary.date;
-      weeks.set(monday, week);
-    }
-    return [...weeks.entries()].sort(([a], [b]) => b.localeCompare(a));
-  }, [diaries]);
-  const selectedWeek = selectedDate ? diaryWeeks.find(([monday]) => monday === startOfWeek(selectedDate))?.[1] : null;
-  const latestWeek = diaryWeeks[0]?.[1] ?? null;
-  const comicDiaryCount = selectedWeek?.count ?? latestWeek?.count ?? 0;
-  const comicInitialDate = selectedWeek?.count ? selectedDate : latestWeek?.latestDate ?? selectedDate;
+  const comicInitialDate = todayKey();
+  const currentMonday = startOfWeek(comicInitialDate);
+  const { comicDiaryCount, comicImageDiaryCount } = useMemo(() => {
+    const completed = diaries.filter((diary) =>
+      diary.status === 'completed' && startOfWeek(diary.date) === currentMonday,
+    );
+    return {
+      comicDiaryCount: completed.length,
+      comicImageDiaryCount: completed.filter((diary) => diary.hasImage).length,
+    };
+  }, [diaries, currentMonday]);
 
   // 일기 쓰기 (미래 날짜·이미 쓴 날·그림 생성 횟수 확인 후 이동)
   const { write: handleWrite, checking: checkingQuota } = useWriteDiary(diaries);
@@ -119,9 +114,8 @@ export default function MainPage() {
               한주만화 그리기
             </button>
             <p className="text-sm text-ink-soft">
-              {comicDiaryCount >= 2
-                ? `${comicDiaryCount}개의 일기가 쌓였어요! 한주만화를 그려보세요!`
-                : '한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!'}
+              {`이번 주에 그림 일기 ${comicImageDiaryCount}개가 쌓였어요!`}
+              {comicDiaryCount < 2 && ' 한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!'}
             </p>
             </>
             )}
@@ -139,6 +133,7 @@ export default function MainPage() {
             initialDate={comicInitialDate}
             onCreateClose={() => setComicCreateOpen(false)}
             diaryCount={comicDiaryCount}
+            imageDiaryCount={comicImageDiaryCount}
             onCreateRequest={() => setComicCreateOpen(true)}
             onCountChange={setComicCount}
           />
