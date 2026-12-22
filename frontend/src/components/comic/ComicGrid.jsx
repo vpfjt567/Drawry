@@ -29,8 +29,9 @@ export default function ComicGrid({
 
   if (comics.length === 0) {
     return (
-      <p className="flex min-h-[240px] items-center justify-center rounded-[20px] border border-line bg-card text-[15px] text-ink-soft">
-        {emptyMessage}
+      // px-6: 상자 양쪽 여백, break-keep: 단어 중간에서 끊지 않는다. 문구는 줄바꿈(<br>)이 들어간 요소도 받을 수 있다
+      <p className="flex min-h-[240px] items-center justify-center break-keep rounded-[20px] border border-line bg-card px-6 text-center text-[15px] leading-relaxed text-ink-soft">
+        <span>{emptyMessage}</span>
       </p>
     );
   }

@@ -67,7 +67,13 @@ export default function WeeklyComicTab() {
       {loading ? <p className="flex min-h-[220px] items-center justify-center text-ink-soft">한주 만화를 불러오는 중…</p> : (
         <ComicGrid
           comics={comics}
-          emptyMessage="저장된 한주만화가 아직 없어요. 메인 화면에서 한주만화를 만들 수 있어요."
+          emptyMessage={
+            // 모바일(640px 미만)에서만 두 문장을 두 줄로 나눈다. PC에서는 한 줄
+            <>
+              저장된 한주만화가 아직 없어요. <br className="sm:hidden" />
+              메인 화면에서 한주만화를 만들 수 있어요.
+            </>
+          }
           onVisibilityChange={changeVisibility}
           onDelete={removeComic}
           onRegenerate={regenerate}
