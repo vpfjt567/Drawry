@@ -18,8 +18,8 @@ export default function MainLayout({ children }) {
             </Link>
             <MainHeaderIntro />
           </header>
-          {/* 본문이 짧아도 화면 아래까지 채운다 (챗봇 버튼이 화면 아래에 오도록) */}
-          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-16 sm:px-8 lg:px-[54px]">{children}</main>
+          {/* 본문이 짧아도 화면 아래까지 채운다 (챗봇 버튼이 화면 아래에 오도록). 푸터 위 여백: 1024px 미만 32px, 이상 64px */}
+          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-8 sm:px-8 lg:px-[54px] lg:pb-16">{children}</main>
         </div>
         <SideMenu />
       </div>
