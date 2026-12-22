@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { isLargeFont, toCssFontFamily } from '../../api/fontApi.js';
-import { ChevronLeftIcon, LockIcon } from '../icons.jsx';
+import { ChevronLeftIcon, ImageIcon, LockIcon } from '../icons.jsx';
 import { formatFullDate, fromDateKey, WEEKDAYS } from '../../utils/date.js';
 import FadeImage from '../FadeImage.jsx';
 
@@ -14,6 +14,7 @@ export default function DiaryDetailContent({
   headerActions = null,
   showPrivateStatus = true,
   showAiReview = true,
+  onSaveImage,
 }) {
   const weekday = WEEKDAYS[fromDateKey(diary.date).getDay()];
   const isPrivate = diary.visibility === false;
@@ -108,6 +109,16 @@ export default function DiaryDetailContent({
               </p>
             </div>
           </section>
+        )}
+
+        {/* 일기를 이미지로 저장하기: 오늘의 코멘트 아래 오른쪽. 코멘트처럼 나의 일기에서만 보인다 (친구 일기는 showAiReview=false) */}
+        {showAiReview && (
+          <div className="mt-4 flex justify-end">
+            <button type="button" onClick={onSaveImage} className={`${detailPillClass} text-ink hover:border-ink-soft`}>
+              <ImageIcon className="h-[18px] w-[18px]" />
+              일기를 이미지로 저장하기
+            </button>
+          </div>
         )}
       </article>
     </div>
