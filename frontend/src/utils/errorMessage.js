@@ -18,7 +18,6 @@ const ERROR_TITLES = {
   DIARY_ANALYSIS_FAILED: '일기를 분석하지 못했어요',
 
   // 그림 생성·저장
-  DAILY_LIMIT_EXCEEDED: '오늘 그림 생성 횟수를 다 썼어요',
   IMAGE_GENERATION_FAILED: '그림을 그리지 못했어요',
   IMAGE_PROMPT_TOO_LONG: '그림을 그리지 못했어요',
   IMAGE_PREVIEW_BUSY: '잠시 후 다시 시도해 주세요',
@@ -30,7 +29,6 @@ const ERROR_TITLES = {
 };
 
 const ERROR_HINTS = {
-  DAILY_LIMIT_EXCEEDED: '내일 다시 그릴 수 있어요. 오늘은 텍스트 일기로 저장할 수 있어요.',
   IMAGE_PROMPT_TOO_LONG: '일기 내용을 조금 줄여서 다시 생성해 주세요.',
 };
 

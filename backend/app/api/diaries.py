@@ -54,7 +54,6 @@ class DiaryImagePreviewResponse(BaseModel):
     image_url: str | None = None
     image_data_uri: str | None = None
     used_keywords: list[str]
-    remaining: int
 
 
 @router.put("/draft", response_model=DiaryResponse)
@@ -92,15 +91,6 @@ def _diary_response(
             "emotion_category": to_emotion_category(emotion),
         }
     )
-
-
-@router.get("/image-usage")
-def read_image_usage(
-    user: User = Depends(get_current_db_user),
-    db: Session = Depends(get_db),
-) -> dict:
-    """로그인 사용자 기준 KST 오늘의 이미지 생성 횟수."""
-    return diary_draft_service.get_image_usage(db, user.id)
 
 
 @router.post("/image-preview", response_model=DiaryImagePreviewResponse)
@@ -450,11 +440,6 @@ def update_diary(
                 delete_storage_object(uploaded_path)
             except StorageError as cleanup_error:
                 logger.error("일기 수정 이미지 업로드 실패 후 정리 실패: error=%s", type(cleanup_error).__name__)
-        if draft is not None:
-            try:
-                diary_draft_service.refund_image_draft_usage(db, draft)
-            except Exception:
-                logger.exception("일기 수정 이미지 생성 횟수 환불 실패: diary_id=%s", diary.id)
         raise AppError("IMAGE_STORAGE_FAILED", str(error), status_code=502) from error
     except Exception:
         db.rollback()
@@ -463,11 +448,6 @@ def update_diary(
                 delete_storage_object(uploaded_path)
             except StorageError as cleanup_error:
                 logger.error("일기 수정 실패 후 이미지 정리 실패: error=%s", type(cleanup_error).__name__)
-        if draft is not None:
-            try:
-                diary_draft_service.refund_image_draft_usage(db, draft)
-            except Exception:
-                logger.exception("일기 수정 이미지 생성 횟수 환불 실패: diary_id=%s", diary.id)
         raise
 
     if draft is not None:

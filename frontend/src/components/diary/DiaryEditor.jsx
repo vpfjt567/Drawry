@@ -4,14 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import {
   createDiaryImagePreview,
   deleteDiaryImagePreview,
-  getDiaryImageUsage,
   listDiaryThemes,
   saveDiaryDraft,
 } from '../../api/diaryApi.js';
 import { listFonts } from '../../api/fontApi.js';
 import useReturnTo from '../../hooks/useReturnTo.js';
 import useOpenDiaryDraft from '../../hooks/useOpenDiaryDraft.js';
-import { IMAGE_QUOTA_ALERT, saveDiary } from '../../store/diarySlice.js';
+import { saveDiary } from '../../store/diarySlice.js';
 import { useAlert, useConfirm } from '../AlertDialog.jsx';
 import { ChevronLeftIcon, CloseIcon, PaletteIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
@@ -57,7 +56,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   // 방금 생성한 그림(미리보기) 주소. 저장된 그림은 diary.imageUrl로 따로 본다
   const [imageUrl, setImageUrl] = useState(null);
   const [imagePreviewId, setImagePreviewId] = useState(null);
-  const [remainingGenerations, setRemainingGenerations] = useState(null);
   const [themes, setThemes] = useState([]);
   const [selectedThemeId, setSelectedThemeId] = useState(profileThemeId);
   const [themesLoading, setThemesLoading] = useState(false);
@@ -84,20 +82,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    getDiaryImageUsage()
-      .then((usage) => {
-        if (active) setRemainingGenerations(usage.remaining);
-      })
-      .catch((error) => {
-        console.error('[Drewary] 그림 생성 횟수 조회 실패', error);
-      });
-    return () => {
-      active = false;
     };
   }, []);
 
@@ -175,7 +159,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
     if (imagePreviewId) {
       const ok = await confirm({
         title: '그림을 지울까요?',
-        message: '방금 생성한 그림이 사라져요. 사용한 그림 생성 횟수는 돌아오지 않아요.',
+        message: '방금 생성한 그림이 사라져요.',
         confirmLabel: '지우기',
         cancelLabel: '그대로 두기',
       });
@@ -218,18 +202,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       });
       return;
     }
-    try {
-      const usage = remainingGenerations === null ? await getDiaryImageUsage() : null;
-      const remaining = usage?.remaining ?? remainingGenerations;
-      if (usage) setRemainingGenerations(usage.remaining);
-      if (remaining <= 0) {
-        showAlert(IMAGE_QUOTA_ALERT);
-        return;
-      }
-    } catch (error) {
-      showAlert({ title: '횟수를 확인하지 못했어요', message: error?.message || '잠시 후 다시 시도해 주세요.' });
-      return;
-    }
     setGenerating(true);
     try {
       const previousPreviewId = imagePreviewId;
@@ -237,15 +209,12 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       if (mountedRef.current) {
         setImagePreviewId(preview.preview_id);
         setImageUrl(preview.image_data_uri || preview.image_url);
-        setRemainingGenerations(preview.remaining);
       }
       if (previousPreviewId) {
         deleteDiaryImagePreview(previousPreviewId).catch(() => {});
       }
     } catch (error) {
       console.error('[Drewary] 그림 생성 실패', error);
-      // 에러 코드에 맞는 안내 (횟수 초과·분석 실패·그림체 문제 등). 횟수 초과면 남은 횟수도 0으로 맞춘다
-      if (error?.code === 'DAILY_LIMIT_EXCEEDED' && mountedRef.current) setRemainingGenerations(0);
       showAlert(toErrorAlert(error, '그림을 그리지 못했어요'));
     } finally {
       if (mountedRef.current) setGenerating(false);
@@ -274,9 +243,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
       navigate(back.returnTo); // 연 화면으로 (메인이면 방금 저장한 일기가 선택된 채로 보인다)
     } catch (error) {
       console.error('[Drewary] 일기 저장 실패', error);
-      getDiaryImageUsage()
-        .then((usage) => setRemainingGenerations(usage.remaining))
-        .catch(() => {});
       showAlert(
         error?.code === 'DIARY_ALREADY_EXISTS'
           ? { title: '이미 일기가 있어요', message: '이 날짜에는 이미 일기를 썼어요. 한 날짜에는 일기를 1개만 쓸 수 있어요.' }
@@ -361,11 +327,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           </button>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="font-serif text-[26px] font-bold text-ink lg:text-[30px]">{isEdit ? '일기 수정' : '일기 쓰기'}</h1>
-            {(
-              <span className="text-[13px] text-ink-soft" aria-live="polite">
-                남은 그림 생성 {remainingGenerations ?? '…'}회
-              </span>
-            )}
           </div>
         </div>
         <div className="ml-auto">
@@ -530,8 +491,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           <button
             type="button"
             onClick={handleGenerate}
-            disabled={generating || saving || remainingGenerations === 0}
-            title={remainingGenerations === 0 ? '오늘 그림 생성 횟수를 다 썼어요' : undefined}
+            disabled={generating || saving}
             className="group inline-flex h-[52px] items-center gap-2.5 rounded-full border-[1.5px] border-brown bg-gradient-to-b from-card to-[#f8ede2] pl-4 pr-5 text-[16px] font-semibold text-ink shadow-[0_2px_8px_rgba(59,42,32,0.08)] transition hover:-translate-y-px hover:bg-[#fbf3ea] hover:shadow-[0_6px_16px_rgba(59,42,32,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
           >
             {/* 물감 팔레트: 마우스를 올리면 살짝 기울고, 그리는 동안은 깜빡인다 */}
@@ -541,12 +501,6 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
               }`}
             />
             {generating ? '그리는 중…' : hasImage ? '다시 생성하기' : '그림 생성하기'}
-            {/* 남은 횟수 */}
-            {!generating && remainingGenerations != null && (
-              <span className="rounded-full bg-slide px-2 py-0.5 text-[12px] font-medium text-ink-soft">
-                {remainingGenerations}회
-              </span>
-            )}
           </button>
           <button type="button" onClick={handleSave} disabled={generating || saving} className={primaryClass}>
             {saving ? '저장 중…' : '저장하기'}
