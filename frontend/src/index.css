@@ -166,51 +166,36 @@ html textarea {
   width: 100%;
 }
 
-@container (min-width: 380px) {
-  .emotion-donut-card {
-    gap: 0.5rem;
-    padding-inline: 1.25rem;
+/* 이달의 감정: 넓으면 도넛을 조금 키운다 */
+@container (min-width: 420px) {
+  .emotion-donut-chart {
+    width: 112px;
+    height: 112px;
   }
-
-  .emotion-donut-summary {
-    text-align: center;
-  }
-
-  .emotion-donut-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 0.75rem;
-    row-gap: 0.25rem;
+  .emotion-donut-face {
+    width: 52px;
+    height: 52px;
   }
 }
 
-@container (max-width: 460px) {
-  .emotion-donut-card {
-    height: 160px;
-    gap: 0.5rem;
-    padding-block: 0.625rem;
+/* 좁은 상자(휴대폰, 340px 미만): 도넛을 위 가운데로, 범례 두 칸을 아래에 → 글자가 잘리거나 상자 밖으로 나가지 않게 */
+@container (max-width: 339px) {
+  .emotion-donut-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 0.75rem;
   }
-
-  .emotion-donut-chart {
-    width: 72px;
-    height: 72px;
+  .emotion-donut-center {
+    grid-column: 1 / -1;
+    grid-row: 1;
   }
-
-  .emotion-donut-face {
-    width: 34px;
-    height: 34px;
+  .emotion-donut-side-left {
+    grid-row: 2;
   }
-
-  .emotion-donut-legend {
-    display: flex;
-    min-height: 0;
-    flex: 1;
-    flex-direction: column;
+  .emotion-donut-side-right {
+    grid-row: 2;
   }
-
-  .emotion-donut-list-scroll {
-    min-height: 0;
-    flex: 1;
-    overflow-y: auto;
+  .emotion-donut-summary {
+    white-space: normal;
   }
 }
 
