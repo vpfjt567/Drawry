@@ -10,7 +10,6 @@ import FadeImage from '../FadeImage.jsx';
  * 한주 만화 슬라이드 (최신 주가 첫 번째). 만화를 누르면 한주 만화 팝업이 열린다
  * 만화가 없으면 상자 안에 드로리 + 안내 + [한주만화 그리기] 버튼 (위쪽 제목 줄 버튼은 메인에서 숨김)
  * - diaryCount: 이번 주 저장 완료 일기 수
- * - imageDiaryCount: 이번 주 그림 일기 수
  * - onCreateRequest: [한주만화 그리기]를 눌렀을 때
  * - onCountChange: 만화 개수를 불러오면 알려 줌 (메인 제목 줄 버튼 표시 여부)
  */
@@ -20,7 +19,6 @@ export default function ComicSlider({
   initialDate,
   onCreateClose,
   diaryCount = 0,
-  imageDiaryCount = 0,
   onCreateRequest,
   onCountChange,
 }) {
@@ -106,7 +104,7 @@ export default function ComicSlider({
               <img src="/img/drori/joy.svg" alt="" className="mb-1 h-20 w-20 object-contain" draggable={false} />
               <p className="text-[16px] text-ink">아직 한주 만화가 없어요</p>
               <p className="text-[14px] text-ink-soft">
-                {`이번 주에 그림 일기 ${imageDiaryCount}개가 쌓였어요!`}
+                {`이번 주에 하루 일기 ${diaryCount}개가 쌓였어요!`}
                 {diaryCount < 2 && ' 일기가 2개 이상인 지난 주도 선택할 수 있어요.'}
               </p>
               <button

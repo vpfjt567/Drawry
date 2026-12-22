@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { isLargeFont, toCssFontFamily } from '../../api/fontApi.js';
 import { ChevronLeftIcon, ImageIcon, LockIcon } from '../icons.jsx';
 import { formatFullDate, fromDateKey, WEEKDAYS } from '../../utils/date.js';
 import FadeImage from '../FadeImage.jsx';
+import { useAlert } from '../AlertDialog.jsx';
 
 export const detailPillClass =
   'inline-flex h-11 items-center gap-2 rounded-full border border-line bg-card px-4 text-[15px] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown sm:px-5 sm:text-[16px]';
@@ -14,12 +16,38 @@ export default function DiaryDetailContent({
   headerActions = null,
   showPrivateStatus = true,
   showAiReview = true,
-  onSaveImage,
 }) {
+  const showAlert = useAlert();
+  const [savingImage, setSavingImage] = useState(false);
   const weekday = WEEKDAYS[fromDateKey(diary.date).getDay()];
   const isPrivate = diary.visibility === false;
   const fontFamily = diary.fontFamily ? toCssFontFamily(diary.fontFamily) : null;
   const largeFont = diary.fontFamily ? isLargeFont(diary.fontFamily) : false; // 나눔펜처럼 작게 보이는 글씨체는 크게
+
+  async function saveDiaryImage() {
+    if (!diary.imageUrl || savingImage) return;
+    setSavingImage(true);
+    try {
+      const response = await fetch(diary.imageUrl);
+      if (!response.ok) throw new Error('Image download failed');
+      const image = await response.blob();
+      if (!image.type.startsWith('image/')) throw new Error('Invalid image response');
+      const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' })[image.type] || 'jpg';
+      const imageUrl = URL.createObjectURL(image);
+      const link = document.createElement('a');
+      link.href = imageUrl;
+      link.download = `drawry-${diary.date || diary.id}.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(imageUrl), 1000);
+      showAlert({ title: '그림 저장 완료!', message: '그림 다운로드를 시작했어요. 기기의 다운로드 목록을 확인해 주세요.' });
+    } catch {
+      showAlert({ title: '그림을 저장하지 못했어요', message: '그림을 불러올 수 없어요. 잠시 후 다시 시도해 주세요.' });
+    } finally {
+      setSavingImage(false);
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-[820px]">
@@ -111,12 +139,12 @@ export default function DiaryDetailContent({
           </section>
         )}
 
-        {/* 일기를 이미지로 저장하기: 오늘의 코멘트 아래 오른쪽. 코멘트처럼 나의 일기에서만 보인다 (친구 일기는 showAiReview=false) */}
-        {showAiReview && (
+        {/* 나의 일기에 저장된 그림이 있을 때만 다운로드 버튼을 표시한다. */}
+        {showAiReview && diary.hasImage !== false && diary.imageUrl && (
           <div className="mt-4 flex justify-end">
-            <button type="button" onClick={onSaveImage} className={`${detailPillClass} text-ink hover:border-ink-soft`}>
+            <button type="button" onClick={saveDiaryImage} disabled={savingImage} className={`${detailPillClass} text-ink hover:border-ink-soft disabled:opacity-60`}>
               <ImageIcon className="h-[18px] w-[18px]" />
-              일기를 이미지로 저장하기
+              {savingImage ? '저장 중…' : '그림 저장하기'}
             </button>
           </div>
         )}

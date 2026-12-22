@@ -36,14 +36,10 @@ export default function MainPage() {
   const openDiary = (diary) => dispatch(selectDiary(diary.id));
   const comicInitialDate = todayKey();
   const currentMonday = startOfWeek(comicInitialDate);
-  const { comicDiaryCount, comicImageDiaryCount } = useMemo(() => {
-    const completed = diaries.filter((diary) =>
+  const comicDiaryCount = useMemo(() => {
+    return diaries.filter((diary) =>
       diary.status === 'completed' && startOfWeek(diary.date) === currentMonday,
-    );
-    return {
-      comicDiaryCount: completed.length,
-      comicImageDiaryCount: completed.filter((diary) => diary.hasImage).length,
-    };
+    ).length;
   }, [diaries, currentMonday]);
 
   // 일기 쓰기 (미래 날짜·이미 쓴 날 확인 후 이동)
@@ -110,9 +106,9 @@ export default function MainPage() {
             </button>
             <p
               className="text-sm text-ink-soft xl:min-w-0 xl:truncate"
-              title={`이번 주에 그림 일기 ${comicImageDiaryCount}개가 쌓였어요!${comicDiaryCount < 2 ? ' 한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!' : ''}`}
+              title={`이번 주에 하루 일기 ${comicDiaryCount}개가 쌓였어요!${comicDiaryCount < 2 ? ' 한주만화는 일기를 2개 이상 작성해야 만들 수 있어요!' : ''}`}
             >
-              {`이번 주에 그림 일기 ${comicImageDiaryCount}개가 쌓였어요!`}
+              {`이번 주에 하루 일기 ${comicDiaryCount}개가 쌓였어요!`}
               {comicDiaryCount < 2 && ' 일기가 2개 이상인 지난 주도 선택할 수 있어요.'}
             </p>
             </>
@@ -131,7 +127,6 @@ export default function MainPage() {
             initialDate={comicInitialDate}
             onCreateClose={() => setComicCreateOpen(false)}
             diaryCount={comicDiaryCount}
-            imageDiaryCount={comicImageDiaryCount}
             onCreateRequest={() => setComicCreateOpen(true)}
             onCountChange={setComicCount}
           />
