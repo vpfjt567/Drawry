@@ -173,13 +173,13 @@ html textarea {
   }
 
   .emotion-donut-chart {
-    width: 128px;
-    height: 128px;
+    width: 108px;
+    height: 108px;
   }
 
   .emotion-donut-face {
-    width: 58px;
-    height: 58px;
+    width: 50px;
+    height: 50px;
   }
 
   .emotion-donut-legend {
@@ -194,12 +194,7 @@ html textarea {
   .emotion-donut-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 0.75rem;
-    row-gap: 0.125rem;
-  }
-
-  .emotion-donut-meta {
-    font-size: 12px;
-    line-height: 12px;
+    row-gap: 0.25rem;
   }
 }
 

@@ -57,7 +57,11 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
     <div className="emotion-donut-container">
       <div className={`emotion-donut-card flex flex-row items-center gap-2 rounded-[20px] border border-line bg-card px-3 py-4 ${className}`}>
       {/* 도넛 + 가운데 드로리 */}
-      <div className="emotion-donut-chart relative h-[104px] w-[104px] shrink-0">
+      <div className="emotion-donut-visual flex shrink-0 flex-col items-center gap-1">
+      <p className="h-4 text-[12px] font-medium leading-4 text-ink-soft">
+        {status === 'done' ? `총 ${total}일` : '\u00a0'}
+      </p>
+      <div className="emotion-donut-chart relative h-[84px] w-[84px]">
         <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90" role="img" aria-label={`${monthNumber}월 감정 비율`}>
           <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="var(--color-slide)" strokeWidth={STROKE} />
           {status === 'done' &&
@@ -74,18 +78,19 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
                 strokeDashoffset={-segment.start}
                 className="transition-[stroke-dasharray] duration-500"
               >
-                <title>{`${segment.label} ${segment.count}일`}</title>
+                <title>{`${segment.label} ${percent(segment.count)}%`}</title>
               </circle>
             ))}
         </svg>
         <img
           src={`/img/drori/${shown.length ? topCategory : 'calm'}.svg`}
           alt=""
-          className={`emotion-donut-face absolute left-1/2 top-1/2 h-[46px] w-[46px] -translate-x-1/2 -translate-y-1/2 object-contain ${
+          className={`emotion-donut-face absolute left-1/2 top-1/2 h-[38px] w-[38px] -translate-x-1/2 -translate-y-1/2 object-contain ${
             status === 'loading' ? 'animate-pulse opacity-60' : ''
           }`}
           draggable={false}
         />
+      </div>
       </div>
 
       {/* 범례·안내 (모바일: 상자 너비 전체) */}
@@ -125,17 +130,17 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
               {monthNumber}월 가장 많이 느낀 감정 ·{' '}
               <strong className="font-semibold text-ink">{shown[0].label}</strong>
             </p>
-            <ul className="emotion-donut-list grid grid-cols-2 gap-x-4 gap-y-1.5" aria-label={`${monthNumber}월 감정 순위`}>
+            <ul className="emotion-donut-list grid grid-cols-2 gap-x-3 gap-y-1" aria-label={`${monthNumber}월 감정 순위`}>
               {shown.map((item) => (
-                <li key={item.category} className="grid h-[26px] min-w-0 grid-cols-[10px_minmax(0,1fr)] grid-rows-[14px_10px] items-center gap-x-1 text-[12px] text-dark">
+                <li key={item.category} className="flex h-5 min-w-0 items-center gap-1.5 text-[12px] text-dark">
                   <span
                     aria-hidden="true"
-                    className="h-2.5 w-2.5 rounded-full"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: emotionColor(item.category) }}
                   />
                   <span className="min-w-0 truncate">{item.label}</span>
-                  <span className="emotion-donut-meta col-start-2 row-start-2 whitespace-nowrap text-[10px] leading-[10px] tabular-nums text-ink-soft">
-                    {item.count}일 · {percent(item.count)}%
+                  <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-ink-soft">
+                    {percent(item.count)}%
                   </span>
                 </li>
               ))}
