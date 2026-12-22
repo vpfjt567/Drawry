@@ -16,7 +16,8 @@ export default function ChatbotButton() {
 
   return (
     <>
-      <div className="pointer-events-none sticky top-[calc(100dvh_-_88px_-_env(safe-area-inset-bottom)_-_64px)] bottom-[calc(88px+env(safe-area-inset-bottom))] mt-10 flex justify-end lg:top-[calc(100dvh_-_32px_-_80px)] lg:bottom-8">
+      {/* mt: 본문 마지막 카드와 챗봇 버튼 사이 (1024px 미만은 푸터 위 여백을 줄이려고 0, 이상 40px) */}
+      <div className="pointer-events-none sticky top-[calc(100dvh_-_88px_-_env(safe-area-inset-bottom)_-_64px)] bottom-[calc(88px+env(safe-area-inset-bottom))] flex justify-end lg:top-[calc(100dvh_-_32px_-_80px)] lg:bottom-8 lg:mt-10">
         <button
           type="button"
           aria-label="AI 챗봇과 대화하기"
