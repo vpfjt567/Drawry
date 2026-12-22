@@ -10,12 +10,10 @@ export default function ProfileCard({ name, action = null, stats = [], trailing 
   return (
     <section
       aria-label="프로필"
-      // 모바일(640px 미만): 이름 줄과 숫자를 위아래로 쌓고 가운데 정렬. trailing만 있으면(친구 마이페이지) 모바일에서도 이름과 한 줄
-      className={`flex gap-5 rounded-[20px] border border-line bg-card px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-6 ${
-        trailing && stats.length === 0 ? 'flex-row items-center justify-between' : 'flex-col items-center'
-      }`}
+      // 모바일도 PC와 같이 이름(왼쪽)과 숫자·메뉴(오른쪽)를 한 줄 양끝에 둔다. 좁으면 이름 옆 버튼만 이름 아래로 내려간다
+      className="flex items-center justify-between gap-4 rounded-[20px] border border-line bg-card px-6 py-6 sm:gap-5 sm:px-8 sm:py-6"
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-center gap-3 sm:justify-start sm:gap-4">
+      <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
         <h1 className="min-w-0 break-all font-serif text-[26px] font-bold text-ink lg:text-[30px]">{name}</h1>
         {action}
       </div>
