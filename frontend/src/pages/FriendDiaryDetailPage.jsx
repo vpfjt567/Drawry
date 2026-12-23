@@ -6,6 +6,7 @@ import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
 import ChatbotButton from '../components/chat/ChatbotButton.jsx';
 import useReturnTo from '../hooks/useReturnTo.js';
+import { mergeImageUrls, useImageRefresh } from '../utils/imageRefresh.js';
 
 export default function FriendDiaryDetailPage() {
   const { friendId, diaryId } = useParams();
@@ -36,6 +37,12 @@ export default function FriendDiaryDetailPage() {
       active = false;
     };
   }, [friendId, diaryId, retryKey]);
+
+  // 그림 주소가 만료되면 주소만 새로 받는다
+  useImageRefresh(async () => {
+    const fresh = await getFriendDiary(friendId, diaryId);
+    setDiary((current) => current && mergeImageUrls([current], [fresh])[0]);
+  });
 
   if (status !== 'succeeded' || !diary) {
     return (

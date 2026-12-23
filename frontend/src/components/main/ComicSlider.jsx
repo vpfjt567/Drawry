@@ -5,6 +5,7 @@ import ComicModal from '../comic/ComicModal.jsx';
 import WeeklyComicCreateModal from '../comic/WeeklyComicCreateModal.jsx';
 import Slider from './Slider.jsx';
 import FadeImage from '../FadeImage.jsx';
+import { mergeImageUrls, useImageRefresh } from '../../utils/imageRefresh.js';
 
 /**
  * 한주 만화 슬라이드 (최신 주가 첫 번째). 만화를 누르면 한주 만화 팝업이 열린다
@@ -44,6 +45,12 @@ export default function ComicSlider({
   useEffect(() => {
     loadComics();
   }, [loadComics]);
+
+  // 그림 주소가 만료되면 보던 만화는 그대로 두고 주소만 새로 받는다
+  useImageRefresh(async () => {
+    const fresh = await listWeeklyComics();
+    setComics((items) => mergeImageUrls(items, fresh));
+  });
 
   useEffect(() => {
     const refreshAfterDelete = () => loadComics();

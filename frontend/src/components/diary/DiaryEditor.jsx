@@ -16,6 +16,7 @@ import { ChevronLeftIcon, CloseIcon, PaletteIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
 import { FontOptions, ThemeOptions } from './DiaryStyleOptions.jsx';
 import { toErrorAlert } from '../../utils/errorMessage.js';
+import { requestImageRefresh } from '../../utils/imageRefresh.js';
 
 const TITLE_MAX = 30;
 
@@ -453,7 +454,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
             {imagePreviewId && imageUrl ? (
               <img src={imageUrl} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
             ) : showSavedImage && diary.imageUrl ? (
-              <img src={diary.imageUrl} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
+              <img src={diary.imageUrl} onError={requestImageRefresh} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
             ) : showSavedImage ? (
               <p className="flex h-full items-center justify-center px-6 text-center text-[16px] text-ink-soft">
                 저장된 그림을 불러오지 못했어요.

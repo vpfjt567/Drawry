@@ -4,6 +4,7 @@ import { downloadImage } from '../../utils/downloadImage.js';
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, ImageIcon } from '../icons.jsx';
 import { useAlert } from '../AlertDialog.jsx';
 import FadeImage from '../FadeImage.jsx';
+import { requestImageRefresh } from '../../utils/imageRefresh.js';
 
 /**
  * 한주 만화 팝업 (메인 "한주 만화" 슬라이드를 누르면 열림)
@@ -38,6 +39,7 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
       await downloadImage(comic.imageUrl, `drawry-weekly-${comic.startDate}`);
       showAlert({ title: '그림 저장 완료!', message: '그림 다운로드를 시작했어요. 기기의 다운로드 목록을 확인해 주세요.' });
     } catch {
+      requestImageRefresh(); // 주소가 만료됐으면 새로 받아서, 다시 누르면 저장되게
       showAlert({ title: '그림을 저장하지 못했어요', message: '그림을 불러올 수 없어요. 잠시 후 다시 시도해 주세요.' });
     } finally {
       setSavingImage(false);
