@@ -183,7 +183,7 @@ export default function AccountSettingsPage() {
             <button
               type="submit"
               disabled={!canSave}
-              className="h-14 rounded-full bg-brown px-8 text-[17px] font-bold text-white shadow-[0_4px_12px_rgba(59,42,32,0.2)] transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-[52px] rounded-full bg-brown px-7 text-[17px] font-semibold text-white shadow-[0_4px_12px_rgba(59,42,32,0.2)] transition hover:bg-brown-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? '저장하는 중…' : '변경 사항 저장'}
             </button>
