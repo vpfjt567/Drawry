@@ -97,17 +97,17 @@ export default function ComicModal({ comics, index, onIndexChange, onClose, onVi
           {onVisibilityChange && (
             <div className="mt-2 flex justify-end">
               <div className="flex items-center gap-2.5 text-[14px] text-ink-soft">
-                <span id="comic-private-label">친구 비공개</span>
+                <span id="comic-visibility-label">친구에게 공개</span>
                 <button
                   type="button"
                   role="switch"
-                  aria-checked={!comic.visibility}
-                  aria-labelledby="comic-private-label"
+                  aria-checked={comic.visibility}
+                  aria-labelledby="comic-visibility-label"
                   disabled={changingVisibility}
                   onClick={toggleVisibility}
-                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60 ${comic.visibility ? 'bg-dash' : 'bg-brown'}`}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60 ${comic.visibility ? 'bg-brown' : 'bg-dash'}`}
                 >
-                  <span aria-hidden="true" className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow-[0_1px_3px_rgba(59,42,32,0.25)] transition-transform ${comic.visibility ? 'translate-x-0' : 'translate-x-5'}`} />
+                  <span aria-hidden="true" className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow-[0_1px_3px_rgba(59,42,32,0.25)] transition-transform ${comic.visibility ? 'translate-x-5' : 'translate-x-0'}`} />
                 </button>
               </div>
             </div>
