@@ -73,7 +73,7 @@ frontend/
     │   └── diarySlice.js      # 일기 목록, 선택한 날짜/일기 (달력 ↔ 슬라이드 연동)
     ├── components/
     │   ├── ScrollToTop.jsx    # 다른 화면으로 이동하면 맨 위로 (뒤로 가기는 제외)
-    │   ├── LoadingScreen.jsx  # 로딩 화면 (로그인 확인 중 등)
+    │   ├── LoadingScreen.jsx  # 로딩 화면 (로그인 확인 중 등): 드로리 스피너(img/drori-spinner.svg 128px) + "불러오는 중이에요…", 0.3초 뒤에 나타남
     │   ├── AlertDialog.jsx    # 알림창 (AlertProvider, useAlert)
     │   ├── icons.jsx          # 선 아이콘 모음
     │   ├── Footer.jsx         # 하단 푸터
