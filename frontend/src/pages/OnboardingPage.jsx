@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { updateMe } from '../api/userApi.js';
@@ -15,6 +15,20 @@ import Footer from '../components/Footer.jsx';
 import useSiteNameCheck from '../hooks/useSiteNameCheck.js';
 import { profileUpdated } from '../store/authSlice.js';
 
+function readDraft(key) {
+  if (!key) return {};
+  try {
+    return JSON.parse(sessionStorage.getItem(key) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+function clearDraft(key) {
+  if (!key) return;
+  try { sessionStorage.removeItem(key); } catch { /* Storage may be unavailable. */ }
+}
+
 /**
  * 가입 설정 (/onboarding) — 소셜 로그인 후 처음 한 번.
  * 1 기본 정보(닉네임·태어난 해·성별) → [Drewary 시작하기]
@@ -28,12 +42,22 @@ export default function OnboardingPage() {
   const navigate = useNavigate();
   const showAlert = useAlert();
   const profile = useSelector((state) => state.auth.profile);
+  const profileId = profile?.id ?? profile?.user_id;
+  const draftKey = profileId ? `drawry:onboarding-draft:${profileId}` : null;
+  const [draft] = useState(() => readDraft(draftKey));
 
-  const [siteName, setSiteName] = useState(profile?.site_name ?? '');
+  const [siteName, setSiteName] = useState(draft.siteName ?? profile?.site_name ?? '');
   const nameCheck = useSiteNameCheck(siteName);
-  const [birthYear, setBirthYear] = useState(profile?.birth_year ? String(profile.birth_year) : '');
-  const [gender, setGender] = useState(profile?.gender ?? null);
+  const [birthYear, setBirthYear] = useState(draft.birthYear ?? (profile?.birth_year ? String(profile.birth_year) : ''));
+  const [gender, setGender] = useState(draft.gender ?? profile?.gender ?? null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ siteName, birthYear, gender }));
+    } catch { /* Storage may be unavailable. */ }
+  }, [draftKey, siteName, birthYear, gender]);
 
   // 이미 가입 설정을 마친 사용자는 메인으로
   if (profile?.onboarding_completed) return <Navigate to="/" replace />;
@@ -55,6 +79,7 @@ export default function OnboardingPage() {
         gender,
         onboarding_completed: true,
       });
+      clearDraft(draftKey);
       dispatch(profileUpdated(updated));
       navigate('/', { replace: true });
     } catch (error) {
@@ -78,6 +103,7 @@ export default function OnboardingPage() {
               try {
                 // 현재 브라우저 세션만 종료해 로그인 시작 화면에서 소셜 계정을 다시 고를 수 있게 한다.
                 await signOut({ scope: 'local' });
+                clearDraft(draftKey);
                 navigate('/login', { replace: true });
               } catch (error) {
                 console.error('[Drewary] 로그인 화면으로 돌아가기 실패', error);
