@@ -136,6 +136,33 @@ export default function FriendNewsList({ className = '' }) {
     };
   }, [retryKey]);
 
+  // 다른 창·탭을 보다가 돌아오면 새 소식을 조용히 다시 불러온다 ("불러오는 중" 없이, 실패하면 보던 목록 유지)
+  useEffect(() => {
+    let active = true;
+    let requesting = false; // focus와 visibilitychange가 함께 일어나도 한 번만 요청
+    async function refresh() {
+      if (requesting || document.visibilityState !== 'visible') return;
+      requesting = true;
+      try {
+        const items = await listFriendNews();
+        if (!active) return;
+        setNews(items);
+        setError(null);
+      } catch (refreshError) {
+        console.error('[Drewary] 친구 소식 새로고침 실패', refreshError);
+      } finally {
+        requesting = false;
+      }
+    }
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh); // 휴대폰에서 다른 앱을 보다가 돌아올 때
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+
   async function openNews(item) {
     try {
       await markFriendNewsRead(item.notificationId);
