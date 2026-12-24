@@ -16,6 +16,17 @@ export default function useReturnTo() {
   return { returnTo, label, state: { from: returnTo } };
 }
 
+/**
+ * 친구 마이페이지를 열거나 볼 때 "< 메인" / "< 마이페이지"로 돌아갈 주소.
+ * 지금 화면 → 지금 화면을 연 곳(from) → 친구 일기를 보기 전에 친구 마이페이지를 연 곳(friendFrom) 순서로
+ * 메인이나 마이페이지를 찾고, 없으면 마이페이지.
+ */
+export function useFriendReturnPath() {
+  const { pathname, search, state } = useLocation();
+  const isHome = (path) => typeof path === 'string' && ['/', '/mypage'].includes(path.split('?')[0]);
+  return [pathname + search, state?.from, state?.friendFrom].find(isHome) ?? '/mypage';
+}
+
 /** 지금 화면 주소 (일기 화면을 열 때 state.from으로 넘김) */
 export function useCurrentPath() {
   const location = useLocation();

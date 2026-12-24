@@ -4,6 +4,8 @@ import { listFriends } from '../api/friendApi.js';
 import FriendComicTab from '../components/comic/FriendComicTab.jsx';
 import DiaryCalendar from '../components/diary/DiaryCalendar.jsx';
 import FriendMenu from '../components/friend/FriendMenu.jsx';
+import useFriendsChanged from '../hooks/useFriendsChanged.js';
+import { useFriendReturnPath } from '../hooks/useReturnTo.js';
 import { ChevronLeftIcon } from '../components/icons.jsx';
 import MainLayout from '../components/layout/MainLayout.jsx';
 import ChatbotButton from '../components/chat/ChatbotButton.jsx';
@@ -17,7 +19,7 @@ const TABS = [
 
 /**
  * 친구 마이페이지 (/friends/:friendId, 한주 만화 탭은 ?tab=comics)
- * < 친구 목록
+ * < 친구 목록 (팝업에서 왔을 때) 또는 < 메인, < 마이페이지
  * [닉네임                   ✓ 친구 ▾]  ← 누르면 "친구 삭제"
  * [일기 | 한주 만화]
  * 일기: 친구의 공개 일기 달력 (보기 전용). 일기를 누르면 친구 일기 상세로
@@ -28,12 +30,12 @@ export default function FriendProfilePage() {
   const { friendId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const from = location.state?.from;
-  const backTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')
-    ? from
-    : '/mypage/friends';
-  // 메인(친구 소식)에서 왔으면 "< 메인", 그 밖에는 "< 친구 목록"
-  const backLabel = backTo.split('?')[0] === '/' ? '메인' : '친구 목록';
+  const backTo = useFriendReturnPath(); // 연 곳 (메인 또는 마이페이지)
+  // 친구 관리 팝업의 친구 목록에서 왔으면 돌아가서 팝업을 다시 연다 (layout/SideMenu.jsx)
+  const fromFriendList = Boolean(location.state?.backToFriendList);
+  const backState = fromFriendList ? { reopenFriendList: true } : null;
+  // 팝업에서 왔으면 "< 친구 목록", 메인 친구 소식에서 왔으면 "< 메인", 그 밖에는 "< 마이페이지"
+  const backLabel = fromFriendList ? '친구 목록' : backTo.split('?')[0] === '/' ? '메인' : '마이페이지';
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab') === 'comics' ? 'comics' : 'diary';
   const [state, setState] = useState({ status: 'loading', friend: null }); // loading | done | notFound | error
@@ -51,12 +53,21 @@ export default function FriendProfilePage() {
       });
   }, [friendId]);
   useEffect(load, [load]);
+  // 친구 관리 팝업에서 이 친구를 삭제하면 "친구가 아니에요"로 바꾼다 (다른 친구를 삭제했으면 화면은 그대로)
+  useFriendsChanged(() => {
+    listFriends()
+      .then((friends) => {
+        if (!friends.some((item) => item.user.id === friendId)) setState({ status: 'notFound', friend: null });
+      })
+      .catch((error) => console.error('[Drewary] 친구 정보 실패', error));
+  });
 
   return (
     <MainLayout>
       <div className="mx-auto max-w-[820px]">
         <Link
           to={backTo}
+          state={backState}
           className="-ml-2 mb-5 inline-flex h-10 items-center gap-2 rounded-full px-2 text-[16px] text-ink-soft transition hover:text-ink focus-visible:outline-2 focus-visible:outline-brown lg:mb-6 lg:text-[17px]"
         >
           <ChevronLeftIcon className="h-5 w-5" strokeWidth={2.2} />
@@ -72,8 +83,8 @@ export default function FriendProfilePage() {
                   key={friendId}
                   friendId={friendId}
                   name={state.friend.user.siteName || '이 친구'}
-                  // 친구가 아니면 이 화면을 볼 수 없으므로 들어온 곳(메인·친구 목록)으로 돌아간다
-                  onRemoved={() => navigate(backTo, { replace: true })}
+                  // 친구가 아니면 이 화면을 볼 수 없으므로 들어온 곳(메인·마이페이지)으로 돌아간다
+                  onRemoved={() => navigate(backTo, { replace: true, state: backState })}
                 />
               }
             />
@@ -106,7 +117,7 @@ export default function FriendProfilePage() {
             {state.status === 'notFound' && (
               <>
                 <p className="text-[16px] text-ink">친구가 아니거나 찾을 수 없는 사용자예요.</p>
-                <Link to={backTo} className="text-[15px] text-ink underline underline-offset-4">
+                <Link to={backTo} state={backState} className="text-[15px] text-ink underline underline-offset-4">
                   돌아가기
                 </Link>
               </>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { getFriendDiary } from '../api/friendApi.js';
 import DiaryDetailContent from '../components/diary/DiaryDetailContent.jsx';
 import DiaryLoadState from '../components/diary/DiaryLoadState.jsx';
@@ -11,6 +11,9 @@ import { mergeImageUrls, useImageRefresh } from '../utils/imageRefresh.js';
 export default function FriendDiaryDetailPage() {
   const { friendId, diaryId } = useParams();
   const back = useReturnTo();
+  // 친구 마이페이지로 돌아갈 때, 그 화면을 처음 연 곳(메인·마이페이지)도 다시 넘긴다
+  const { friendFrom, backToFriendList } = useLocation().state ?? {};
+  const backState = { from: friendFrom, backToFriendList };
   const [diary, setDiary] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState(null);
@@ -54,7 +57,7 @@ export default function FriendDiaryDetailPage() {
         />
         {status === 'failed' && (
           <div className="mt-4 text-center">
-            <Link to={back.returnTo} className="text-[15px] text-ink underline underline-offset-4">
+            <Link to={back.returnTo} state={backState} className="text-[15px] text-ink underline underline-offset-4">
               친구 일기 목록으로 돌아가기
             </Link>
           </div>
@@ -69,6 +72,7 @@ export default function FriendDiaryDetailPage() {
         diary={diary}
         backTo={back.returnTo}
         backLabel={back.label}
+        backState={backState}
         showPrivateStatus={false}
         showAiReview={false}
       />

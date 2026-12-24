@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { listDiaryCalendar } from '../../api/diaryApi.js';
 import { listFriendDiaries } from '../../api/friendApi.js';
 import { useCurrentPath } from '../../hooks/useReturnTo.js';
@@ -53,6 +53,8 @@ export default function DiaryCalendar({
   const fill = size === 'main'; // 메인: xl에서 부모 높이 채우기
   const readOnly = Boolean(friendId);
   const navigate = useNavigate();
+  // 친구 마이페이지를 연 곳. 친구 일기를 보고 돌아와도 "< 메인"과 친구 목록 팝업 다시 열기를 잊지 않게 넘김
+  const { from: friendFrom, backToFriendList } = useLocation().state ?? {};
   const currentPath = useCurrentPath(); // 상세 화면에서 "뒤로"를 누르면 이 화면(메인·마이페이지)으로 돌아옴
   const openDiaryDraft = useOpenDiaryDraft();
   const showAlert = useAlert();
@@ -111,7 +113,7 @@ export default function DiaryCalendar({
   function handleDayClick(key) {
     if (readOnly) {
       const friendDiary = diariesByDate[key]?.[0];
-      if (friendDiary) navigate(`/friends/${friendId}/diaries/${friendDiary.id}`, { state: { from: currentPath } });
+      if (friendDiary) navigate(`/friends/${friendId}/diaries/${friendDiary.id}`, { state: { from: currentPath, friendFrom, backToFriendList } });
       return;
     }
     if (isFuture(key)) {

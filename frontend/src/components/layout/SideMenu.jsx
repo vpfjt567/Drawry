@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { NavLink, useLocation, useMatch } from 'react-router-dom';
+import { NavLink, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { listFriendRequests } from '../../api/friendApi.js';
 import { signOut } from '../../api/supabaseClient.js';
 import { selectDisplayName, selectEmail } from '../../store/authSlice.js';
@@ -14,7 +14,7 @@ import {
   ChevronRightIcon,
   LogoutIcon,
   UserIcon,
-  UserPlusIcon,
+  UsersIcon,
 } from '../icons.jsx';
 
 // 모바일·태블릿(1024px 미만): 하단 고정 바의 탭(아이콘 위, 글자 아래)
@@ -89,12 +89,16 @@ export default function SideMenu() {
 
   const [signingOut, setSigningOut] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
+  const [friendTab, setFriendTab] = useState('list'); // 친구 관리 팝업을 열 때 처음 보일 탭
 
   const [requestCount, setRequestCount] = useReceivedRequestCount(friendOpen);
 
-  // 다른 화면에서도 친구 추가 팝업을 열 수 있도록 이벤트 등록
+  // 다른 화면에서 친구 관리 팝업 열기: [친구 추가하기] 버튼은 친구 찾기 탭, 마이페이지 친구 수는 친구 목록 탭(detail.tab)
   useEffect(() => {
-    const open = () => setFriendOpen(true);
+    const open = (event) => {
+      setFriendTab(event.detail?.tab ?? 'search');
+      setFriendOpen(true);
+    };
 
     window.addEventListener(OPEN_FRIEND_ADD_EVENT, open);
 
@@ -102,6 +106,18 @@ export default function SideMenu() {
       window.removeEventListener(OPEN_FRIEND_ADD_EVENT, open);
     };
   }, []);
+
+  // 친구 목록에서 친구를 보고 뒤로 왔으면 팝업을 친구 목록 탭으로 다시 연다.
+  // 표시는 바로 지워서, 팝업을 닫고 새로고침해도 다시 열리지 않게 한다
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!location.state?.reopenFriendList) return;
+    const { reopenFriendList, ...state } = location.state;
+    setFriendTab('list');
+    setFriendOpen(true);
+    navigate(location.pathname + location.search, { replace: true, state });
+  }, [location, navigate]);
 
   // 로그아웃
   async function handleSignOut() {
@@ -193,7 +209,7 @@ export default function SideMenu() {
               : `lg:flex lg:gap-5 ${openClass}`
           }`}
         >
-          {/* 친구 추가 */}
+          {/* 친구 관리 (친구 목록·찾기·요청) */}
           <li>
             <button
               type="button"
@@ -201,21 +217,24 @@ export default function SideMenu() {
                 collapsed ? collapsedItemClass : ''
               }`}
               aria-haspopup="dialog"
-              onClick={() => setFriendOpen(true)}
+              onClick={() => {
+                setFriendTab('list');
+                setFriendOpen(true);
+              }}
               aria-label={
                 requestCount > 0
-                  ? `친구 추가, 받은 친구 요청 ${requestCount}개`
+                  ? `친구 관리, 받은 친구 요청 ${requestCount}개`
                   : undefined
               }
             >
               {/* 모바일·태블릿: 아이콘 위에 숫자 표시 */}
               <span className="relative">
-                <UserPlusIcon />
+                <UsersIcon />
 
                 {requestCount > 0 && (
                   <RequestBadge
                     count={requestCount}
-                    className={`absolute -top-1 left-2.5 inline-flex ${
+                    className={`absolute -top-1.5 left-4 inline-flex ${
                       collapsed ? '' : 'lg:hidden'
                     }`}
                   />
@@ -223,7 +242,7 @@ export default function SideMenu() {
               </span>
 
               <span className={collapsed ? tooltipClass : ''}>
-                친구 추가
+                친구 관리
               </span>
 
               {/* 데스크톱 펼친 상태: 메뉴 글자 옆에 숫자 */}
@@ -288,9 +307,10 @@ export default function SideMenu() {
         </ul>
       </nav>
 
-      {/* 친구 추가 모달 */}
+      {/* 친구 관리 모달 */}
       <FriendAddModal
         open={friendOpen}
+        initialTab={friendTab}
         onClose={() => setFriendOpen(false)}
         requestCount={requestCount}
         onRequestCountChange={setRequestCount}
@@ -304,7 +324,7 @@ export default function SideMenu() {
  * GET /friends/requests?type=received
  *
  * 처음 진입, 페이지 이동, 브라우저 포커스 복귀,
- * 친구 추가 팝업 닫기 시 요청 수를 다시 조회한다.
+ * 친구 관리 팝업 닫기 시 요청 수를 다시 조회한다.
  */
 function useReceivedRequestCount(modalOpen) {
   const { pathname } = useLocation();

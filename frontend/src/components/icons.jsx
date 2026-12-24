@@ -150,6 +150,14 @@ export const ImageIcon = (props) => (
   </Icon>
 );
 
+/** 친구 관리 (사람 둘) */
+export const UsersIcon = (props) => (
+  <Icon {...props}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M15.5 4.8a3.5 3.5 0 0 1 0 6.4M17.7 14.5c2.3.8 3.8 2.8 3.8 5.5" />
+  </Icon>
+);
+
 /** 친구 수락 (사람 + 체크) */
 export const UserCheckIcon = (props) => (
   <Icon {...props}>

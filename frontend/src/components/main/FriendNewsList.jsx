@@ -91,7 +91,7 @@ function NewsBadge({ item }) {
   );
 }
 
-/** 오른쪽 메뉴의 친구 추가 팝업 열기 (layout/SideMenu.jsx가 이 이벤트를 듣는다) */
+/** 오른쪽 메뉴의 친구 관리 팝업을 친구 찾기 탭으로 열기 (layout/SideMenu.jsx가 이 이벤트를 듣는다) */
 export const OPEN_FRIEND_ADD_EVENT = 'drewary:open-friend-add';
 function openFriendAdd() {
   window.dispatchEvent(new Event(OPEN_FRIEND_ADD_EVENT));
@@ -171,7 +171,7 @@ export default function FriendNewsList({ className = '' }) {
         ) : news.length === 0 ? (
           <div className="flex h-full min-h-[200px] flex-col items-center justify-center gap-1.5 px-4 text-center">
             <p className="text-[15px] text-ink-soft">아직 친구 소식이 없어요.</p>
-            {/* 새 사용자는 처음에 항상 이 화면을 보므로 무엇을 하면 되는지 안내 + 바로 친구 추가 팝업 */}
+            {/* 새 사용자는 처음에 항상 이 화면을 보므로 무엇을 하면 되는지 안내 + 바로 친구 찾기 팝업 */}
             <p className="text-[13px] text-ink-soft/80">친구를 추가하면 친구의 일기와 만화 소식을 볼 수 있어요.</p>
             <button type="button" onClick={openFriendAdd} className={`${FRIEND_ADD_BUTTON_CLASS} mt-2`}>
               친구 추가하기

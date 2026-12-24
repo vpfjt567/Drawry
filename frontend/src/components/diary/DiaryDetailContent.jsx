@@ -15,6 +15,7 @@ export default function DiaryDetailContent({
   diary,
   backTo = '/',
   backLabel = '메인으로 돌아가기',
+  backState = null, // 돌아갈 화면에 넘길 state (친구 마이페이지의 "< 메인" 유지)
   headerActions = null,
   showPrivateStatus = true,
   showAiReview = true,
@@ -46,6 +47,7 @@ export default function DiaryDetailContent({
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
             to={backTo}
+            state={backState}
             aria-label={backLabel}
             className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-ink transition hover:bg-slide focus-visible:outline-2 focus-visible:outline-brown"
           >

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   acceptFriendRequest,
   deleteFriendRequest,
@@ -8,11 +9,15 @@ import {
   sendFriendRequest,
   SITE_NAME_MAX_LENGTH,
 } from '../../api/friendApi.js';
+import { useFriendReturnPath } from '../../hooks/useReturnTo.js';
+import { notifyFriendsChanged } from '../../hooks/useFriendsChanged.js';
 import { useAlert } from '../AlertDialog.jsx';
 import { CheckIcon, CloseIcon, SearchIcon } from '../icons.jsx';
+import FriendList from './FriendList.jsx';
 import RequestBadge from './RequestBadge.jsx';
 
 const TABS = [
+  { id: 'list', label: '친구 목록' },
   { id: 'search', label: '친구 찾기' },
   { id: 'requests', label: '친구 요청' },
 ];
@@ -26,13 +31,32 @@ const textButton =
   'h-10 shrink-0 rounded-full px-3 text-[15px] text-ink-soft transition hover:text-ink focus-visible:outline-2 focus-visible:outline-brown disabled:cursor-wait disabled:opacity-60';
 
 /**
- * 친구 추가 팝업 (사이드 메뉴 "친구 추가")
+ * 친구 관리 팝업 (사이드 메뉴 "친구 관리", 2026-12-24 "친구 추가"에서 바뀜)
+ * [친구 목록] 닉네임을 누르면 친구 마이페이지로, 친구 삭제
  * [친구 찾기] 드루어리 닉네임(site_name, 한글 2~10자)을 정확히 입력해 검색 → 친구 추가 / 요청됨 / 친구
  * [친구 요청] 받은 요청(거절·수락), 보낸 요청(요청 취소)
+ * - 친구 목록에서 친구를 누르고 뒤로 가면 팝업이 친구 목록 탭으로 다시 열린다 (openFriendPage)
+ * - initialTab: 처음 열 탭. 메뉴는 친구 목록, [친구 추가하기] 버튼은 친구 찾기
  */
-export default function FriendAddModal({ open, onClose, requestCount = 0, onRequestCountChange }) {
+export default function FriendAddModal({ open, initialTab = 'list', onClose, requestCount = 0, onRequestCountChange }) {
   const dialogRef = useRef(null);
-  const [tab, setTab] = useState('search');
+  const navigate = useNavigate();
+  const friendReturnPath = useFriendReturnPath(); // 메인에서 열었으면 메인, 마이페이지에서 열었으면 마이페이지
+  const location = useLocation();
+
+  function openFriendPage(friendId) {
+    onClose();
+    // 지금 화면에 표시를 남겨 두면 브라우저 뒤로 가기로 돌아왔을 때 SideMenu가 팝업을 다시 연다
+    navigate(location.pathname + location.search, {
+      replace: true,
+      state: { ...location.state, reopenFriendList: true },
+    });
+    // backToFriendList: 친구 마이페이지의 "< 친구 목록" 버튼으로 돌아갈 때도 다시 열기
+    navigate(`/friends/${friendId}`, { state: { from: friendReturnPath, backToFriendList: true } });
+  }
+
+  const [selectedTab, setTab] = useState(null); // 아직 탭을 누르지 않았으면 null → initialTab
+  const tab = selectedTab ?? initialTab;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -41,9 +65,9 @@ export default function FriendAddModal({ open, onClose, requestCount = 0, onRequ
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
-  // 열 때마다 친구 찾기 탭부터
+  // 닫으면 고른 탭을 잊는다 → 열 때마다 initialTab부터
   useEffect(() => {
-    if (open) setTab('search');
+    if (!open) setTab(null);
   }, [open]);
 
   return (
@@ -63,7 +87,7 @@ export default function FriendAddModal({ open, onClose, requestCount = 0, onRequ
         <div className="px-5 pb-8 pt-7 sm:px-8 sm:pt-9">
           <div className="flex items-center justify-between">
             <h2 id="friend-add-title" className="font-serif text-[22px] font-bold sm:text-[26px]">
-              친구 추가
+              친구 관리
             </h2>
             <button
               type="button"
@@ -76,7 +100,7 @@ export default function FriendAddModal({ open, onClose, requestCount = 0, onRequ
           </div>
 
           {/* 탭 */}
-          <div role="tablist" aria-label="친구 추가" className="mt-7 grid grid-cols-2 border-b border-line">
+          <div role="tablist" aria-label="친구 관리" className="mt-7 grid grid-cols-3 border-b border-line">
             {TABS.map((item) => {
               const selected = tab === item.id;
               return (
@@ -89,14 +113,14 @@ export default function FriendAddModal({ open, onClose, requestCount = 0, onRequ
                   aria-controls={`friend-panel-${item.id}`}
                   aria-label={item.id === 'requests' && requestCount > 0 ? `${item.label}, 받은 요청 ${requestCount}개` : undefined}
                   onClick={() => setTab(item.id)}
-                  className={`-mb-px h-14 border-b-2 text-[18px] transition focus-visible:outline-2 focus-visible:outline-brown sm:text-[19px] ${
+                  className={`-mb-px h-14 whitespace-nowrap border-b-2 text-[16px] transition focus-visible:outline-2 focus-visible:outline-brown sm:text-[19px] ${
                     selected ? 'border-brown font-bold text-ink' : 'border-transparent text-ink-soft hover:text-ink'
                   }`}
                 >
                   {item.label}
-                  {/* 받은 친구 요청 수 (오른쪽 메뉴 '친구 추가' 옆 숫자와 같은 모양) */}
+                  {/* 받은 친구 요청 수 (오른쪽 메뉴 '친구 관리' 옆 숫자와 같은 모양) */}
                   {item.id === 'requests' && requestCount > 0 && (
-                    <RequestBadge count={requestCount} className="ml-1.5 inline-flex align-[3px]" />
+                    <RequestBadge count={requestCount} className="ml-1 inline-flex align-[2px] sm:ml-1.5 sm:align-[3px]" />
                   )}
                 </button>
               );
@@ -109,7 +133,14 @@ export default function FriendAddModal({ open, onClose, requestCount = 0, onRequ
             aria-labelledby={`friend-tab-${tab}`}
             className="min-h-[360px] pt-7"
           >
-            {tab === 'search' ? <SearchPanel onGoRequests={() => setTab('requests')} /> : <RequestsPanel onReceivedCountChange={onRequestCountChange} />}
+            {tab === 'list' && (
+              <ListPanel
+                onSelect={openFriendPage}
+                onAdd={() => setTab('search')}
+              />
+            )}
+            {tab === 'search' && <SearchPanel onGoRequests={() => setTab('requests')} />}
+            {tab === 'requests' && <RequestsPanel onReceivedCountChange={onRequestCountChange} />}
           </div>
         </div>
       )}
@@ -131,6 +162,24 @@ function UserName({ user }) {
 
 function Row({ children }) {
   return <li className="flex min-h-[80px] items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">{children}</li>;
+}
+
+/* ------------------------------------------------------------------ 친구 목록 */
+function ListPanel({ onSelect, onAdd }) {
+  const [count, setCount] = useState(null);
+  return (
+    <div>
+      {count > 0 && (
+        <p className="mb-2 text-[15px] text-ink-soft">
+          친구 <span className="font-medium text-ink">{count}</span>
+        </p>
+      )}
+      {/* 줄 안쪽 여백만큼 밖으로 빼서 닉네임 왼쪽 끝을 위 글자와 맞춤 */}
+      <div className="-mx-3 sm:-mx-4">
+        <FriendList onSelect={onSelect} onAdd={onAdd} onCountChange={setCount} />
+      </div>
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ 친구 찾기 */
@@ -306,6 +355,7 @@ function RequestsPanel({ onReceivedCountChange }) {
       }));
       // 받은 요청을 수락·거절하면 탭·메뉴 숫자도 바로 하나 줄인다
       if (list === 'received') onReceivedCountChange?.((count) => Math.max(0, count - 1));
+      if (action === acceptFriendRequest) notifyFriendsChanged(); // 뒤에 보이는 화면의 친구 수도 맞춤
     } catch (error) {
       console.error(`[Drewary] ${failTitle}`, error);
       showAlert({ title: failTitle, message: error.message });
