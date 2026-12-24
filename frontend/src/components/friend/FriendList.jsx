@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listFriends, removeFriend } from '../../api/friendApi.js';
-import useFriendsChanged, { notifyFriendsChanged } from '../../hooks/useFriendsChanged.js';
+import { notifyFriendsChanged } from '../../hooks/useFriendsChanged.js';
 import { useAlert, useConfirm } from '../AlertDialog.jsx';
 
 /**
- * 친구 목록 (친구 목록 페이지 /mypage/friends와 친구 관리 팝업의 "친구 목록" 탭에서 같이 쓴다)
+ * 친구 목록 (친구 관리 팝업의 "친구 목록" 탭, FriendAddModal.jsx)
  * [닉네임 ................ 친구 삭제]
  * - 친구 삭제: 확인창 → DELETE /friends/{id} → 목록에서 뺌
  * - onSelect(friendId): 닉네임을 눌렀을 때 / onAdd: 친구가 없을 때 나오는 [친구 추가하기]
@@ -16,18 +16,16 @@ export default function FriendList({ onSelect, onAdd, onCountChange }) {
   const [state, setState] = useState({ status: 'loading', friends: [] }); // loading | done | error
   const [removingId, setRemovingId] = useState(null);
 
-  // silent: 이미 보이는 목록을 그대로 둔 채 다시 불러온다 (실패해도 목록 유지)
-  const load = useCallback((silent = false) => {
-    if (!silent) setState({ status: 'loading', friends: [] });
+  const load = useCallback(() => {
+    setState({ status: 'loading', friends: [] });
     listFriends()
       .then((friends) => setState({ status: 'done', friends }))
       .catch((error) => {
         console.error('[Drewary] 친구 목록 실패', error);
-        if (!silent) setState({ status: 'error', friends: [] });
+        setState({ status: 'error', friends: [] });
       });
   }, []);
-  useEffect(() => load(), [load]);
-  useFriendsChanged(() => load(true));
+  useEffect(load, [load]);
 
   const count = state.status === 'done' ? state.friends.length : null;
   useEffect(() => {
@@ -70,7 +68,7 @@ export default function FriendList({ onSelect, onAdd, onCountChange }) {
         <p className="text-[15px] text-accent">친구 목록을 불러오지 못했어요.</p>
         <button
           type="button"
-          onClick={() => load()}
+          onClick={load}
           className="h-10 rounded-full border border-line bg-white px-4 text-[15px] text-ink hover:border-ink-soft"
         >
           다시 시도
