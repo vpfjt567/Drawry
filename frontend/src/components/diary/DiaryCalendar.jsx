@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { listDiaryCalendar } from '../../api/diaryApi.js';
@@ -20,6 +20,7 @@ import { useAlert } from '../AlertDialog.jsx';
 import EmotionStatsBar from './EmotionStatsBar.jsx';
 import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, PencilIcon, PlusIcon, TextLinesIcon } from '../icons.jsx';
 import FadeImage from '../FadeImage.jsx';
+import { mergeImageUrls, useImageRefresh } from '../../utils/imageRefresh.js';
 
 /**
  * 달력. 날짜 칸을 누르면
@@ -63,14 +64,17 @@ export default function DiaryCalendar({
   const currentMonth = toMonthKey(today);
   const [viewMonth, setViewMonth] = useState(toMonthKey(readOnly ? today : selectedDate));
 
-  useEffect(() => {
-    let active = true;
+  const loadMonth = useCallback(() => {
     const [year, month] = viewMonth.split('-').map(Number);
     const dateFrom = `${viewMonth}-01`;
     const dateTo = `${viewMonth}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+    return readOnly ? listFriendDiaries(friendId, dateFrom, dateTo) : listDiaryCalendar(dateFrom, dateTo);
+  }, [viewMonth, readOnly, friendId]);
 
+  useEffect(() => {
+    let active = true;
     setCalendarDiaries([]);
-    (readOnly ? listFriendDiaries(friendId, dateFrom, dateTo) : listDiaryCalendar(dateFrom, dateTo))
+    loadMonth()
       .then((items) => {
         if (active) setCalendarDiaries(items);
       })
@@ -81,7 +85,13 @@ export default function DiaryCalendar({
     return () => {
       active = false;
     };
-  }, [viewMonth, readOnly, friendId]);
+  }, [loadMonth]);
+
+  // 그림 주소가 만료되면 주소만 새로 받는다
+  useImageRefresh(async () => {
+    const fresh = await loadMonth();
+    setCalendarDiaries((items) => mergeImageUrls(items, fresh));
+  });
 
   // 슬라이드를 넘겨 다른 달의 일기가 선택되면 달력도 그 달로 이동 (친구 달력은 제외)
   useEffect(() => {

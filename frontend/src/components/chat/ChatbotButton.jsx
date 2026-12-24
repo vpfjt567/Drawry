@@ -7,7 +7,7 @@ import ChatbotModal from './ChatbotModal.jsx';
  *   여백 너비 = 본문 안쪽 여백 54px + 본문 바깥 여백 (100vw - 오른쪽 메뉴 268px - 본문 최대 너비 1440px) / 2
  *   1808px부터 여백이 104px 이상이라 80px 버튼이 들어간다.
  * - 그보다 좁으면: 본문 오른쪽 끝에 맞춰 내용 위에 겹쳐 뜬다.
- * - 1024px 미만: 하단 메뉴 바 위에 뜬다.
+ * - 1024px 미만: 하단 메뉴 바(약 67px) 13px 위에 뜬다. 1024px 이상은 화면 아래에서 32px.
  * - top과 bottom을 함께 줘서 본문이 짧아도 화면 아래에 붙는다 (top = 화면 높이 - bottom 여백 - 버튼 높이).
  *   MainLayout의 <main>이 화면 높이를 채워야 동작한다.
  */
@@ -16,8 +16,9 @@ export default function ChatbotButton() {
 
   return (
     <>
-      {/* mt: 본문 마지막 카드와 챗봇 버튼 사이 (1024px 미만은 푸터 위 여백을 줄이려고 0, 이상 40px) */}
-      <div className="pointer-events-none sticky top-[calc(100dvh_-_88px_-_env(safe-area-inset-bottom)_-_64px)] bottom-[calc(88px+env(safe-area-inset-bottom))] flex justify-end lg:top-[calc(100dvh_-_32px_-_80px)] lg:bottom-8 lg:mt-10">
+      {/* 위아래 여백: 1024px 미만은 마지막 카드와 푸터 사이 96px의 가운데에 오도록 위 16px·아래 16px
+          (아래는 MainLayout 본문 여백 32px에서 16px을 당긴다). 1024px 이상은 위 40px */}
+      <div className="pointer-events-none sticky top-[calc(100dvh_-_80px_-_env(safe-area-inset-bottom)_-_64px)] bottom-[calc(80px+env(safe-area-inset-bottom))] flex justify-end lg:top-[calc(100dvh_-_32px_-_80px)] lg:bottom-8 max-lg:mt-4 max-lg:-mb-4 lg:mt-10">
         <button
           type="button"
           aria-label="AI 챗봇과 대화하기"

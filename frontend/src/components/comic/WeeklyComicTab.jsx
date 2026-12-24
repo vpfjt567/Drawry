@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { deleteWeeklyComic, listWeeklyComics, updateWeeklyComicVisibility } from '../../api/weeklyComicApi.js';
 import { useAlert, useConfirm } from '../AlertDialog.jsx';
+import { mergeImageUrls, useImageRefresh } from '../../utils/imageRefresh.js';
 import ComicGrid from './ComicGrid.jsx';
 import WeeklyComicCreateModal from './WeeklyComicCreateModal.jsx';
 
@@ -28,6 +29,12 @@ export default function WeeklyComicTab() {
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
+
+  // 그림 주소가 만료되면 주소만 새로 받는다
+  useImageRefresh(async () => {
+    const fresh = await listWeeklyComics();
+    setComics((items) => mergeImageUrls(items, fresh));
+  });
 
   async function changeVisibility(comic, visibility) {
     try {

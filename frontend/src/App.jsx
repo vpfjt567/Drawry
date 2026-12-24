@@ -1,5 +1,6 @@
 
 import './App.css';
+import { useDispatch } from 'react-redux';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AlertProvider } from './components/AlertDialog.jsx';
 import AuthListener from './components/auth/AuthListener.jsx';
@@ -15,8 +16,13 @@ import FriendProfilePage from './pages/FriendProfilePage.jsx';
 import MainPage from './pages/MainPage.jsx';
 import MyPage from './pages/MyPage.jsx';
 import OnboardingPage from './pages/OnboardingPage.jsx';
+import { refreshDiaryImages } from './store/diarySlice.js';
+import { useImageRefresh } from './utils/imageRefresh.js';
 
 export default function App() {
+  const dispatch = useDispatch();
+  useImageRefresh(() => dispatch(refreshDiaryImages())); // 나의 일기 그림 주소가 만료되면 새로 받기
+
   return (
     <AlertProvider>
       <AuthListener />

@@ -393,7 +393,7 @@ const weekCounts = useMemo(() => {
                 {analyzing ? <span className="inline-flex items-center gap-2"><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-white" />이번 주 이야기를 정리하고 있어요…</span> : '다음'}
               </button>
             </div>
-            <p className="text-xs text-ink-soft color-[#8a8a8a]">*이미 그림이 생성된 한주만화는 다시 그리기 기능을 이용해주세요*</p>
+            <p className="mt-3 text-xs text-ink-soft color-[#8a8a8a]">*이미 그림이 생성된 한주만화는 다시 그리기 기능을 이용해주세요*</p>
           </>
         )}
 

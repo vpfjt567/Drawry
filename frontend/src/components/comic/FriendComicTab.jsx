@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listFriendWeeklyComics } from '../../api/weeklyComicApi.js';
+import { mergeImageUrls, useImageRefresh } from '../../utils/imageRefresh.js';
 import ComicGrid from './ComicGrid.jsx';
 
 /**
@@ -24,6 +25,12 @@ export default function FriendComicTab({ friendId }) {
     };
   }, [friendId]);
   useEffect(load, [load]);
+
+  // 그림 주소가 만료되면 주소만 새로 받는다
+  useImageRefresh(async () => {
+    const fresh = await listFriendWeeklyComics(friendId);
+    setState((current) => ({ ...current, comics: mergeImageUrls(current.comics, fresh) }));
+  });
 
   if (state.status === 'loading') {
     return (

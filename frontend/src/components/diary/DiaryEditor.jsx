@@ -16,6 +16,7 @@ import { ChevronLeftIcon, CloseIcon, PaletteIcon } from '../icons.jsx';
 import DatePicker from './DatePicker.jsx';
 import { FontOptions, ThemeOptions } from './DiaryStyleOptions.jsx';
 import { toErrorAlert } from '../../utils/errorMessage.js';
+import { requestImageRefresh } from '../../utils/imageRefresh.js';
 
 const TITLE_MAX = 30;
 
@@ -51,7 +52,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   const isEdit = Boolean(diary);
   const [title, setTitle] = useState(diary?.title ?? initialTitle);
   const [content, setContent] = useState(diary?.content ?? initialContent);
-  // 공개 여부 (백엔드 visibility). 시안 기준 새 일기는 스위치 꺼짐 = 친구 공개로 시작
+  // 공개 여부 (백엔드 visibility). 새 일기는 스위치 켜짐 = 친구 공개로 시작
   const [visibility, setVisibility] = useState(diary?.visibility ?? initialVisibility ?? true);
   // 방금 생성한 그림(미리보기) 주소. 저장된 그림은 diary.imageUrl로 따로 본다
   const [imageUrl, setImageUrl] = useState(null);
@@ -337,29 +338,29 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
 
       {/* 제목·내용 */}
       <section aria-label="일기 내용" className="rounded-[20px] border border-line bg-card px-5 py-8 sm:px-12 sm:py-11">
-        {/* 제목 줄: 제목(왼쪽) · 친구 비공개(오른쪽) */}
+        {/* 제목 줄: 제목(왼쪽) · 친구에게 공개(오른쪽) */}
         <div className="flex items-center justify-between gap-3">
           <label htmlFor="diary-title" className="block text-[15px] font-semibold text-ink">
             제목
           </label>
-          {/* 친구 비공개 스위치 (켜면 비공개 = visibility false, 끄면 친구 공개 = visibility true) */}
+          {/* 친구에게 공개 스위치 (켜면 친구 공개 = visibility true, 끄면 비공개 = false). 한주만화 만들기와 같은 기준 */}
           <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-ink-soft">
-            <span id="diary-private-label">친구 비공개</span>
+            <span id="diary-visibility-label">친구에게 공개</span>
             <button
               type="button"
               role="switch"
-              aria-checked={!visibility}
-              aria-labelledby="diary-private-label"
+              aria-checked={visibility}
+              aria-labelledby="diary-visibility-label"
               onClick={() => setVisibility((current) => !current)}
               disabled={saving}
               className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:opacity-60 ${
-                visibility ? 'bg-dash' : 'bg-brown'
+                visibility ? 'bg-brown' : 'bg-dash'
               }`}
             >
               <span
                 aria-hidden="true"
                 className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow-[0_1px_3px_rgba(59,42,32,0.25)] transition-transform ${
-                  visibility ? 'translate-x-0' : 'translate-x-5'
+                  visibility ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
             </button>
@@ -453,7 +454,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
             {imagePreviewId && imageUrl ? (
               <img src={imageUrl} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
             ) : showSavedImage && diary.imageUrl ? (
-              <img src={diary.imageUrl} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
+              <img src={diary.imageUrl} onError={requestImageRefresh} alt={`${title || '일기'} 그림`} className="h-full w-full object-cover" draggable={false} />
             ) : showSavedImage ? (
               <p className="flex h-full items-center justify-center px-6 text-center text-[16px] text-ink-soft">
                 저장된 그림을 불러오지 못했어요.

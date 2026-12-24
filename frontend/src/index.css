@@ -160,6 +160,11 @@ html textarea {
   animation: img-fade-in 0.35s ease-out;
 }
 
+/* 전체 화면 로딩 (components/LoadingScreen.jsx): 0.3초 안에 끝나면 보이지 않고, 넘으면 부드럽게 나타남 */
+.loading-appear {
+  animation: img-fade-in 0.35s ease-out 0.3s backwards;
+}
+
 .emotion-donut-container {
   container-type: inline-size;
   min-width: 0;
