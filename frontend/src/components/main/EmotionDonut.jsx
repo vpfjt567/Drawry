@@ -110,16 +110,12 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
   return (
     <div className="emotion-donut-container">
       <div className={`emotion-donut-card flex flex-col gap-3 rounded-[20px] border border-line bg-card px-4 py-4 ${className}`}>
-        {/* 위: 가장 많이 느낀 감정 + 총 일수 (한 줄, 길면 말줄임) */}
-        <p className="emotion-donut-summary min-w-0 truncate text-center text-[13px] leading-5 text-ink-soft">
-          {hasData ? (
-            <>
-              {monthNumber}월 가장 많이 느낀 감정 · <strong className="font-semibold text-ink">{shown[0].label}</strong> · 총 {total}일
-            </>
-          ) : (
-            '\u00a0'
-          )}
-        </p>
+        {/* 위: 가장 많이 느낀 감정 + 총 일수 (한 줄, 길면 말줄임). 기록이 있을 때만 */}
+        {hasData && (
+          <p className="emotion-donut-summary min-w-0 truncate text-center text-[13px] leading-5 text-ink-soft">
+            {monthNumber}월 가장 많이 느낀 감정 · <strong className="font-semibold text-ink">{shown[0].label}</strong> · 총 {total}일
+          </p>
+        )}
 
         {hasData ? (
           // 가운데 도넛 + 양옆 범례 (좁으면 index.css에서 도넛 위·범례 아래로 바뀜)
@@ -129,8 +125,9 @@ export default function EmotionDonut({ month, refreshKey, className = '' }) {
             <div className="emotion-donut-side-right flex min-w-0 justify-start">{legendList(rightItems, 'right')}</div>
           </div>
         ) : (
-          // 불러오는 중·실패·기록 없음: 도넛 + 안내 문구
-          <div className="flex min-w-0 items-center gap-4">
+          // 불러오는 중·실패·기록 없음: 도넛 + 안내 문구를 상자 세로 가운데에
+          // (py-4 = 요약 줄 20px + 간격 12px를 위아래로 나눈 값 → 상자 높이는 기록이 있을 때와 같다)
+          <div className="flex min-w-0 items-center gap-4 py-4">
             {donut}
             <div className="min-w-0 flex-1">
               {status === 'loading' && (
