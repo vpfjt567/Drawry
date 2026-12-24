@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   createDiaryImagePreview,
   deleteDiaryImagePreview,
@@ -8,6 +8,7 @@ import {
   saveDiaryDraft,
 } from '../../api/diaryApi.js';
 import { listFonts } from '../../api/fontApi.js';
+import { getCloudflareCredentials } from '../../api/userApi.js';
 import useReturnTo from '../../hooks/useReturnTo.js';
 import useOpenDiaryDraft from '../../hooks/useOpenDiaryDraft.js';
 import { saveDiary } from '../../store/diarySlice.js';
@@ -38,9 +39,10 @@ const primaryClass =
  *   · 저장된 그림(수정): 확인 후 숨기고, 저장하면 그림이 삭제된다 (remove_image: true, 되돌릴 수 없음)
  * - 오른쪽 위 날짜 선택: 일기 있는 날 → 그 일기 수정 / 없는 날 → 일기 쓰기
  */
-export default function DiaryEditor({ date, diary = null, initialTitle = '', initialContent = '', initialVisibility, initialFontId }) {
+export default function DiaryEditor({ date, diary = null, initialTitle = '', initialContent = '', initialVisibility, initialFontId, restoredEditor }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const back = useReturnTo(); // 연 화면(메인·마이페이지)으로 돌아가기
   const openDiaryDraft = useOpenDiaryDraft();
   const showAlert = useAlert();
@@ -50,35 +52,36 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   const profileFontId = useSelector((state) => state.auth.profile?.font_id ?? null);
 
   const isEdit = Boolean(diary);
-  const [title, setTitle] = useState(diary?.title ?? initialTitle);
-  const [content, setContent] = useState(diary?.content ?? initialContent);
+  const [title, setTitle] = useState(restoredEditor?.title ?? diary?.title ?? initialTitle ?? '');
+  const [content, setContent] = useState(restoredEditor?.content ?? diary?.content ?? initialContent ?? '');
   // 공개 여부 (백엔드 visibility). 새 일기는 스위치 켜짐 = 친구 공개로 시작
-  const [visibility, setVisibility] = useState(diary?.visibility ?? initialVisibility ?? true);
+  const [visibility, setVisibility] = useState(restoredEditor?.visibility ?? diary?.visibility ?? initialVisibility ?? true);
   // 방금 생성한 그림(미리보기) 주소. 저장된 그림은 diary.imageUrl로 따로 본다
   const [imageUrl, setImageUrl] = useState(null);
   const [imagePreviewId, setImagePreviewId] = useState(null);
   const [themes, setThemes] = useState([]);
-  const [selectedThemeId, setSelectedThemeId] = useState(profileThemeId);
+  const [selectedThemeId, setSelectedThemeId] = useState(restoredEditor?.themeId ?? profileThemeId);
   const [themesLoading, setThemesLoading] = useState(false);
   const [themesError, setThemesError] = useState(null);
   const [themesRetryKey, setThemesRetryKey] = useState(0);
   // 글씨체 선택은 저장된 일기 상세 화면에 적용한다.
   const [fonts, setFonts] = useState({ status: 'loading', items: [] });
   const [fontsRetryKey, setFontsRetryKey] = useState(0);
-  const [selectedFontId, setSelectedFontId] = useState(diary?.fontId ?? initialFontId ?? profileFontId);
+  const [selectedFontId, setSelectedFontId] = useState(restoredEditor?.fontId ?? diary?.fontId ?? initialFontId ?? profileFontId);
   const [generating, setGenerating] = useState(false);
+  const [checkingConnection, setCheckingConnection] = useState(false);
   const [saving, setSaving] = useState(false);
   // 수정: 저장된 그림이 있는지 (hasImage는 저장 경로 기준이라, 저장소 오류로 주소를 못 받은 그림 일기도 포함)
   const hasSavedImage = isEdit && Boolean(diary.hasImage ?? diary.imageUrl);
   // 수정: 저장된 그림을 [X]로 지웠는지 (저장하면 remove_image로 삭제)
-  const [savedImageRemoved, setSavedImageRemoved] = useState(false);
+  const [savedImageRemoved, setSavedImageRemoved] = useState(restoredEditor?.savedImageRemoved ?? false);
   const showSavedImage = hasSavedImage && !savedImageRemoved && !imagePreviewId;
   const hasImage = Boolean(imagePreviewId) || showSavedImage; // 지금 화면에 그림이 있는지
 
   const titleRef = useRef(null);
   const contentRef = useRef(null);
   const mountedRef = useRef(true);
-  const themeSelectionTouchedRef = useRef(false);
+  const themeSelectionTouchedRef = useRef(restoredEditor?.themeId != null);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -195,7 +198,52 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
   }
 
   async function handleGenerate() {
-    if (generating || !validate()) return;
+    if (generating || checkingConnection || saving) return;
+    setCheckingConnection(true);
+    try {
+      const connection = await getCloudflareCredentials();
+      if (!mountedRef.current) return;
+      if (!connection.connected) {
+        const goToSettings = await confirm({
+          title: 'Cloudflare 키 등록이 필요해요',
+          message: '그림을 생성하려면 Cloudflare 계정을 먼저 연결해 주세요. 작성 내용을 임시 보관하고 계정 설정으로 이동할게요. 생성한 미리보기 그림은 임시 저장되지 않아요.',
+          confirmLabel: '키 등록하러 가기',
+          cancelLabel: '취소',
+        });
+        if (!goToSettings || !mountedRef.current) return;
+        const editor = {
+          title, content, visibility, fontId: selectedFontId,
+          themeId: selectedThemeId, savedImageRemoved,
+        };
+        // 완료된 일기는 서버의 초안으로 바꾸지 않고 돌아올 화면에 수정 내용을 보관한다.
+        let draftId = null;
+        if (!isEdit) {
+          const draft = await saveDiaryDraft({ date, title, content, visibility, fontId: selectedFontId });
+          draftId = draft.id;
+        }
+        if (!mountedRef.current) return;
+        if (imagePreviewId) deleteDiaryImagePreview(imagePreviewId).catch(() => {});
+        const diaryPath = location.pathname + location.search;
+        const returnState = { ...location.state, ...(draftId && { resumedDraftId: draftId }), restoredEditor: editor };
+        // 브라우저 뒤로 가기로 돌아와도 임시 보관한 내용을 복원한다.
+        navigate(diaryPath, { replace: true, state: returnState });
+        navigate('/mypage/settings#cloudflare-credentials-title', {
+          state: {
+            diaryReturn: {
+              path: diaryPath,
+              state: returnState,
+            },
+          },
+        });
+        return;
+      }
+    } catch (error) {
+      if (mountedRef.current) showAlert(toErrorAlert(error, '연결 확인 또는 임시 저장을 완료하지 못했어요'));
+      return;
+    } finally {
+      if (mountedRef.current) setCheckingConnection(false);
+    }
+    if (!validate()) return;
     if (!selectedThemeId) {
       showAlert({
         title: '그림 테마를 불러오지 못했어요',
@@ -493,7 +541,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
           <button
             type="button"
             onClick={handleGenerate}
-            disabled={generating || saving}
+            disabled={generating || saving || checkingConnection}
             className="group inline-flex h-[52px] items-center gap-2.5 rounded-full border-[1.5px] border-brown bg-gradient-to-b from-card to-[#f8ede2] pl-4 pr-5 text-[16px] font-semibold text-ink shadow-[0_2px_8px_rgba(59,42,32,0.08)] transition hover:-translate-y-px hover:bg-[#fbf3ea] hover:shadow-[0_6px_16px_rgba(59,42,32,0.14)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brown disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
           >
             {/* 물감 팔레트: 마우스를 올리면 살짝 기울고, 그리는 동안은 깜빡인다 */}
@@ -502,7 +550,7 @@ export default function DiaryEditor({ date, diary = null, initialTitle = '', ini
                 generating ? 'animate-pulse' : ''
               }`}
             />
-            {generating ? '그리는 중…' : hasImage ? '다시 생성하기' : '그림 생성하기'}
+            {checkingConnection ? '연결 확인 중…' : generating ? '그리는 중…' : hasImage ? '다시 생성하기' : '그림 생성하기'}
           </button>
           <button type="button" onClick={handleSave} disabled={generating || saving} className={primaryClass}>
             {saving ? '저장 중…' : '저장하기'}

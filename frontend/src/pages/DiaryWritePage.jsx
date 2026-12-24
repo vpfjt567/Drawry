@@ -112,7 +112,7 @@ export default function DiaryWritePage() {
   if (requestedDiary) {
     return (
       <MainLayout>
-        <DiaryEditor key={requestedDiary.id} date={requestedDiary.date} diary={requestedDiary} />
+        <DiaryEditor key={requestedDiary.id} date={requestedDiary.date} diary={requestedDiary} restoredEditor={location.state?.restoredEditor} />
       </MainLayout>
     );
   }
@@ -134,6 +134,7 @@ export default function DiaryWritePage() {
         initialContent={canResumeRequestedDraft ? requestedDraft.content : location.state?.draftContent ?? ''}
         initialVisibility={canResumeRequestedDraft ? requestedDraft.visibility : undefined}
         initialFontId={canResumeRequestedDraft ? requestedDraft.fontId : undefined}
+        restoredEditor={location.state?.restoredEditor}
       />
     </MainLayout>
   );
