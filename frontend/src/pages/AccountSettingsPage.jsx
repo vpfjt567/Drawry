@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { signOut, supabase } from '../api/supabaseClient.js';
-import { deleteMe, updateMe } from '../api/userApi.js';
+import { getCurrentSession, getProviderAccessToken, signOut, supabase } from '../api/supabaseClient.js';
+import { deleteMe, unlinkProvider, updateMe } from '../api/userApi.js';
 import {
   BirthYearField,
   GenderField,
@@ -105,6 +105,21 @@ export default function AccountSettingsPage() {
     if (!ok) return;
     setWithdrawing(true);
     try {
+      // Supabase 세션이 가진 제공자 토큰으로 외부 소셜 연결부터 해제한다.
+      // 연결 해제가 실패하면 deleteMe를 호출하지 않고 탈퇴를 중단한다.
+      const session = await getCurrentSession();
+      const linkedProviders = profile.providers ?? [];
+      const sessionProvider = session?.user?.app_metadata?.provider?.replace(/^custom:/, '');
+      const provider = linkedProviders.includes(sessionProvider) ? sessionProvider : linkedProviders[0];
+      if (provider && PROVIDERS[provider]) {
+        const providerAccessToken = await getProviderAccessToken();
+        if (!providerAccessToken) {
+          throw new Error(
+            `${PROVIDERS[provider].label} 연결 해제 정보를 가져오지 못했어요. 해당 계정으로 다시 로그인한 뒤 탈퇴해 주세요.`,
+          );
+        }
+        await unlinkProvider({ provider, providerAccessToken });
+      }
       await deleteMe();
       await signOut({ scope: 'local' }).catch((error) => console.error('[Drewary] 탈퇴 후 로그아웃 실패', error));
       dispatch(signedOut());
